@@ -6,6 +6,11 @@ import { PrismaModule } from './prisma/prisma.module';
 import { AuthModule } from './auth/auth.module';
 import { RestaurantsModule } from './restaurants/restaurants.module';
 import { HealthModule } from './health/health.module';
+import { CacheModule } from './cache/cache.module';
+import { MenusModule } from './menus/menus.module';
+import { PublicMenuModule } from './public-menu/public-menu.module';
+import { MediaModule } from './media/media.module';
+import { QrModule } from './qr/qr.module';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { ApiExceptionFilter } from './common/filters/http-exception.filter';
 import { LoggingInterceptor } from './common/interceptors/logging.interceptor';
@@ -18,6 +23,11 @@ import { LoggingInterceptor } from './common/interceptors/logging.interceptor';
     AuthModule,
     RestaurantsModule,
     HealthModule,
+    CacheModule,
+    MenusModule,
+    PublicMenuModule,
+    MediaModule,
+    QrModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },

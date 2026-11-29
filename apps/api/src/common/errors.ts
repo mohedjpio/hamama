@@ -39,6 +39,24 @@ export const errors = {
     new ApiException(HttpStatus.CONFLICT, 'MEMBER_EXISTS', 'This user is already a member'),
   userNotFound: () =>
     new ApiException(HttpStatus.NOT_FOUND, 'USER_NOT_FOUND', 'No account with that email'),
+  menuNotFound: () =>
+    new ApiException(HttpStatus.NOT_FOUND, 'MENU_NOT_FOUND', 'Menu not found'),
+  categoryNotFound: () =>
+    new ApiException(HttpStatus.NOT_FOUND, 'CATEGORY_NOT_FOUND', 'Category not found'),
+  productNotFound: () =>
+    new ApiException(HttpStatus.NOT_FOUND, 'PRODUCT_NOT_FOUND', 'Product not found'),
+  variantNotFound: () =>
+    new ApiException(HttpStatus.NOT_FOUND, 'VARIANT_NOT_FOUND', 'Variant not found'),
+  modifierGroupNotFound: () =>
+    new ApiException(HttpStatus.NOT_FOUND, 'MODIFIER_GROUP_NOT_FOUND', 'Modifier group not found'),
+  modifierOptionNotFound: () =>
+    new ApiException(HttpStatus.NOT_FOUND, 'MODIFIER_OPTION_NOT_FOUND', 'Modifier option not found'),
+  themeNotFound: () =>
+    new ApiException(HttpStatus.NOT_FOUND, 'THEME_NOT_FOUND', 'Theme not found'),
+  publicMenuNotFound: () =>
+    new ApiException(HttpStatus.NOT_FOUND, 'PUBLIC_MENU_NOT_FOUND', 'No published menu for this restaurant'),
+  badRequest: (code: string, message: string) =>
+    new ApiException(HttpStatus.BAD_REQUEST, code, message),
   platformAdminRequired: () =>
     new ApiException(HttpStatus.FORBIDDEN, 'PLATFORM_ADMIN_REQUIRED', 'Platform administrator access required'),
 };

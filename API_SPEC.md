@@ -30,7 +30,28 @@ Base URL: /api/v1. Errors: { statusCode, code, message, details? }.
 ## Health
 - GET /health -> { status: "ok", db: "up" }
 
-## Phase 3+ (specified, not yet implemented)
-Menus, categories, products, variants, modifiers, media, public menu
-GET /public/menus/:slug, QR GET /restaurants/:id/qr, billing
-POST /billing/intentions + POST /billing/webhooks/paymob, analytics.
+## Menu builder (Bearer, all under /restaurants/:restaurantId, STAFF read / MANAGER write)
+- menus: GET/POST /menus, GET/PATCH/DELETE /menus/:menuId,
+  POST /menus/:menuId/publish | /unpublish (publish is exclusive, D-012)
+- design: POST/DELETE /menus/:menuId/design-settings[/:key]
+- categories: GET/POST /menus/:menuId/categories,
+  POST /menus/:menuId/categories/reorder {orderedIds},
+  PATCH/DELETE /categories/:categoryId
+- products: GET/POST /categories/:categoryId/products,
+  POST /categories/:categoryId/products/reorder,
+  PATCH/DELETE /products/:productId (incl. categoryId move, same tenant only)
+- images: POST /products/:productId/images, DELETE /product-images/:imageId
+- variants: POST /products/:productId/variants, PATCH/DELETE /variants/:id
+- modifiers: GET/POST /modifier-groups, PATCH/DELETE /modifier-groups/:id,
+  POST /modifier-groups/:id/options, PATCH/DELETE /modifier-options/:id,
+  POST/DELETE /products/:productId/modifier-groups[/:groupId]
+- themes: GET /theme-presets, GET/POST /themes, PATCH/DELETE /themes/:id
+- uploads: POST /uploads (multipart "file", JPEG/PNG/WebP <= 5MB)
+- qr: GET /qr (PNG default, ?format=svg)
+
+## Public
+- GET /public/menus/:slug -> published menu aggregate (cached per slug);
+  404 PUBLIC_MENU_NOT_FOUND when unknown or nothing published. No auth.
+
+## Phase 4+ (specified, not yet implemented)
+Billing POST /billing/intentions + POST /billing/webhooks/paymob, analytics.

@@ -1,0 +1,102 @@
+import { Injectable } from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service';
+import { CacheService, PUBLIC_MENU_KEY, PUBLIC_MENU_TTL_MS } from '../cache/cache.service';
+import { errors } from '../common/errors';
+
+/**
+ * Public, unauthenticated menu. One aggregate query per cold read, cached
+ * per restaurant slug. Only PUBLISHED menus and only available/active
+ * content leave this service; draft data is never exposed.
+ */
+@Injectable()
+export class PublicMenuService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly cache: CacheService,
+  ) {}
+
+  async getBySlug(slug: string) {
+    const key = PUBLIC_MENU_KEY(slug);
+    const cached = this.cache.get<unknown>(key);
+    if (cached) return { ...(cached as object), cache: 'hit' };
+
+    const restaurant = await this.prisma.restaurant.findUnique({
+      where: { slug },
+      select: { id: true, name: true, slug: true, currency: true, locale: true, settings: true },
+    });
+    if (!restaurant) throw errors.publicMenuNotFound();
+
+    const menu = await this.prisma.menu.findFirst({
+      where: { restaurantId: restaurant.id, status: 'PUBLISHED' },
+      include: {
+        theme: true,
+        categories: {
+          where: { isActive: true },
+          orderBy: { sortOrder: 'asc' },
+          include: {
+            products: {
+              orderBy: { sortOrder: 'asc' },
+              include: {
+                images: { orderBy: { sortOrder: 'asc' } },
+                variants: { where: { isAvailable: true }, orderBy: { sortOrder: 'asc' } },
+                modifierGroups: {
+                  include: {
+                    group: { include: { options: { where: { isAvailable: true } } } },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+    if (!menu) throw errors.publicMenuNotFound();
+
+    const payload = {
+      restaurant: {
+        name: restaurant.name,
+        slug: restaurant.slug,
+        currency: restaurant.currency,
+        locale: restaurant.locale,
+        phone: restaurant.settings?.phone ?? null,
+        logoUrl: restaurant.settings?.logoUrl ?? null,
+      },
+      menu: {
+        id: menu.id,
+        name: menu.name,
+        publishedAt: menu.publishedAt,
+        theme: menu.theme?.settings ?? null,
+        categories: menu.categories.map((c) => ({
+          id: c.id,
+          name: c.name,
+          nameEn: c.nameEn,
+          products: c.products.map((p) => ({
+            id: p.id,
+            name: p.name,
+            nameEn: p.nameEn,
+            description: p.description,
+            descriptionEn: p.descriptionEn,
+            basePrice: p.basePrice,
+            isAvailable: p.isAvailable,
+            images: p.images.map((i) => ({ url: i.url, altText: i.altText })),
+            variants: p.variants.map((v) => ({
+              id: v.id, name: v.name, nameEn: v.nameEn, price: v.price,
+            })),
+            modifierGroups: p.modifierGroups.map((link) => ({
+              id: link.group.id,
+              name: link.group.name,
+              nameEn: link.group.nameEn,
+              minSelections: link.group.minSelections,
+              maxSelections: link.group.maxSelections,
+              options: link.group.options.map((o) => ({
+                id: o.id, name: o.name, nameEn: o.nameEn, priceAdjustment: o.priceAdjustment,
+              })),
+            })),
+          })),
+        })),
+      },
+    };
+    this.cache.set(key, payload, PUBLIC_MENU_TTL_MS);
+    return { ...payload, cache: 'miss' };
+  }
+}

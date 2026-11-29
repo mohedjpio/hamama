@@ -1,0 +1,30 @@
+export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api/v1';
+
+export interface ApiError {
+  statusCode: number;
+  code: string;
+  message: string;
+}
+
+export async function apiFetch<T>(
+  path: string,
+  options: RequestInit & { token?: string } = {},
+): Promise<T> {
+  const res = await fetch(`${API_URL}${path}`, {
+    ...options,
+    headers: {
+      'content-type': 'application/json',
+      ...(options.token ? { authorization: `Bearer ${options.token}` } : {}),
+      ...options.headers,
+    },
+  });
+  if (!res.ok) {
+    const body = (await res.json().catch(() => null)) as ApiError | null;
+    throw Object.assign(new Error(body?.message ?? 'Request failed'), {
+      code: body?.code ?? 'HTTP_ERROR',
+      status: res.status,
+    });
+  }
+  if (res.status === 204) return undefined as T;
+  return (await res.json()) as T;
+}

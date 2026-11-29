@@ -21,3 +21,22 @@ describe('slug.util', () => {
     expect(isReservedSlug('pizza-palace')).toBe(false);
   });
 });
+
+describe('deriveSlug (Arabic-first)', () => {
+  it('transliterates Arabic names', () => {
+    const { deriveSlug } = require('../../src/restaurants/slug.util');
+    const slug = deriveSlug('مطعم المتصفح');
+    expect(slug).toMatch(/^[a-z0-9][a-z0-9-]*[a-z0-9]$/);
+    expect(slug).toContain('mtam');
+  });
+
+  it('falls back to a random suffix when nothing transliterates', () => {
+    const { deriveSlug } = require('../../src/restaurants/slug.util');
+    expect(deriveSlug('!!!')).toMatch(/^restaurant-[0-9a-f]{6}$/);
+  });
+
+  it('escapes reserved slugs', () => {
+    const { deriveSlug } = require('../../src/restaurants/slug.util');
+    expect(deriveSlug('admin')).toBe('admin-shop');
+  });
+});

@@ -24,3 +24,14 @@
   local-disk driver keeps dev/test working without credentials (Phase 3).
 - D-011 Slugs: restaurant public slugs are unique, URL-safe, lowercased,
   reserved-word filtered (www, api, admin, app, m, menu, support).
+
+- D-012 (2026-11-29) Publishing is exclusive per restaurant: publishing one
+  menu unpublishes the others in the same transaction, so the public menu at
+  /m/[slug] is always unambiguous.
+- D-013 (2026-11-29) Arabic-first slugs: restaurant names are transliterated
+  (Arabic->latin map) with a random `restaurant-xxxxxx` fallback and a
+  reserved-word escape (`admin` -> `admin-shop`). Found by Playwright smoke
+  test when an Arabic-only name produced an empty slug.
+- D-014 (2026-11-29) Public menu cache: in-process per-slug cache (5 min
+  TTL) with targeted invalidation on every builder mutation. Redis swap is
+  Phase 4 (T-054) behind the same CacheService interface.

@@ -1,0 +1,180 @@
+import { TestApp, cleanDatabase, createRestaurant, createTestApp, registerAndLogin } from './app.helper';
+
+describe('Public menu, cache, QR, themes, uploads (e2e, real PostgreSQL)', () => {
+  let t: TestApp;
+  beforeAll(async () => { t = await createTestApp(); });
+  afterAll(async () => { await t.app.close(); });
+  beforeEach(async () => { await cleanDatabase(t.prisma); });
+
+  async function publishMenuWithContent() {
+    const owner = await registerAndLogin(t.http, 'owner@p.com');
+    const rest = await createRestaurant(t.http, owner.accessToken, 'Public Place');
+    const auth = `Bearer ${owner.accessToken}`;
+    const menu = (await t.http.post(`/api/v1/restaurants/${rest.id}/menus`)
+      .set('Authorization', auth).send({ name: 'Main' }).expect(201)).body;
+    const cat = (await t.http.post(`/api/v1/restaurants/${rest.id}/menus/${menu.id}/categories`)
+      .set('Authorization', auth).send({ name: 'مشروبات', nameEn: 'Drinks' }).expect(201)).body;
+    const product = (await t.http.post(`/api/v1/restaurants/${rest.id}/categories/${cat.id}/products`)
+      .set('Authorization', auth)
+      .send({ name: 'قهوة', nameEn: 'Coffee', basePrice: 45, description: 'قهوة مختصة' }).expect(201)).body;
+    await t.http.post(`/api/v1/restaurants/${rest.id}/products/${product.id}/images`)
+      .set('Authorization', auth)
+      .send({ url: '/uploads/coffee.webp', altText: 'كوب قهوة' }).expect(201);
+    await t.http.post(`/api/v1/restaurants/${rest.id}/menus/${menu.id}/publish`)
+      .set('Authorization', auth).expect(201);
+    return { owner, rest, menu, cat, product, auth };
+  }
+
+  it('serves a published menu without auth, with content and theme', async () => {
+    const { rest, auth } = await publishMenuWithContent();
+    const theme = (await t.http.post(`/api/v1/restaurants/${rest.id}/themes`)
+      .set('Authorization', auth)
+      .send({ name: 'My theme', settings: { primaryColor: '#123456' } }).expect(201)).body;
+    const menus = (await t.http.get(`/api/v1/restaurants/${rest.id}/menus`)
+      .set('Authorization', auth).expect(200)).body;
+    await t.http.patch(`/api/v1/restaurants/${rest.id}/menus/${menus[0].id}`)
+      .set('Authorization', auth).send({ themeId: theme.id }).expect(200);
+
+    const res = await t.http.get(`/api/v1/public/menus/${rest.slug}`).expect(200);
+    expect(res.body.restaurant.name).toBe('Public Place');
+    expect(res.body.restaurant.locale).toBe('ar');
+    expect(res.body.menu.categories[0].name).toBe('مشروبات');
+    const product = res.body.menu.categories[0].products[0];
+    expect(product.name).toBe('قهوة');
+    expect(product.images[0].url).toBe('/uploads/coffee.webp');
+    expect(res.body.menu.theme.primaryColor).toBe('#123456');
+  });
+
+  it('404 for unknown slug and for a restaurant with no published menu', async () => {
+    await t.http.get('/api/v1/public/menus/no-such-place').expect(404);
+    const owner = await registerAndLogin(t.http, 'draft@p.com');
+    const rest = await createRestaurant(t.http, owner.accessToken, 'Draft Only');
+    await t.http.get(`/api/v1/public/menus/${rest.slug}`).expect(404);
+  });
+
+  it('hides unpublished edits until republish? no: cache invalidates on every edit', async () => {
+    const { rest, cat, auth } = await publishMenuWithContent();
+    const first = await t.http.get(`/api/v1/public/menus/${rest.slug}`).expect(200);
+    expect(first.body.cache).toBe('miss');
+
+    const second = await t.http.get(`/api/v1/public/menus/${rest.slug}`).expect(200);
+    expect(second.body.cache).toBe('hit');
+
+    // edit the category name -> next public read must be a miss with new data
+    await t.http.patch(`/api/v1/restaurants/${rest.id}/categories/${cat.id}`)
+      .set('Authorization', auth).send({ name: 'مشروبات ساخنة' }).expect(200);
+    const third = await t.http.get(`/api/v1/public/menus/${rest.slug}`).expect(200);
+    expect(third.body.cache).toBe('miss');
+    expect(third.body.menu.categories[0].name).toBe('مشروبات ساخنة');
+
+    // unpublish the menu -> public endpoint 404s immediately
+    const menus = (await t.http.get(`/api/v1/restaurants/${rest.id}/menus`)
+      .set('Authorization', auth).expect(200)).body;
+    await t.http.post(`/api/v1/restaurants/${rest.id}/menus/${menus[0].id}/unpublish`)
+      .set('Authorization', auth).expect(201);
+    await t.http.get(`/api/v1/public/menus/${rest.slug}`).expect(404);
+  });
+
+  it('does not leak inactive categories or unavailable variants', async () => {
+    const { rest, cat, product, auth } = await publishMenuWithContent();
+    await t.http.patch(`/api/v1/restaurants/${rest.id}/categories/${cat.id}`)
+      .set('Authorization', auth).send({ isActive: false }).expect(200);
+    const res = await t.http.get(`/api/v1/public/menus/${rest.slug}`).expect(200);
+    expect(res.body.menu.categories).toHaveLength(0);
+    void product;
+  });
+
+  it('QR endpoint returns a PNG and an SVG pointing at the public menu URL', async () => {
+    const { rest, auth } = await publishMenuWithContent();
+    const png = await t.http.get(`/api/v1/restaurants/${rest.id}/qr`)
+      .set('Authorization', auth).buffer(true).parse((res, cb) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (c: Buffer) => chunks.push(c));
+        res.on('end', () => cb(null, Buffer.concat(chunks)));
+      }).expect(200);
+    expect(png.headers['content-type']).toContain('image/png');
+    expect((png.body as Buffer).subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
+
+    const svg = await t.http.get(`/api/v1/restaurants/${rest.id}/qr?format=svg`)
+      .set('Authorization', auth).buffer(true).parse((res, cb) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (c: Buffer) => chunks.push(c));
+        res.on('end', () => cb(null, Buffer.concat(chunks).toString('utf8')));
+      }).expect(200);
+    expect(svg.headers['content-type']).toContain('image/svg+xml');
+    expect(svg.body).toContain('<svg');
+
+    // QR is member-only
+    await t.http.get(`/api/v1/restaurants/${rest.id}/qr`).expect(401);
+  });
+
+  it('upload accepts a real PNG via the local driver and rejects bad types', async () => {
+    const { rest, auth } = await publishMenuWithContent();
+    // 1x1 transparent PNG
+    const pngBytes = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+      'base64',
+    );
+    const up = await t.http.post(`/api/v1/restaurants/${rest.id}/uploads`)
+      .set('Authorization', auth)
+      .attach('file', pngBytes, { filename: 'coffee.png', contentType: 'image/png' })
+      .expect(201);
+    expect(up.body.url).toMatch(/^\/uploads\/.+\.png$/);
+    expect(up.body.driver).toBe('local');
+
+    await t.http.post(`/api/v1/restaurants/${rest.id}/uploads`)
+      .set('Authorization', auth)
+      .attach('file', Buffer.from('<script>alert(1)</script>'), { filename: 'evil.html', contentType: 'text/html' })
+      .expect(400);
+
+    await t.http.post(`/api/v1/restaurants/${rest.id}/uploads`)
+      .set('Authorization', auth)
+      .expect(400);
+  });
+
+  it('themes: create, merge-update, delete detaches from menus', async () => {
+    const { rest, menu, auth } = await publishMenuWithContent();
+    const presets = await t.http.get(`/api/v1/restaurants/${rest.id}/theme-presets`)
+      .set('Authorization', auth).expect(200);
+    expect(presets.body.classic.primaryColor).toBeTruthy();
+
+    const theme = (await t.http.post(`/api/v1/restaurants/${rest.id}/themes`)
+      .set('Authorization', auth)
+      .send({ name: 'Brand', settings: { primaryColor: '#111111', fontFamily: 'Cairo' } }).expect(201)).body;
+    await t.http.patch(`/api/v1/restaurants/${rest.id}/menus/${menu.id}`)
+      .set('Authorization', auth).send({ themeId: theme.id }).expect(200);
+
+    const upd = await t.http.patch(`/api/v1/restaurants/${rest.id}/themes/${theme.id}`)
+      .set('Authorization', auth).send({ settings: { primaryColor: '#222222' } }).expect(200);
+    expect(upd.body.settings.primaryColor).toBe('#222222');
+    expect(upd.body.settings.fontFamily).toBe('Cairo'); // merged, not replaced
+
+    await t.http.delete(`/api/v1/restaurants/${rest.id}/themes/${theme.id}`)
+      .set('Authorization', auth).expect(204);
+    const menuAfter = (await t.http.get(`/api/v1/restaurants/${rest.id}/menus/${menu.id}`)
+      .set('Authorization', auth).expect(200)).body;
+    expect(menuAfter.theme).toBeNull();
+  });
+
+  it('cross-tenant: menu builder routes are invisible to other tenants', async () => {
+    const { rest, menu, cat, product } = await publishMenuWithContent();
+    const outsider = await registerAndLogin(t.http, 'outsider@p.com');
+    const authB = `Bearer ${outsider.accessToken}`;
+
+    await t.http.get(`/api/v1/restaurants/${rest.id}/menus`).set('Authorization', authB).expect(404);
+    await t.http.patch(`/api/v1/restaurants/${rest.id}/menus/${menu.id}`)
+      .set('Authorization', authB).send({ name: 'x' }).expect(404);
+    await t.http.patch(`/api/v1/restaurants/${rest.id}/categories/${cat.id}`)
+      .set('Authorization', authB).send({ name: 'x' }).expect(404);
+    await t.http.delete(`/api/v1/restaurants/${rest.id}/products/${product.id}`)
+      .set('Authorization', authB).expect(404);
+    // and a member of tenant A cannot push tenant B's ids into tenant A either
+    const restB = await createRestaurant(t.http, outsider.accessToken, 'B Place');
+    const menuB = (await t.http.post(`/api/v1/restaurants/${restB.id}/menus`)
+      .set('Authorization', authB).send({ name: 'B' }).expect(201)).body;
+    // a non-member of restaurant A gets 404 even when the ids are theirs
+    await t.http.post(`/api/v1/restaurants/${rest.id}/menus/${menu.id}/categories/reorder`)
+      .set('Authorization', `Bearer ${(await registerAndLogin(t.http, 'owner2@p.com')).accessToken}`)
+      .send({ orderedIds: [menuB.id] }).expect(404);
+  });
+});

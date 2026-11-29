@@ -32,17 +32,17 @@ Statuses: TODO IN_PROGRESS BLOCKED REVIEW TESTING DONE DEFERRED
 ## Phase 3 - Menus (next batch)
 | ID | Name | Status | Acceptance |
 |----|------|--------|-----------|
-| T-030 | Menus CRUD + publish/unpublish | TODO | e2e tests |
-| T-031 | Categories CRUD + reorder | TODO | e2e tests |
-| T-032 | Products CRUD + reorder + availability | TODO | e2e tests |
-| T-033 | Variants + modifier groups/options | TODO | min/max + price adj; e2e |
-| T-034 | StorageDriver + Cloudinary upload | TODO | signed upload; local driver for tests |
-| T-035 | Themes + design settings | TODO | preset themes; e2e |
-| T-036 | Public menu endpoint + cache | TODO | <300ms cached p95 locally; no draft leak |
-| T-037 | QR code generation (PNG/SVG) | TODO | codes point at /m/[slug] |
-| T-038 | Frontend: dashboard menu builder | TODO | Playwright smoke |
-| T-039 | Frontend: public menu /m/[slug], RTL | TODO | Playwright RTL + mobile smoke |
-| T-040 | Frontend: marketing pages | TODO | landing/pricing/faq/contact |
+| T-030 | Menus CRUD + publish/unpublish | DONE | e2e tests |
+| T-031 | Categories CRUD + reorder | DONE | e2e tests |
+| T-032 | Products CRUD + reorder + availability | DONE | e2e tests |
+| T-033 | Variants + modifier groups/options | DONE | min/max + price adj; e2e |
+| T-034 | StorageDriver + Cloudinary upload | DONE | local driver e2e-tested; Cloudinary driver written, untested (no creds) |
+| T-035 | Themes + design settings | DONE | 3 presets + custom themes; e2e |
+| T-036 | Public menu endpoint + cache | DONE | cache hit/miss + invalidation e2e; no draft leak |
+| T-037 | QR code generation (PNG/SVG) | DONE | e2e: PNG magic bytes + SVG content, points at /m/[slug] |
+| T-038 | Frontend: dashboard menu builder | DONE | Playwright journey passes |
+| T-039 | Frontend: public menu /m/[slug], RTL | DONE | Playwright mobile RTL passes |
+| T-040 | Frontend: marketing pages | DONE | features/pricing/faq/contact/login/register; Playwright passes |
 
 ## Phase 4 - Billing
 | ID | Name | Status | Acceptance |

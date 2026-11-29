@@ -1,6 +1,6 @@
 # PROGRESS
 
-## Current phase: 2 (complete) - next: Phase 3 (menu builder)
+## Current phase: 3 (complete) - next: Phase 4 (billing: Paymob sandbox, subscriptions, limits)
 
 ## Completed
 - Phase 0 - all governance docs created (this file set). 2026-11-29.
@@ -31,17 +31,33 @@
 - `npm run db:seed --workspace apps/api`: plans starter + pro seeded. PASS.
 - `npm run build --workspace apps/web` (next build): PASS, / prerendered
   static, 87.3 kB first load.
-- NOT RUN (honest gaps): Playwright (no frontend pages yet), k6 (Phase 6),
-  Paymob/Cloudinary/Redis anything (Phase 3/4), CI file itself has not
-  executed on GitHub yet.
+- NOT RUN (honest gaps): k6 (Phase 6), Paymob/Redis (Phase 4), Cloudinary
+  driver written but not live-tested (no credentials), CI file itself has
+  not executed on GitHub yet.
+
+## Phase 3 evidence (2026-11-29, all commands executed here)
+- `npm run build --workspace apps/api` (tsc): PASS.
+- `npm test --workspace apps/api`: 8/8 suites, 49/49 tests PASS (~7s) -
+  adds menus e2e (5), public menu/cache/QR/themes/uploads e2e (7),
+  cache unit (3), local storage driver unit (2), slug+transliteration (6).
+  Cache test proves hit -> mutation -> miss -> fresh data, and 404 right
+  after unpublish. Upload test sends a real PNG and rejects HTML.
+- `npm run build --workspace apps/web` (next build): PASS, 13 routes,
+  /m/[slug] server-rendered on demand.
+- `npx playwright test` (chromium headless, real compiled API + next start +
+  real PostgreSQL): 3/3 PASS - marketing pages render; full journey
+  (browser login -> dashboard builds menu/category/product -> publish ->
+  mobile 390px RTL customer view shows the product); unknown slug 404.
+- Real bug found by the browser test and fixed: Arabic-only restaurant names
+  produced an empty slug; added transliteration + random fallback (D-013),
+  covered by new unit tests.
 
 ## Blockers
 - None active.
 
 ## Next steps
-1. Phase 3: menu builder modules (menus/categories/products), per TASKS.md
-   T-030 onward.
-2. Cloudinary account needed for real uploads (sandbox creds via .env,
-   never committed). Until then uploads are behind an interface with a
-   local-disk driver for dev/test.
-3. Playwright + k6 once frontend pages exist (Phase 3/6).
+1. Phase 4: plans/subscription lifecycle + limits enforcement, Paymob
+   Intention flow in sandbox with a mocked Paymob server for e2e, webhook
+   HMAC + idempotency, invoices, Redis cache/rate-limit swap (T-050..T-054).
+2. Cloudinary sandbox credentials would let me live-test CloudinaryDriver;
+   until then it stays behind the interface (D-010).
