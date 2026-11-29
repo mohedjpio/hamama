@@ -371,6 +371,7 @@ function BlendyHero({ products, ctx }: { products: Product[]; ctx: Ctx }) {
   const [wipeKey, setWipeKey] = useState(0);
   const [paused, setPaused] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const navRef = useRef<HTMLElement | null>(null);
   const dragX = useRef<number | null>(null);
   const dragged = useRef(false);
   const wipeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -395,6 +396,11 @@ function BlendyHero({ products, ctx }: { products: Product[]; ctx: Ctx }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [n, paused, active]);
   useEffect(() => () => { if (wipeTimer.current) clearTimeout(wipeTimer.current); }, []);
+
+  // keep the active nav word visible inside the scrollable row (RTL included)
+  useEffect(() => {
+    navRef.current?.children[active]?.scrollIntoView({ inline: 'center', block: 'nearest' });
+  }, [active]);
 
   if (n === 0) return null;
   const p = products[active];
@@ -433,7 +439,7 @@ function BlendyHero({ products, ctx }: { products: Product[]; ctx: Ctx }) {
       {/* 970ms accent panel wipe, retriggers per slide change */}
       <div key={wipeKey} className="blendy-wipe" aria-hidden style={{ background: ctx.colors.accent }} />
 
-      <nav className="blendy-nav" aria-label="products">
+      <nav ref={navRef} className="blendy-nav" aria-label="products">
         {products.map((sp, i) => (
           <button key={sp.id} type="button" className={'blendy-nav-item' + (i === active ? ' active' : '')}
             aria-current={i === active ? 'true' : undefined} onClick={() => go(i)}

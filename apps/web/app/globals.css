@@ -720,7 +720,7 @@ body::after {
   100% { transform: scaleX(0); transform-origin: left; }
 }
 .blendy-nav {
-  position: relative; z-index: 2; display: flex; gap: 1.1rem; justify-content: center;
+  position: relative; z-index: 2; display: flex; gap: 1.1rem; justify-content: safe center;
   overflow-x: auto; padding: 1rem 1rem 0; scrollbar-width: none;
 }
 .blendy-nav-item {
