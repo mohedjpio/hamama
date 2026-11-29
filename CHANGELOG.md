@@ -30,3 +30,19 @@
   publish, QR), public menu page /m/[slug] (server-rendered, themed, RTL).
 - Bug found by browser test and fixed: Arabic-only restaurant names produced
   an empty slug; added transliteration + fallback (D-013).
+
+## [2026-11-29] Phase 4 - billing, subscriptions, Redis (T-050..T-054)
+- Plans seeded (starter/pro with EGP prices + limits); public GET /plans.
+- Subscription lifecycle: 14-day TRIAL on restaurant create, hourly expiry
+  sweep, status machine TRIAL/ACTIVE/PAST_DUE/EXPIRED/CANCELLED; builder
+  writes blocked with 403 SUBSCRIPTION_REQUIRED unless TRIAL/ACTIVE.
+- Plan limits enforced on menus, products, team members (403 LIMIT_EXCEEDED).
+- Paymob Intention API checkout (prices from DB plans only); webhook
+  HMAC-SHA512 (Paymob field order), amount/currency/reference checks,
+  idempotent processing via PaymentWebhookEvent.
+- Invoices + payment transactions recorded on checkout and webhook outcomes;
+  invoice history endpoint.
+- Redis cache + rate limiting via REDIS_URL with in-memory fallback;
+  auth endpoints limited to 10 attempts / 10 min per IP+email (429).
+- Rate limiter + cache get test-only reset hooks wired into the e2e
+  cleanAll() so suites stay isolated with a real Redis running.

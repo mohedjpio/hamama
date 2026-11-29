@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CacheService, PUBLIC_MENU_KEY } from '../cache/cache.service';
+import { SubscriptionsService } from '../billing/subscriptions.service';
 import { errors } from '../common/errors';
 import {
   AddProductImageDto,
@@ -17,11 +18,12 @@ export class ProductsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly cache: CacheService,
+    private readonly subscriptions: SubscriptionsService,
   ) {}
 
   private async invalidate(restaurantId: string): Promise<void> {
     const r = await this.prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { slug: true } });
-    if (r) this.cache.invalidate(PUBLIC_MENU_KEY(r.slug));
+    if (r) await this.cache.invalidate(PUBLIC_MENU_KEY(r.slug));
   }
 
   private async assertCategory(restaurantId: string, categoryId: string) {
@@ -55,6 +57,7 @@ export class ProductsService {
 
   async create(restaurantId: string, categoryId: string, dto: CreateProductDto) {
     await this.assertCategory(restaurantId, categoryId);
+    await this.subscriptions.assertWithinLimit(restaurantId, 'products');
     const max = await this.prisma.product.aggregate({
       where: { restaurantId, categoryId },
       _max: { sortOrder: true },

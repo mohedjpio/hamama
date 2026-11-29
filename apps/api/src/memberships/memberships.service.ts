@@ -1,12 +1,16 @@
 import { Injectable } from '@nestjs/common';
 import { RestaurantRole } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { SubscriptionsService } from '../billing/subscriptions.service';
 import { errors } from '../common/errors';
 import { AddMemberDto, UpdateMemberRoleDto } from './dto/membership.dto';
 
 @Injectable()
 export class MembershipsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly subscriptions: SubscriptionsService,
+  ) {}
 
   async list(restaurantId: string) {
     return this.prisma.restaurantMember.findMany({
@@ -19,6 +23,7 @@ export class MembershipsService {
   async add(restaurantId: string, dto: AddMemberDto) {
     const user = await this.prisma.user.findUnique({ where: { email: dto.email } });
     if (!user) throw errors.userNotFound();
+    await this.subscriptions.assertWithinLimit(restaurantId, 'teamMembers');
     const existing = await this.prisma.restaurantMember.findUnique({
       where: { restaurantId_userId: { restaurantId, userId: user.id } },
     });

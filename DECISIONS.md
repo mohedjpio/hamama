@@ -35,3 +35,17 @@
 - D-014 (2026-11-29) Public menu cache: in-process per-slug cache (5 min
   TTL) with targeted invalidation on every builder mutation. Redis swap is
   Phase 4 (T-054) behind the same CacheService interface.
+
+- D-015 (2026-11-29) Subscription state lives in Postgres, enforcement in a guard:
+  the DB is the single source of truth for status/limits; an hourly sweep
+  handles expiry. Webhooks never trust the client: activation requires
+  HMAC + amount/currency/reference match, and every processed event is
+  recorded for idempotency (replays are no-ops).
+- D-016 (2026-11-29) Redis everywhere optional: CacheService and RateLimitService
+  use ioredis when REDIS_URL is set and fall back to in-memory otherwise,
+  keeping local dev dependency-free while production gets multi-instance
+  safety. Tests run against a real Redis (redis-memory-server) so the Redis
+  code path is the one exercised in CI.
+- D-017 (2026-11-29) Rate limit keying: auth endpoints are limited per IP+email
+  (10 attempts / 10 min) so one attacker cannot lock out a victim email
+  from a single IP without also being blocked themselves.

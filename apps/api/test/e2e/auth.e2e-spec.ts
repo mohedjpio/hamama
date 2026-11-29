@@ -1,10 +1,10 @@
-import { TestApp, cleanDatabase, createTestApp, registerAndLogin } from './app.helper';
+import { TestApp, cleanAll, createTestApp, registerAndLogin } from './app.helper';
 
 describe('Auth (e2e, real PostgreSQL)', () => {
   let t: TestApp;
   beforeAll(async () => { t = await createTestApp(); });
   afterAll(async () => { await t.app.close(); });
-  beforeEach(async () => { await cleanDatabase(t.prisma); });
+  beforeEach(async () => { await cleanAll(t); });
 
   it('registers and logs in', async () => {
     const reg = await t.http.post('/api/v1/auth/register')

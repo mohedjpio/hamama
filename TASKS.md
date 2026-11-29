@@ -47,11 +47,11 @@ Statuses: TODO IN_PROGRESS BLOCKED REVIEW TESTING DONE DEFERRED
 ## Phase 4 - Billing
 | ID | Name | Status | Acceptance |
 |----|------|--------|-----------|
-| T-050 | Plans + subscription lifecycle | TODO | status machine + limits enforced |
-| T-051 | Paymob intention flow (sandbox) | TODO | e2e with mocked Paymob server |
-| T-052 | Webhook HMAC + idempotency | TODO | duplicate/invalid/replay tests |
-| T-053 | Invoices + payment history | TODO | e2e |
-| T-054 | Redis rate limiting + cache | TODO | replaces in-memory stub |
+| T-050 | Plans + subscription lifecycle | DONE | TRIAL on signup, status machine, hourly sweep, limit enforcement, 12-test e2e |
+| T-051 | Paymob intention flow (sandbox) | DONE | checkout -> Paymob Intention API; e2e against local mock Paymob server |
+| T-052 | Webhook HMAC + idempotency | DONE | HMAC-SHA512 field-order verify, amount/currency/reference checks, PaymentWebhookEvent idempotency; e2e |
+| T-053 | Invoices + payment history | DONE | invoice + transaction records on checkout/webhook; covered in billing e2e |
+| T-054 | Redis rate limiting + cache | DONE | Redis via REDIS_URL with in-memory fallback; tested with real redis (redis-memory-server); auth 429 e2e |
 
 ## Phase 5 - Analytics + admin
 | ID | Name | Status | Acceptance |

@@ -17,7 +17,7 @@ export class PublicMenuService {
 
   async getBySlug(slug: string) {
     const key = PUBLIC_MENU_KEY(slug);
-    const cached = this.cache.get<unknown>(key);
+    const cached = await this.cache.get<unknown>(key);
     if (cached) return { ...(cached as object), cache: 'hit' };
 
     const restaurant = await this.prisma.restaurant.findUnique({
@@ -96,7 +96,7 @@ export class PublicMenuService {
         })),
       },
     };
-    this.cache.set(key, payload, PUBLIC_MENU_TTL_MS);
+    await this.cache.set(key, payload, PUBLIC_MENU_TTL_MS);
     return { ...payload, cache: 'miss' };
   }
 }

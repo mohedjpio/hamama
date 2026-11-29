@@ -52,12 +52,23 @@
   produced an empty slug; added transliteration + random fallback (D-013),
   covered by new unit tests.
 
+## Phase 4 (done 2026-11-29)
+- Billing: plans, subscription lifecycle (TRIAL 14d, sweep, status machine),
+  limit enforcement, Paymob checkout, webhook (HMAC + checks + idempotency),
+  invoices/transactions. See CHANGELOG and DECISIONS D-015..D-017.
+- Redis cache + rate limiting (REDIS_URL, in-memory fallback); auth 429 e2e.
+- `npx tsc -p tsconfig.json --noEmit`: PASS.
+- `npx jest --runInBand` (real PostgreSQL 18.7 + real Redis 8.12.0 via
+  redis-memory-server + mock Paymob HTTP server): 6 suites, 48 tests PASS
+  (billing 12, rate-limit 2, auth+restaurants 21, menus+public-menu 13).
+
 ## Blockers
 - None active.
 
 ## Next steps
-1. Phase 4: plans/subscription lifecycle + limits enforcement, Paymob
-   Intention flow in sandbox with a mocked Paymob server for e2e, webhook
-   HMAC + idempotency, invoices, Redis cache/rate-limit swap (T-050..T-054).
-2. Cloudinary sandbox credentials would let me live-test CloudinaryDriver;
+1. Phase 5: analytics/events + dashboard charts (T-060+ per MASTER_PLAN).
+2. Paymob sandbox credentials would let me live-test the real Intention API;
+   until then the mock server contract (documented in paymob.service.ts) is
+   the verified path.
+3. Cloudinary sandbox credentials would let me live-test CloudinaryDriver;
    until then it stays behind the interface (D-010).

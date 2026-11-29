@@ -11,6 +11,8 @@ import { MenusModule } from './menus/menus.module';
 import { PublicMenuModule } from './public-menu/public-menu.module';
 import { MediaModule } from './media/media.module';
 import { QrModule } from './qr/qr.module';
+import { BillingModule } from './billing/billing.module';
+import { RateLimitModule } from './common/rate-limit/rate-limit.module';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { ApiExceptionFilter } from './common/filters/http-exception.filter';
 import { LoggingInterceptor } from './common/interceptors/logging.interceptor';
@@ -28,6 +30,8 @@ import { LoggingInterceptor } from './common/interceptors/logging.interceptor';
     PublicMenuModule,
     MediaModule,
     QrModule,
+    BillingModule,
+    RateLimitModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },

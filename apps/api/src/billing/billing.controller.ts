@@ -1,0 +1,91 @@
+import {
+  Body, Controller, Get, Headers, HttpCode, Param, ParseUUIDPipe,
+  Post, Query, UseGuards,
+} from '@nestjs/common';
+import { RestaurantRole } from '@prisma/client';
+import { BillingService } from './billing.service';
+import { SubscriptionsService } from './subscriptions.service';
+import { PaymobService } from './paymob.service';
+import { CheckoutDto } from './dto/billing.dto';
+import { RestaurantGuard } from '../common/guards/restaurant.guard';
+import { CurrentMembership, CurrentUser, AuthUser, MembershipInfo, Public, RestaurantRoles } from '../common/decorators';
+import { PrismaService } from '../prisma/prisma.service';
+
+@Controller()
+export class BillingController {
+  constructor(
+    private readonly billing: BillingService,
+    private readonly subscriptions: SubscriptionsService,
+    private readonly paymob: PaymobService,
+    private readonly prisma: PrismaService,
+  ) {}
+
+  @Public()
+  @Get('plans')
+  plans() {
+    return this.billing.listPlans();
+  }
+
+  @Get('restaurants/:restaurantId/subscription')
+  @UseGuards(RestaurantGuard)
+  @RestaurantRoles(RestaurantRole.STAFF)
+  current(@CurrentMembership() m: MembershipInfo) {
+    return this.subscriptions.current(m.restaurantId);
+  }
+
+  @Post('restaurants/:restaurantId/subscription/checkout')
+  @UseGuards(RestaurantGuard)
+  @RestaurantRoles(RestaurantRole.OWNER)
+  async checkout(
+    @CurrentMembership() m: MembershipInfo,
+    @CurrentUser() user: AuthUser,
+    @Body() dto: CheckoutDto,
+  ) {
+    const fullUser = await this.prisma.user.findUniqueOrThrow({ where: { id: user.id } });
+    return this.billing.createCheckout(m.restaurantId, fullUser, dto);
+  }
+
+  @Post('restaurants/:restaurantId/subscription/cancel')
+  @UseGuards(RestaurantGuard)
+  @RestaurantRoles(RestaurantRole.OWNER)
+  cancel(@CurrentMembership() m: MembershipInfo) {
+    return this.subscriptions.cancel(m.restaurantId);
+  }
+
+  @Post('restaurants/:restaurantId/subscription/renew')
+  @UseGuards(RestaurantGuard)
+  @RestaurantRoles(RestaurantRole.OWNER)
+  async renew(@CurrentMembership() m: MembershipInfo, @CurrentUser() user: AuthUser) {
+    const sub = await this.subscriptions.current(m.restaurantId);
+    if (!sub) return { error: 'no subscription' };
+    const fullUser = await this.prisma.user.findUniqueOrThrow({ where: { id: user.id } });
+    return this.billing.createCheckout(m.restaurantId, fullUser, {
+      planId: sub.planId,
+      interval: sub.interval,
+    });
+  }
+
+  @Get('restaurants/:restaurantId/invoices')
+  @UseGuards(RestaurantGuard)
+  @RestaurantRoles(RestaurantRole.MANAGER)
+  invoiceHistory(@CurrentMembership() m: MembershipInfo) {
+    return this.billing.invoices(m.restaurantId);
+  }
+
+  /**
+   * Paymob transaction webhook. Public by design; trust comes from the HMAC,
+   * the amount/currency/reference match, and idempotent processing. The
+   * browser redirect is never used for activation.
+   */
+  @Public()
+  @Post('billing/webhooks/paymob')
+  @HttpCode(200)
+  processWebhook(
+    @Body() body: { obj?: Record<string, unknown> },
+    @Query('hmac') hmac?: string,
+  ) {
+    const obj = body?.obj ?? {};
+    const valid = this.paymob.verifyWebhookHmac(obj, hmac);
+    return this.billing.processPaymobWebhook(obj, valid);
+  }
+}

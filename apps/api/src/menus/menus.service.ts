@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CacheService, PUBLIC_MENU_KEY } from '../cache/cache.service';
+import { SubscriptionsService } from '../billing/subscriptions.service';
 import { errors } from '../common/errors';
 import { CreateMenuDto, UpdateMenuDto, SetDesignSettingDto } from './dto/menus.dto';
 
@@ -17,6 +18,7 @@ export class MenusService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly cache: CacheService,
+    private readonly subscriptions: SubscriptionsService,
   ) {}
 
   private async invalidate(restaurantId: string): Promise<void> {
@@ -24,7 +26,7 @@ export class MenusService {
       where: { id: restaurantId },
       select: { slug: true },
     });
-    if (restaurant) this.cache.invalidate(PUBLIC_MENU_KEY(restaurant.slug));
+    if (restaurant) await this.cache.invalidate(PUBLIC_MENU_KEY(restaurant.slug));
   }
 
   list(restaurantId: string) {
@@ -61,6 +63,7 @@ export class MenusService {
   }
 
   async create(restaurantId: string, dto: CreateMenuDto) {
+    await this.subscriptions.assertWithinLimit(restaurantId, 'menus');
     const menu = await this.prisma.menu.create({
       data: { restaurantId, name: dto.name },
     });

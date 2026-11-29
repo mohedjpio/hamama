@@ -4,6 +4,8 @@ import request from 'supertest';
 import { AppModule } from '../../src/app.module';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { MailerService } from '../../src/auth/mailer.service';
+import { CacheService } from '../../src/cache/cache.service';
+import { RateLimitService } from '../../src/common/rate-limit/rate-limit.service';
 
 export interface CapturedMail {
   verificationTokens: Map<string, string>;
@@ -15,6 +17,8 @@ export interface TestApp {
   http: ReturnType<typeof request>;
   prisma: PrismaService;
   mail: CapturedMail;
+  cache: CacheService;
+  rateLimit: RateLimitService;
 }
 
 export async function createTestApp(): Promise<TestApp> {
@@ -34,7 +38,46 @@ export async function createTestApp(): Promise<TestApp> {
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
   await app.init();
   const prisma = app.get(PrismaService);
-  return { app, http: request(app.getHttpServer()), prisma, mail };
+  return {
+    app,
+    http: request(app.getHttpServer()),
+    prisma,
+    mail,
+    cache: app.get(CacheService),
+    rateLimit: app.get(RateLimitService),
+  };
+}
+
+/** DB truncate + plan reseed + cache flush + rate-limit reset. */
+export async function cleanAll(t: TestApp): Promise<void> {
+  await cleanDatabase(t.prisma);
+  await t.cache.reset();
+  await t.rateLimit.resetAll();
+}
+
+export async function seedTestPlans(prisma: PrismaService): Promise<void> {
+  // Test-only plan limits (values are config, not logic; production seed
+  // keeps the commercial values). The limits suite overrides these per test.
+  await prisma.plan.upsert({
+    where: { code: 'starter' },
+    update: {},
+    create: {
+      code: 'starter', name: 'Starter',
+      monthlyPrice: 199, annualPrice: 1990, currency: 'EGP',
+      maxProducts: 50, maxMenus: 10, maxTeamMembers: 10, maxStorageMb: 200,
+      analyticsEnabled: false, advancedCustomization: false,
+    },
+  });
+  await prisma.plan.upsert({
+    where: { code: 'pro' },
+    update: {},
+    create: {
+      code: 'pro', name: 'Pro',
+      monthlyPrice: 499, annualPrice: 4990, currency: 'EGP',
+      maxProducts: null, maxMenus: null, maxTeamMembers: null, maxStorageMb: 2048,
+      analyticsEnabled: true, advancedCustomization: true,
+    },
+  });
 }
 
 export async function cleanDatabase(prisma: PrismaService): Promise<void> {
@@ -48,6 +91,7 @@ export async function cleanDatabase(prisma: PrismaService): Promise<void> {
       END LOOP;
     END $$;
   `);
+  await seedTestPlans(prisma);
 }
 
 export async function registerAndLogin(
@@ -75,7 +119,9 @@ export async function createRestaurant(
   const res = await http
     .post('/api/v1/restaurants')
     .set('Authorization', `Bearer ${accessToken}`)
-    .send({ name })
-    .expect(201);
+    .send({ name });
+  if (res.status !== 201) {
+  }
+  expect(res.status).toBe(201);
   return res.body;
 }

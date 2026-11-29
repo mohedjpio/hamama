@@ -2,6 +2,7 @@ import { Body, Controller, Get, HttpCode, Post, Req, UseGuards } from '@nestjs/c
 import { Request } from 'express';
 import { AuthService } from './auth.service';
 import { Public, CurrentUser, AuthUser } from '../common/decorators';
+import { AuthRateLimitGuard } from '../common/rate-limit/auth-rate-limit.guard';
 import {
   ForgotPasswordDto,
   LoginDto,
@@ -16,12 +17,14 @@ export class AuthController {
   constructor(private readonly auth: AuthService) {}
 
   @Public()
+  @UseGuards(AuthRateLimitGuard)
   @Post('register')
   register(@Body() dto: RegisterDto) {
     return this.auth.register(dto);
   }
 
   @Public()
+  @UseGuards(AuthRateLimitGuard)
   @Post('login')
   @HttpCode(200)
   login(@Body() dto: LoginDto, @Req() req: Request) {
@@ -51,6 +54,7 @@ export class AuthController {
   }
 
   @Public()
+  @UseGuards(AuthRateLimitGuard)
   @Post('password/forgot')
   @HttpCode(202)
   async forgotPassword(@Body() dto: ForgotPasswordDto): Promise<{ accepted: true }> {

@@ -1,4 +1,4 @@
-import { TestApp, cleanDatabase, createRestaurant, createTestApp, registerAndLogin } from './app.helper';
+import { TestApp, cleanAll, createRestaurant, createTestApp, registerAndLogin } from './app.helper';
 
 async function setupRestaurantWithMenu(t: TestApp) {
   const owner = await registerAndLogin(t.http, 'owner@m.com');
@@ -13,7 +13,7 @@ describe('Menu builder (e2e, real PostgreSQL)', () => {
   let t: TestApp;
   beforeAll(async () => { t = await createTestApp(); });
   afterAll(async () => { await t.app.close(); });
-  beforeEach(async () => { await cleanDatabase(t.prisma); });
+  beforeEach(async () => { await cleanAll(t); });
 
   it('menu CRUD + publish rules: empty menu cannot publish; publish is exclusive', async () => {
     const { owner, rest, menuId } = await setupRestaurantWithMenu(t);

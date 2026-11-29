@@ -1,10 +1,10 @@
-import { TestApp, cleanDatabase, createRestaurant, createTestApp, registerAndLogin } from './app.helper';
+import { TestApp, cleanAll, createRestaurant, createTestApp, registerAndLogin } from './app.helper';
 
 describe('Restaurants, memberships, tenant isolation (e2e, real PostgreSQL)', () => {
   let t: TestApp;
   beforeAll(async () => { t = await createTestApp(); });
   afterAll(async () => { await t.app.close(); });
-  beforeEach(async () => { await cleanDatabase(t.prisma); });
+  beforeEach(async () => { await cleanAll(t); });
 
   it('creator becomes OWNER and sees the restaurant in their list', async () => {
     const owner = await registerAndLogin(t.http, 'owner@a.com');

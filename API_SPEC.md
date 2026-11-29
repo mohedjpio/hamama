@@ -53,5 +53,27 @@ Base URL: /api/v1. Errors: { statusCode, code, message, details? }.
 - GET /public/menus/:slug -> published menu aggregate (cached per slug);
   404 PUBLIC_MENU_NOT_FOUND when unknown or nothing published. No auth.
 
-## Phase 4+ (specified, not yet implemented)
-Billing POST /billing/intentions + POST /billing/webhooks/paymob, analytics.
+## Billing
+- GET /plans -> public plan catalog (seeded; prices in EGP).
+- GET /restaurants/:restaurantId/subscription (STAFF) -> current subscription
+  + plan + usage vs limits.
+- POST /restaurants/:restaurantId/subscription/checkout (OWNER)
+  {planId, interval: monthly|yearly} -> {checkoutUrl, invoiceId}; prices come
+  from the DB plan row, never the client.
+- POST /restaurants/:restaurantId/subscription/cancel (OWNER) -> CANCELLED,
+  cannot re-cancel.
+- POST /restaurants/:restaurantId/subscription/renew (OWNER) -> new checkout
+  for the current plan/interval.
+- GET /restaurants/:restaurantId/invoices (MANAGER) -> invoice + transaction
+  history.
+- POST /billing/webhooks/paymob (public; ?hmac=): HMAC-SHA512 verified,
+  amount/currency/reference matched against the local invoice, idempotent via
+  PaymentWebhookEvent. Browser redirect is never trusted for activation.
+
+Subscription rules: 14-day TRIAL on restaurant create; expiry sweep (hourly)
+moves TRIAL->EXPIRED and ACTIVE->PAST_DUE; builder writes (menus, products,
+team members) are blocked with 403 SUBSCRIPTION_REQUIRED unless TRIAL/ACTIVE;
+plan limits (maxMenus/maxProducts/maxTeamMembers) enforced with 403 LIMIT_EXCEEDED.
+
+## Phase 5+ (specified, not yet implemented)
+Analytics, custom domains.

@@ -55,6 +55,12 @@ export const errors = {
     new ApiException(HttpStatus.NOT_FOUND, 'THEME_NOT_FOUND', 'Theme not found'),
   publicMenuNotFound: () =>
     new ApiException(HttpStatus.NOT_FOUND, 'PUBLIC_MENU_NOT_FOUND', 'No published menu for this restaurant'),
+  forbiddenSubscription: (code: string, message: string) =>
+    new ApiException(HttpStatus.FORBIDDEN, code, message),
+  paymentFailed: (code: string, message: string) =>
+    new ApiException(HttpStatus.BAD_REQUEST, code, message),
+  tooMany: () =>
+    new ApiException(HttpStatus.TOO_MANY_REQUESTS, 'RATE_LIMITED', 'Too many attempts. Try again later.'),
   badRequest: (code: string, message: string) =>
     new ApiException(HttpStatus.BAD_REQUEST, code, message),
   platformAdminRequired: () =>

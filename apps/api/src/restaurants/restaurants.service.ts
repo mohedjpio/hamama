@@ -1,13 +1,17 @@
 import { Injectable } from '@nestjs/common';
 import { RestaurantRole } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { SubscriptionsService } from '../billing/subscriptions.service';
 import { errors } from '../common/errors';
 import { deriveSlug, isReservedSlug, isValidSlug } from './slug.util';
 import { CreateRestaurantDto, UpdateRestaurantDto } from './dto/restaurant.dto';
 
 @Injectable()
 export class RestaurantsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly subscriptions: SubscriptionsService,
+  ) {}
 
   async create(ownerId: string, dto: CreateRestaurantDto) {
     const slug = dto.slug ?? deriveSlug(dto.name);
@@ -16,7 +20,7 @@ export class RestaurantsService {
     const taken = await this.prisma.restaurant.findUnique({ where: { slug } });
     if (taken) throw errors.slugTaken();
 
-    return this.prisma.restaurant.create({
+    const restaurant = await this.prisma.restaurant.create({
       data: {
         name: dto.name,
         slug,
@@ -27,6 +31,8 @@ export class RestaurantsService {
         settings: { create: {} },
       },
     });
+    await this.subscriptions.startTrial(restaurant.id);
+    return restaurant;
   }
 
   async listMine(userId: string) {

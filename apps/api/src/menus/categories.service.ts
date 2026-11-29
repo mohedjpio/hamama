@@ -13,7 +13,7 @@ export class CategoriesService {
 
   private async invalidate(restaurantId: string): Promise<void> {
     const r = await this.prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { slug: true } });
-    if (r) this.cache.invalidate(PUBLIC_MENU_KEY(r.slug));
+    if (r) await this.cache.invalidate(PUBLIC_MENU_KEY(r.slug));
   }
 
   private async assertMenu(restaurantId: string, menuId: string) {
