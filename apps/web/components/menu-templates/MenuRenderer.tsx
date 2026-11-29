@@ -321,6 +321,12 @@ function CategoryHeader({ c, ctx }: { c: Category; ctx: Ctx }) {
 
 function Items({ c, ctx }: { c: Category; ctx: Ctx }) {
   const layout = ctx.tpl.layout;
+  if (layout === 'orbit') {
+    return <OrbitCategory c={c} ctx={ctx} />;
+  }
+  if (layout === 'slider') {
+    return <SliderCategory c={c} ctx={ctx} />;
+  }
   if (layout === 'grid') {
     return (
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '0.8rem' }}>
@@ -346,7 +352,240 @@ function Items({ c, ctx }: { c: Category; ctx: Ctx }) {
   );
 }
 
-/* ---------------- Page ---------------- */
+/* ---------------- Orbit (Circular3D ring) ----------------
+   From the user's Circular3D recording: products sit on a 3D ring - front
+   card sharp with an accent glow, side cards recede tilted and dimmed;
+   dots track the front product; arrows, dots, side-card taps and drags
+   rotate the ring; it auto-rotates while in view and pauses after any
+   interaction. Transform/opacity only; reduced-motion = instant switch,
+   no auto-rotate. Colors come from the template/owner palette. */
+/** Shared prev/dots/next row for the carousel templates (orbit + slider). */
+function CarouselControls({ count, active, onGo, ctx, label }: {
+  count: number; active: number; onGo: (i: number) => void; ctx: Ctx; label: string;
+}) {
+  return (
+    <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '0.7rem', marginTop: '0.5rem' }}>
+      <button type="button" className="ob-orbit-arrow" aria-label="previous product"
+        onClick={() => onGo(active - 1)} disabled={active === 0}
+        style={{ background: 'none', border: `1.5px solid ${ctx.colors.accent}55`, color: ctx.colors.fg,
+          borderRadius: 999, width: 30, height: 30, cursor: 'pointer', fontSize: '1rem', lineHeight: 1,
+          opacity: active === 0 ? 0.35 : 1 }}>
+        {ctx.isRtl ? '›' : '‹'}
+      </button>
+      <div style={{ display: 'flex', gap: 6 }}>
+        {Array.from({ length: count }, (_, i) => (
+          <button key={i} type="button" className="ob-orbit-dot" aria-label={`${label} ${i + 1}`}
+            onClick={() => onGo(i)}
+            style={{ width: i === active ? '1.35rem' : '0.5rem', height: '0.5rem', borderRadius: 999,
+              border: 'none', cursor: 'pointer', padding: 0,
+              background: i === active ? ctx.colors.accent : `${ctx.colors.fg}33` }} />
+        ))}
+      </div>
+      <button type="button" className="ob-orbit-arrow" aria-label="next product"
+        onClick={() => onGo(active + 1)} disabled={active === count - 1}
+        style={{ background: 'none', border: `1.5px solid ${ctx.colors.accent}55`, color: ctx.colors.fg,
+          borderRadius: 999, width: 30, height: 30, cursor: 'pointer', fontSize: '1rem', lineHeight: 1,
+          opacity: active === count - 1 ? 0.35 : 1 }}>
+        {ctx.isRtl ? '‹' : '›'}
+      </button>
+    </div>
+  );
+}
+
+function OrbitCategory({ c, ctx }: { c: Category; ctx: Ctx }) {
+  const n = c.products.length;
+  const [active, setActive] = useState(0);
+  const [pausedUntil, setPausedUntil] = useState(0);
+  const [inView, setInView] = useState(false);
+  const dirRef = useRef(1);
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const dragX = useRef<number | null>(null);
+  const dragged = useRef(false);
+
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+    const obs = new IntersectionObserver((es) => es.forEach((e) => setInView(e.isIntersecting)), { threshold: 0.35 });
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (n < 2 || !inView) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const id = setInterval(() => {
+      if (document.hidden || Date.now() < pausedUntil) return;
+      setActive((a) => {
+        let d = dirRef.current;
+        let next = a + d;
+        if (next < 0 || next >= n) { d = -d; next = a + d; dirRef.current = d; }
+        return next;
+      });
+    }, 4500);
+    return () => clearInterval(id);
+  }, [n, inView, pausedUntil]);
+
+  if (n === 0) return null;
+  const go = (i: number) => {
+    setActive(Math.max(0, Math.min(n - 1, i)));
+    setPausedUntil(Date.now() + 10000);
+  };
+
+  const onPointerDown = (e: React.PointerEvent) => { dragX.current = e.clientX; dragged.current = false; };
+  const onPointerUp = (e: React.PointerEvent) => {
+    if (dragX.current === null) return;
+    const delta = e.clientX - dragX.current;
+    dragX.current = null;
+    if (Math.abs(delta) < 44) return;
+    dragged.current = true;
+    // RTL: the next product sits physically to the left
+    const next = ctx.isRtl ? delta > 0 : delta < 0;
+    go(active + (next ? 1 : -1));
+  };
+
+  const catName = pickName(c.name, c.nameEn, c.nameFr, ctx.lang);
+  return (
+    <div style={{ overflowX: 'clip' }}>
+      <div ref={stageRef} className="ob-orbit" role="region" aria-roledescription="carousel" aria-label={catName}
+        style={{ height: 400, marginBlock: '0.4rem 0.2rem', touchAction: 'pan-y' }}
+        onPointerDown={onPointerDown} onPointerUp={onPointerUp}
+        onClickCapture={(e) => { if (dragged.current) { dragged.current = false; e.preventDefault(); e.stopPropagation(); } }}>
+        {c.products.map((p, i) => {
+          const d = i - active;
+          const ad = Math.abs(d);
+          const off = ad > 2;
+          const front = d === 0;
+          const needsConfig = p.variants.length > 0 || p.modifierGroups.length > 0;
+          const img = mediaUrl(p.images[0]?.url);
+          return (
+            <article key={p.id} className="ob-orbit-card" aria-hidden={!front}
+              onClick={() => { if (!front) go(i); else if (needsConfig && ctx.onAdd) ctx.onAdd(p); }}
+              style={{
+                width: 'min(240px, 64%)', height: 372,
+                transform: `translateX(calc(-50% + ${d * (ctx.isRtl ? -58 : 58)}%)) translateZ(${-ad * 150}px) rotateY(${d * (ctx.isRtl ? 34 : -34)}deg)`,
+                opacity: off ? 0 : 1 - ad * 0.28, zIndex: 40 - ad,
+                pointerEvents: off ? 'none' : 'auto',
+                cursor: front ? (needsConfig ? 'pointer' : 'default') : 'pointer',
+                background: ctx.colors.card, borderRadius: ctx.tpl.radius, overflow: 'hidden',
+                boxShadow: front ? `0 18px 44px -12px ${ctx.colors.accent}66` : '0 8px 24px rgba(0,0,0,0.35)',
+                display: 'flex', flexDirection: 'column',
+              }}>
+              {img
+                ? <img src={img} alt={p.images[0].altText ?? pName(p, ctx.lang)} className="menu-zoomable"
+                    style={{ width: '100%', aspectRatio: '4/3', objectFit: 'cover', display: 'block' }} />
+                : <LetterTile name={pName(p, ctx.lang)} ctx={ctx} style={{ width: '100%', aspectRatio: '4/3', fontSize: '3rem' }} />}
+              <div style={{ padding: '0.75rem 0.85rem', display: 'flex', flexDirection: 'column', flex: 1 }}>
+                <h3 style={{ fontSize: '1rem', fontWeight: ctx.tpl.nameWeight }}>{pName(p, ctx.lang)}</h3>
+                {pDesc(p, ctx.lang) && (
+                  <p style={{ fontSize: '0.78rem', opacity: 0.7, marginTop: '0.25rem', lineHeight: 1.55,
+                    display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                    {pDesc(p, ctx.lang)}
+                  </p>
+                )}
+                <div style={{ marginTop: 'auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '0.5rem' }}>
+                  <strong style={{ color: ctx.colors.accent, fontSize: '0.95rem' }}>{price(p, ctx)}</strong>
+                  {ctx.onAdd && <AddButton p={p} ctx={ctx} onAdd={ctx.onAdd} />}
+                </div>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+      {n > 1 && <CarouselControls count={n} active={active} onGo={go} ctx={ctx} label={catName} />}
+    </div>
+  );
+}
+
+/* ---------------- Slider (full-bleed product slider) ----------------
+   From the user's Slider Layout recording: one product per slide - giant
+   name, small description, sharp photo on the side, and the adjacent
+   products' photos peeking in BLURRED at the corners. Slides sit on a
+   track that slides with a smooth transform; arrows, dots and drags
+   navigate. Slide panels tint from the template accent (color system,
+   not the recording's per-slide colors). Reduced-motion = instant. */
+function SliderCategory({ c, ctx }: { c: Category; ctx: Ctx }) {
+  const n = c.products.length;
+  const [active, setActive] = useState(0);
+  const dragX = useRef<number | null>(null);
+  const dragged = useRef(false);
+  if (n === 0) return null;
+  const go = (i: number) => setActive(Math.max(0, Math.min(n - 1, i)));
+
+  const onPointerDown = (e: React.PointerEvent) => { dragX.current = e.clientX; dragged.current = false; };
+  const onPointerUp = (e: React.PointerEvent) => {
+    if (dragX.current === null) return;
+    const delta = e.clientX - dragX.current;
+    dragX.current = null;
+    if (Math.abs(delta) < 44) return;
+    dragged.current = true;
+    const next = ctx.isRtl ? delta > 0 : delta < 0;
+    go(active + (next ? 1 : -1));
+  };
+
+  const catName = pickName(c.name, c.nameEn, c.nameFr, ctx.lang);
+  const ghost = (idx: number) => mediaUrl(c.products[idx]?.images[0]?.url);
+  return (
+    <div>
+      <div role="region" aria-roledescription="carousel" aria-label={catName}
+        style={{ overflowX: 'clip', borderRadius: ctx.tpl.radius, touchAction: 'pan-y' }}
+        onPointerDown={onPointerDown} onPointerUp={onPointerUp}
+        onClickCapture={(e) => { if (dragged.current) { dragged.current = false; e.preventDefault(); e.stopPropagation(); } }}>
+        <div className="ob-slider-track"
+          style={{ display: 'flex', transform: `translateX(${(ctx.isRtl ? 1 : -1) * active * 100}%)` }}>
+          {c.products.map((p, i) => {
+            const img = mediaUrl(p.images[0]?.url);
+            const prevImg = n > 1 ? ghost((i - 1 + n) % n) : null;
+            const nextImg = n > 1 ? ghost((i + 1) % n) : null;
+            const desc = pDesc(p, ctx.lang);
+            const needsConfig = p.variants.length > 0 || p.modifierGroups.length > 0;
+            return (
+              <div key={p.id} aria-hidden={i !== active}
+                style={{ width: '100%', flexShrink: 0, position: 'relative', minHeight: 320, overflow: 'hidden',
+                  background: `color-mix(in srgb, ${ctx.colors.accent} 10%, ${ctx.colors.bg})`,
+                  padding: '1.7rem 1.2rem', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+                {prevImg && (
+                  <img src={prevImg} alt="" aria-hidden className="ob-slider-ghost"
+                    style={{ position: 'absolute', top: '-13%', insetInlineStart: '-7%', width: '34%',
+                      aspectRatio: '4/3', objectFit: 'cover', borderRadius: 14, transform: 'rotate(-10deg)' }} />
+                )}
+                {nextImg && (
+                  <img src={nextImg} alt="" aria-hidden className="ob-slider-ghost"
+                    style={{ position: 'absolute', bottom: '-15%', insetInlineEnd: '-5%', width: '30%',
+                      aspectRatio: '4/3', objectFit: 'cover', borderRadius: 14, transform: 'rotate(8deg)' }} />
+                )}
+                <div style={{ position: 'relative', zIndex: 1, maxWidth: '56%' }}>
+                  <h3 style={{ fontSize: 'clamp(1.6rem, 7vw, 2.3rem)', fontWeight: 800, lineHeight: 1.18 }}>
+                    {pName(p, ctx.lang)}
+                  </h3>
+                  {desc && (
+                    <p style={{ fontSize: '0.8rem', opacity: 0.65, marginTop: '0.5rem', lineHeight: 1.6,
+                      display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                      {desc}
+                    </p>
+                  )}
+                  <div style={{ marginTop: '0.9rem', display: 'flex', alignItems: 'center', gap: '0.7rem', flexWrap: 'wrap' }}>
+                    <strong style={{ color: ctx.colors.accent, fontSize: '1.05rem' }}>{price(p, ctx)}</strong>
+                    {ctx.onAdd && <AddButton p={p} ctx={ctx} onAdd={ctx.onAdd} />}
+                  </div>
+                </div>
+                {img
+                  ? <img src={img} alt={p.images[0].altText ?? pName(p, ctx.lang)} className="menu-zoomable"
+                      onClick={() => { if (needsConfig && ctx.onAdd) ctx.onAdd(p); }}
+                      style={{ position: 'absolute', insetInlineEnd: '5%', top: '50%', transform: 'translateY(-50%)',
+                        width: '40%', maxWidth: 210, aspectRatio: '4/3', objectFit: 'cover',
+                        borderRadius: ctx.tpl.radius, cursor: needsConfig ? 'pointer' : 'default' }} />
+                  : <LetterTile name={pName(p, ctx.lang)} ctx={ctx}
+                      style={{ position: 'absolute', insetInlineEnd: '5%', top: '50%', transform: 'translateY(-50%)',
+                        width: '40%', maxWidth: 210, aspectRatio: '4/3', borderRadius: ctx.tpl.radius, fontSize: '2.6rem' }} />}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+      {n > 1 && <CarouselControls count={n} active={active} onGo={go} ctx={ctx} label={catName} />}
+    </div>
+  );
+}
 
 const MOTIF: Record<string, string> = { classic: 'motif-classic', grid: 'motif-grid', compact: 'motif-compact', hero: 'motif-hero', elegant: 'motif-elegant', chalkboard: 'motif-board', magazine: 'motif-magazine', minimal: 'motif-minimal', 'modern-dark': 'motif-modern-dark', cafe: 'motif-cafe' };
 

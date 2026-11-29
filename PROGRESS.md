@@ -470,3 +470,11 @@ works without it and nothing in this batch needed it.
 - Mapped: modal hero glow is now tinted per selected variant (deterministic hue hashed from the variant id; modifier-only products keep the template accent). Dish thumbnails in the menu list carry a soft accent glow (.menu-zoomable box-shadow via --menu-accent set on the menu root) - the closed-card echo. Static, so no reduced-motion concern.
 - Verified: tsc 0, next build 0, full Playwright 25/25 with NEW assertions (hero image attached, glow background differs between وسط and كبير). glow-variant-1/2.png show green vs violet tint; glow-tint-demo.mp4 recorded.
 - Honest gaps: closed cards do not remember the chosen variant's tint (templates do not know cart contents - noted, not done); tint hues are hash-derived, not brand colors, always at 50% alpha inside a blurred radial so they cannot clash badly; "TAP TO OPEN" text hint skipped - the "+·" button is the affordance and card-wide tap conflicts with image zoom.
+
+## Carousel templates: Circular 3D (orbit) + Slider
+- Two new selectable templates from the user's recordings. Registry entries mirrored web/API; picker auto-lists them; theme setting like every other template.
+- orbit: 3D ring, front card sharp, sides tilted/dimmed, tap/drag/arrows/dots, auto-rotate only in view and not reduced-motion.
+- slider: one product per slide, giant name, side photo, blurred neighbour photos at corners, track transform, drag/arrows/dots.
+- Colors come from the template color system, not the recordings.
+- Tests: Playwright 29/29 (4 new), jest unit 58/58, jest e2e 96/96.
+- Gaps: slider ghost photos only show for products that have photos; per-slide pastel backgrounds are one accent tint, not a different colour per slide; no mobile-device touch test (mouse/drag only); recordings are 2 short clips so easing curves are approximated.

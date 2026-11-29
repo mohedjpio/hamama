@@ -6,7 +6,7 @@
  */
 
 export type TemplateLayout =
-  | 'list' | 'grid' | 'compact' | 'hero' | 'elegant' | 'board' | 'magazine' | 'bistro' | 'minimal';
+  | 'list' | 'grid' | 'compact' | 'hero' | 'elegant' | 'board' | 'magazine' | 'bistro' | 'minimal' | 'orbit' | 'slider';
 
 export interface MenuTemplate {
   id: string;
@@ -89,6 +89,12 @@ export const MENU_TEMPLATES: MenuTemplate[] = [
   { id: 'juice', nameAr: 'عصائر', nameEn: 'Juice Bar', nameFr: 'Bar à jus', layout: 'list',
     bg: '#f7fee7', fg: '#1a2e05', card: '#ffffff', accent: '#65a30d',
     radius: '16px', header: 'centered', surface: 'flat', nameWeight: 700 },
+  { id: 'orbit', nameAr: 'دائري 3D', nameEn: 'Circular 3D', nameFr: 'Circulaire 3D', layout: 'orbit',
+    bg: '#0b0b13', fg: '#eceaf4', card: '#171722', accent: '#a78bfa',
+    radius: '18px', header: 'minimal', surface: 'flat', nameWeight: 700 },
+  { id: 'slider', nameAr: 'سلايدر', nameEn: 'Slider', nameFr: 'Slider', layout: 'slider',
+    bg: '#e9ece3', fg: '#232a22', card: '#f6f7f2', accent: '#5a7250',
+    radius: '18px', header: 'minimal', surface: 'none', nameWeight: 800 },
   { id: 'ramadan', nameAr: 'رمضاني', nameEn: 'Ramadan', nameFr: 'Ramadan', layout: 'elegant',
     bg: '#0f2b1d', fg: '#e8dfc8', card: '#0f2b1d', accent: '#d4af37',
     radius: '6px', header: 'ornate', surface: 'none', nameWeight: 600 },

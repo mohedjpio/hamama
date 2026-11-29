@@ -1,0 +1,28 @@
+import { chromium } from 'playwright';
+const browser = await chromium.launch();
+const ctx = await browser.newContext({ viewport: { width: 414, height: 880 }, deviceScaleFactor: 2, locale: 'ar-EG',
+  recordVideo: { dir: '/tmp/slider-video', size: { width: 414, height: 880 } } });
+const page = await ctx.newPage();
+page.on('pageerror', e => console.log('PAGE ERR:', String(e).slice(0, 300)));
+await page.goto('http://localhost:3100/m/mtam-alnyl');
+await page.waitForSelector('.ob-slider-track', { timeout: 15000 });
+await page.waitForTimeout(1500);
+await page.screenshot({ path: '/downloads/slider-1-first.png' });
+const dot = (i) => page.getByLabel(`مشويات ${i}`).first();
+await dot(2).click();
+await page.waitForTimeout(300);
+await page.screenshot({ path: '/downloads/slider-2-sliding.png' });
+await page.waitForTimeout(700);
+await page.screenshot({ path: '/downloads/slider-3-second.png' });
+await dot(1).click();
+await page.waitForTimeout(900);
+await page.mouse.wheel(0, 900);
+await page.waitForTimeout(1200);
+await page.screenshot({ path: '/downloads/slider-4-second-cat.png' });
+await page.mouse.wheel(0, -900);
+await page.waitForTimeout(600);
+await page.locator('.ob-slider-track [aria-hidden="false"] button.ob-btn').first().click();
+await page.waitForTimeout(1000);
+await page.screenshot({ path: '/downloads/slider-5-added.png' });
+await ctx.close(); await browser.close();
+console.log('slider video saved');

@@ -7,7 +7,7 @@ export interface TemplateMeta {
   id: string;
   nameAr: string;
   nameEn: string;
-  layout: 'list' | 'grid' | 'compact' | 'hero' | 'elegant' | 'board' | 'magazine' | 'bistro' | 'minimal';
+  layout: 'list' | 'grid' | 'compact' | 'hero' | 'elegant' | 'board' | 'magazine' | 'bistro' | 'minimal' | 'orbit' | 'slider';
 }
 
 export const MENU_TEMPLATES: TemplateMeta[] = [
@@ -31,6 +31,8 @@ export const MENU_TEMPLATES: TemplateMeta[] = [
   { id: 'street', nameAr: 'شارع', nameEn: 'Street Food', layout: 'compact' },
   { id: 'family', nameAr: 'عائلي', nameEn: 'Family', layout: 'grid' },
   { id: 'juice', nameAr: 'عصائر', nameEn: 'Juice Bar', layout: 'list' },
+  { id: 'orbit', nameAr: 'دائري 3D', nameEn: 'Circular 3D', layout: 'orbit' },
+  { id: 'slider', nameAr: 'سلايدر', nameEn: 'Slider', layout: 'slider' },
   { id: 'ramadan', nameAr: 'رمضاني', nameEn: 'Ramadan', layout: 'elegant' },
 ];
 

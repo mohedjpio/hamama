@@ -11,12 +11,18 @@ describe('menu template registry (unit)', () => {
   });
 
   it('every template has Arabic and English names and a known layout', () => {
-    const layouts = new Set(['list', 'grid', 'compact', 'hero', 'elegant', 'board', 'magazine', 'bistro', 'minimal']);
+    const layouts = new Set(['list', 'grid', 'compact', 'hero', 'elegant', 'board', 'magazine', 'bistro', 'minimal', 'orbit', 'slider']);
     for (const t of MENU_TEMPLATES) {
       expect(t.nameAr.length).toBeGreaterThan(0);
       expect(t.nameEn.length).toBeGreaterThan(0);
       expect(layouts.has(t.layout)).toBe(true);
     }
+  });
+
+  it('includes the orbit and slider carousel templates', () => {
+    const ids = MENU_TEMPLATES.map((t) => t.id);
+    expect(ids).toContain('orbit');
+    expect(ids).toContain('slider');
   });
 
   it('spans several genuinely different layout families', () => {
