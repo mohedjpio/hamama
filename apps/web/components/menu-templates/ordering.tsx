@@ -51,6 +51,7 @@ export function AddButton({ p, ctx, onAdd }: { p: Product; ctx: { colors: Props[
       onClick={(e) => {
         e.stopPropagation();
         setAdded(true);
+        flyToCart(e.currentTarget, ctx.colors.accent);
         onAdd(p);
         setTimeout(() => setAdded(false), 700);
       }}
@@ -68,6 +69,34 @@ export function AddButton({ p, ctx, onAdd }: { p: Product; ctx: { colors: Props[
 }
 
 function linePrice(l: CartLine) { return l.unitPrice * l.quantity; }
+
+/** Fly-to-cart: a glowing dot arcs from the tapped button to the cart bar
+ *  (the add-card reference the user sent). Pure transform transitions on two
+ *  nested elements (X outer, Y inner) so the path arcs; skipped entirely
+ *  under prefers-reduced-motion. */
+function flyToCart(fromEl: HTMLElement | null, accent: string) {
+  if (typeof window === 'undefined' || !fromEl) return;
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const r = fromEl.getBoundingClientRect();
+  const x = document.createElement('div');
+  x.className = 'ob-fly-x';
+  x.style.left = `${r.left + r.width / 2}px`;
+  x.style.top = `${r.top + r.height / 2}px`;
+  const dot = document.createElement('div');
+  dot.className = 'ob-fly-dot';
+  dot.style.background = accent;
+  dot.style.boxShadow = `0 0 14px 2px ${accent}`;
+  x.appendChild(dot);
+  document.body.appendChild(x);
+  const dx = window.innerWidth / 2 - (r.left + r.width / 2);
+  const dy = (window.innerHeight - 48) - (r.top + r.height / 2);
+  requestAnimationFrame(() => {
+    x.style.transform = `translateX(${dx}px)`;
+    dot.style.transform = `translateY(${dy}px) scale(0.35)`;
+    dot.style.opacity = '0.25';
+  });
+  setTimeout(() => x.remove(), 640);
+}
 
 /** Price in its own pill: digits strong, currency small and apart (no misread). */
 function PriceChip({ value, currency, lang }: { value: number | string; currency: string; lang: string }) {
@@ -301,7 +330,7 @@ function OptionsModal({ p, lang, currency, colors, onClose, onAdd }: {
             <strong>{qty}</strong>
             <button type="button" onClick={() => setQty((q) => Math.min(20, q + 1))} style={stepBtn}>+</button>
           </div>
-          <button type="button" onClick={confirm} className={`ob-btn${confirmed ? ' ob-added' : ''}`} style={{
+          <button type="button" onClick={(e) => { flyToCart(e.currentTarget, colors.accent); confirm(); }} className={`ob-btn${confirmed ? ' ob-added' : ''}`} style={{
             flex: 1, background: colors.accent, color: colors.bg, border: 'none', borderRadius: 10,
             padding: '0.7rem', fontWeight: 800, fontSize: '1rem', cursor: 'pointer',
           }}>

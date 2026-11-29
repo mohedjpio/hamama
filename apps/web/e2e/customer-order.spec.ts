@@ -38,6 +38,10 @@ test.describe('customer ordering (real browser + real API + real DB)', () => {
     await request.post(`${API}/restaurants/${restaurantId}/products/${pizza.id}/modifier-groups`, {
       headers, data: { groupId: group.id },
     });
+    const drinks = await (await request.post(`${API}/restaurants/${restaurantId}/menus/${menu.id}/categories`, { headers, data: { name: 'مشروبات' } })).json();
+    await request.post(`${API}/restaurants/${restaurantId}/categories/${drinks.id}/products`, {
+      headers, data: { name: 'شاي', basePrice: 15 },
+    });
     const pub = await request.post(`${API}/restaurants/${restaurantId}/menus/${menu.id}/publish`, { headers });
     expect(pub.ok()).toBe(true);
   });
@@ -53,8 +57,19 @@ test.describe('customer ordering (real browser + real API + real DB)', () => {
   test('customer configures items, checks out, owner advances, customer sees status', async ({ page }) => {
     await page.goto(`/m/${slug}`);
 
+    // liquid category nav: glow blob sits behind the active chip, first category active
+    await expect(page.locator('.menu-cat-nav .ob-liquid')).toBeAttached();
+    await expect(page.locator('.menu-cat-chip.ob-liquid-on')).toHaveText('أطباق');
+    // tapping a chip moves the blob to it
+    await page.locator('.menu-cat-chip', { hasText: 'مشروبات' }).click();
+    await expect(page.locator('.menu-cat-chip.ob-liquid-on')).toHaveText('مشروبات');
+    await page.locator('.menu-cat-chip', { hasText: 'أطباق' }).click();
+
     // plain item: one tap adds it and opens the cart
-    await page.locator('article', { hasText: 'برجر' }).first().locator('button[aria-label="add to cart"]').click();
+    const plainAdd = page.locator('article', { hasText: 'برجر' }).first().locator('button[aria-label="add to cart"]');
+    await plainAdd.click();
+    // fly-to-cart: a glowing dot arcs from the button toward the cart bar
+    await expect(page.locator('.ob-fly-dot')).toBeAttached();
     await expect(page.getByRole('dialog').getByText('برجر')).toBeVisible();
     await page.keyboard.press('Escape');
     await page.locator('div[role=dialog]').click({ position: { x: 10, y: 10 } }); // backdrop closes

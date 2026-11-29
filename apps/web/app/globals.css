@@ -476,3 +476,29 @@ body::after {
 @media (prefers-reduced-motion: reduce) {
   .ob-backdrop, .ob-sheet, .ob-rise, .ob-hero img, .ob-glow, .ob-price-pop { animation: none !important; }
 }
+
+/* ---------------- Liquid category nav + fly-to-cart ----------------
+   From the user's screen recordings of the InfiWeb Craft page:
+   - Liquid Navbar: a glowing blob stretches/springs behind the active item.
+   - Add Card: a dot arcs from the button into the cart.
+   Travel is left/width + transform only; reduced-motion = no travel. */
+.ob-liquid {
+  position: absolute; top: 0.55rem; bottom: 0.55rem; z-index: 0;
+  border-radius: 999px; pointer-events: none;
+  transition: left 0.5s cubic-bezier(0.68, -0.55, 0.27, 1.45), width 0.32s ease 0.05s;
+}
+.menu-cat-chip { position: relative; z-index: 1; }
+.menu-cat-chip.ob-liquid-on { transition: color 0.25s ease; }
+
+.ob-fly-x {
+  position: fixed; z-index: 90; pointer-events: none;
+  transition: transform 0.58s cubic-bezier(0.5, 0, 0.75, 0.4);
+}
+.ob-fly-dot {
+  width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%;
+  transition: transform 0.58s cubic-bezier(0.3, -0.55, 0.65, 1), opacity 0.58s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ob-liquid { transition: none; }
+}

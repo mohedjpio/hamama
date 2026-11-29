@@ -1,4 +1,5 @@
 'use client';
+import { useEffect, useRef, useState } from 'react';
 import { formatPrice } from '../../lib/format';
 import { mediaUrl } from '../../lib/api';
 import type { MenuTemplate } from '../../lib/templates';
@@ -349,6 +350,86 @@ function Items({ c, ctx }: { c: Category; ctx: Ctx }) {
 
 const MOTIF: Record<string, string> = { classic: 'motif-classic', grid: 'motif-grid', compact: 'motif-compact', hero: 'motif-hero', elegant: 'motif-elegant', chalkboard: 'motif-board', magazine: 'motif-magazine', minimal: 'motif-minimal', 'modern-dark': 'motif-modern-dark', cafe: 'motif-cafe' };
 
+/** Sticky category nav with a liquid glow indicator (the liquid-navbar
+ *  reference the user sent): an accent blob stretches and springs behind the
+ *  active chip, driven by scroll-spy (IntersectionObserver) and taps.
+ *  Position/size move via left/width transitions with an overshoot curve;
+ *  prefers-reduced-motion disables the travel, the blob just appears. */
+function LiquidCatNav({ categories, colors, lang }: {
+  categories: Category[];
+  colors: { bg: string; fg: string; card: string; accent: string };
+  lang: string;
+}) {
+  const navRef = useRef<HTMLElement | null>(null);
+  const [active, setActive] = useState<string | undefined>(categories[0]?.id);
+  const [ind, setInd] = useState<{ left: number; width: number } | null>(null);
+
+  // scroll-spy: the category whose section crosses the reading band is active
+  useEffect(() => {
+    const sections = categories
+      .map((c) => document.getElementById(`cat-${c.id}`))
+      .filter((s): s is HTMLElement => !!s);
+    if (!sections.length) return;
+    const obs = new IntersectionObserver((entries) => {
+      for (const e of entries) {
+        if (e.isIntersecting) setActive(e.target.id.replace(/^cat-/, ''));
+      }
+    }, { rootMargin: '-64px 0px -65% 0px' });
+    sections.forEach((s) => obs.observe(s));
+    return () => obs.disconnect();
+  }, [categories]);
+
+  // measure the blob behind the active chip (re-runs on language/resize too)
+  useEffect(() => {
+    const measure = () => {
+      const nav = navRef.current;
+      if (!nav || !active) return;
+      const chip = nav.querySelector<HTMLElement>(`[data-cat="${active}"]`);
+      if (!chip) return;
+      setInd({ left: chip.offsetLeft, width: chip.offsetWidth });
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [active, lang]);
+
+  // keep the active chip in view inside the scrollable nav
+  useEffect(() => {
+    const nav = navRef.current;
+    if (!nav || !active) return;
+    const chip = nav.querySelector<HTMLElement>(`[data-cat="${active}"]`);
+    const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    chip?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: smooth ? 'smooth' : 'auto' });
+  }, [active]);
+
+  return (
+    <nav ref={navRef} className="menu-cat-nav" aria-label="menu categories"
+      style={{ background: `color-mix(in srgb, ${colors.bg} 88%, transparent)` }}>
+      {ind && (
+        <span className="ob-liquid" aria-hidden style={{
+          left: ind.left, width: ind.width,
+          background: colors.accent, boxShadow: `0 0 18px 2px ${colors.accent}80`,
+        }} />
+      )}
+      {categories.map((c) => {
+        const isActive = c.id === active;
+        return (
+          <a key={c.id} data-cat={c.id} href={`#cat-${c.id}`}
+            className={`menu-cat-chip${isActive ? ' ob-liquid-on' : ''}`}
+            onClick={() => setActive(c.id)}
+            style={{
+              color: isActive ? colors.bg : colors.fg,
+              background: isActive ? 'transparent' : colors.card,
+              borderColor: isActive ? 'transparent' : colors.accent + '45',
+            }}>
+            {pickName(c.name, c.nameEn, c.nameFr, lang)}
+          </a>
+        );
+      })}
+    </nav>
+  );
+}
+
 export function MenuRenderer({ data, tpl, colors, lang }: {
   data: PublicMenuData;
   tpl: MenuTemplate;
@@ -412,15 +493,7 @@ export function MenuRenderer({ data, tpl, colors, lang }: {
         </header>
 
         {menu.categories.length > 1 && (
-          <nav className="menu-cat-nav" aria-label="menu categories"
-            style={{ background: `color-mix(in srgb, ${colors.bg} 88%, transparent)` }}>
-            {menu.categories.map((c) => (
-              <a key={c.id} href={`#cat-${c.id}`} className="menu-cat-chip"
-                style={{ color: colors.fg, background: colors.card, borderColor: colors.accent + '45' }}>
-                {pickName(c.name, c.nameEn, c.nameFr, effectiveLang)}
-              </a>
-            ))}
-          </nav>
+          <LiquidCatNav categories={menu.categories} colors={colors} lang={effectiveLang} />
         )}
 
         {menu.categories.map((c) => (
