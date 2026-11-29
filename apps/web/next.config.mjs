@@ -23,6 +23,10 @@ const securityHeaders = [
 
 const nextConfig = {
   reactStrictMode: true,
+  // T-0xx anti-copy hardening: never ship source maps, strip console.*
+  // from the client bundle in production builds.
+  productionBrowserSourceMaps: false,
+  compiler: { removeConsole: process.env.NODE_ENV === 'production' ? { exclude: ['error', 'warn'] } : false },
   // Mitigates the Next image-optimizer DoS advisories; product images are
   // served by the API/uploads or Cloudinary, not through next/image.
   images: { unoptimized: true },

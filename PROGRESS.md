@@ -252,3 +252,9 @@ per DEPLOYMENT.md; brand asset upload (logo/photos) as future polish.
 - Redis must be flushed (or keys expired) if a restaurant with a reused slug was deleted; the
   public cache survives DB truncation (observed once during testing).
 - CountUp numbers are hardcoded 199/499 in the pricing page, paired with the catalog strings.
+
+## Batch: BLA anti-copy + video performance checks (2026-11-29)
+- Identified "BLA" = bla-agents 3.6.1 (Blind LLM Agents, MIT) via web search; verified on staging copy: stealth hardening of .next/static, hydration smoke 0 errors, +135ms local load, 6.5x size. Procedure documented in docs/anti-copy-and-performance.md (optional at deploy, not default — size cost).
+- The shared FB video is about PERFORMANCE testing (JMeter/k6/Locust; Load/Stress/Spike), not code protection. Applied all three with k6 scripts in test/load/ — real numbers in the doc. Load (50 VU): 0% err p95 339ms. Stress (250 VU): 0% err, p95 1.22s, ~290 req/s saturation. Spike (10->250): 0% err, instant recovery.
+- Build hardening committed: productionBrowserSourceMaps:false, removeConsole in prod. Audits: 0 client source maps, 0 console.log, no secrets in client bundle.
+- Playwright smoke 4/4 against rebuilt config. k6 runs are sandbox-capped (~110s per run); durations sized accordingly.
