@@ -68,3 +68,8 @@
   PlatformRole (restaurants.read/suspend, users.read, audit.read,
   coupons.manage), enforced in PlatformAdminGuard via @AdminPermission
   metadata. Replaces the v1 existence-only check (D-018).
+
+- D-022 (2026-11-29) Remaining dependency advisories are accepted with mitigations
+  (SECURITY.md) instead of forcing npm overrides: @nestjs/platform-express
+  pins multer exactly, overrides produced an invalid tree, and the fix path
+  is the Nest 10->12 / Next 14->16 upgrade project.

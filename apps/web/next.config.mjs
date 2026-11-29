@@ -23,6 +23,9 @@ const securityHeaders = [
 
 const nextConfig = {
   reactStrictMode: true,
+  // Mitigates the Next image-optimizer DoS advisories; product images are
+  // served by the API/uploads or Cloudinary, not through next/image.
+  images: { unoptimized: true },
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];
   },

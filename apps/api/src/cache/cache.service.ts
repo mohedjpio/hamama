@@ -89,4 +89,5 @@ export class CacheService implements OnModuleDestroy {
 }
 
 export const PUBLIC_MENU_KEY = (slug: string) => `public-menu:${slug}`;
-export const PUBLIC_MENU_TTL_MS = 5 * 60 * 1000;
+export const PUBLIC_MENU_TTL_MS = Number(process.env.PUBLIC_MENU_CACHE_TTL_MS ?? 5 * 60 * 1000);
+// Env override exists so cold-path performance can be measured (PUBLIC_MENU_CACHE_TTL_MS=1).

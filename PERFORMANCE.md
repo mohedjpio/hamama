@@ -18,11 +18,27 @@ Result: PASS.
 - checks 100% (298816/298816 status 200)
 
 Budget check: cached public read p95 10.4 ms vs the 300 ms budget.
-Uncached first-hit and menu-builder write budgets remain unmeasured (the
-cache hides the aggregate query under sustained load; measuring the cold
-path needs a no-cache run and is noted as follow-up, not claimed).
 
-Payload-size budget for a 100-product menu is also still unmeasured.
+## Cold-path, write-path, payload evidence (2026-11-29)
+
+Same harness (k6 v0.55.2, compiled API, real PostgreSQL 18.7, one machine).
+
+Cold public read (PUBLIC_MENU_CACHE_TTL_MS=1, cache effectively bypassed;
+the 1 ms window still coalesces same-millisecond hits, so the tail is the
+true uncached aggregate):
+- 10 VUs / 30s: 26,734 requests, 0.00% failed, ~891 req/s
+- duration avg 9.39 ms, med 1.83 ms, p90 23.7 ms, p95 25.6 ms, max 72.8 ms
+- vs the 300 ms budget: PASS with >10x headroom.
+
+Menu-builder write (POST product, authenticated, real DB writes + cache
+invalidation; dev starter plan cap lifted for the run):
+- 10 VUs / 25s: 8,687 creates, 0.00% failed, ~347 writes/s
+- duration avg 23.2 ms, p90 30.4 ms, p95 33.6 ms, max 89.2 ms
+- vs the 800 ms write budget: PASS.
+
+Payload size (100-product published menu, real descriptions):
+- raw JSON 25,577 bytes; gzipped 2,954 bytes (compression middleware added
+  this phase) vs the 150 KB gzipped budget: PASS at ~2% of budget.
 
 Design rules already applied:
 - Indexes on every tenant FK and on (restaurant_id, ...) query shapes.

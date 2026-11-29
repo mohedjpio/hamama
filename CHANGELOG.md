@@ -76,3 +76,19 @@
 - Logical backup/restore scripts + executed drill (T-072, DEPLOYMENT.md).
 - GitHub Actions CI: postgres+redis services, migrate, jest, builds,
   Playwright job (T-071 wiring; not yet executed on GitHub).
+
+## [2026-11-29] Final production-readiness pass
+- Security review (SECURITY.md final assessment): authn, authz, tenant
+  isolation, billing webhook, uploads, headers, secrets all re-verified; new
+  security e2e suite with cross-tenant IDOR probes (products, categories,
+  variants, menus, theme attach) - all 404, victim data untouched.
+- Upload hardening: magic-byte content sniffing (spoofed mimetype -> 400),
+  5 MB cap moved to the multipart layer before buffering.
+- CORS: CORS_ORIGINS env allowlist (production), permissive only in dev.
+- compression middleware: public menu payload now gzipped end-to-end.
+- Dependency audit: removed unused @nestjs/config (kills lodash findings),
+  qs patched; remaining 9 advisories are transitive through Nest 10/Next 14,
+  fixable only by major upgrades - mitigations + recommendation in SECURITY.md.
+- Next image optimizer disabled (mitigates the Next critical DoS surface).
+- Performance evidence completed: cold public read p95 25.6 ms, product
+  write p95 33.6 ms, 100-product payload 2.9 KB gzipped (PERFORMANCE.md).

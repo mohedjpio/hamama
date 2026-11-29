@@ -5,7 +5,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { RestaurantRole } from '@prisma/client';
 import { RestaurantGuard } from '../common/guards/restaurant.guard';
 import { CurrentMembership, MembershipInfo, RestaurantRoles } from '../common/decorators';
-import { STORAGE_DRIVER, StorageDriver } from './storage.driver';
+import { MAX_UPLOAD_BYTES, STORAGE_DRIVER, StorageDriver } from './storage.driver';
 import { errors } from '../common/errors';
 
 @Controller('restaurants/:restaurantId/uploads')
@@ -15,7 +15,7 @@ export class MediaController {
 
   @Post()
   @RestaurantRoles(RestaurantRole.MANAGER)
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_UPLOAD_BYTES } }))
   async upload(@UploadedFile() file?: { buffer: Buffer; mimetype: string; originalname: string }) {
     if (!file) throw errors.badRequest('UPLOAD_MISSING', 'Attach a file field named "file"');
     const stored = await this.storage.store({

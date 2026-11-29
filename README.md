@@ -19,8 +19,10 @@ cp .env.example .env    # fill in local values, never commit real secrets
 npm run db:migrate      # prisma migrations
 npm run dev:api         # NestJS on :3001
 npm run dev:web         # Next.js on :3000
-npm test                # api unit + e2e tests (real Postgres)
+npm test                # api e2e tests (real Postgres + real Redis)
 ```
 
 Status of each phase: see PROGRESS.md. Working agreements: TASKS.md,
-DECISIONS.md, SECURITY.md.
+DECISIONS.md, SECURITY.md. Production: DEPLOYMENT.md (env, migrations,
+monitoring endpoints /health + /health/ready, backups). All performance
+budgets measured: PERFORMANCE.md.

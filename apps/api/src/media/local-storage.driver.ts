@@ -10,6 +10,15 @@ import { extensionFor, MAX_UPLOAD_BYTES, StorageDriver, StoredFile } from './sto
  * Production uses CloudinaryDriver. The API serves /uploads statically in
  * dev only.
  */
+/** Magic-byte check per container format. */
+export function sniffImage(buf: Buffer, ext: string): boolean {
+  if (buf.length < 12) return false;
+  if (ext === '.jpg') return buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
+  if (ext === '.png') return buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47;
+  if (ext === '.webp') return buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP';
+  return false;
+}
+
 export class LocalStorageDriver implements StorageDriver {
   readonly name = 'local';
   constructor(private readonly dir: string) {}
@@ -24,6 +33,11 @@ export class LocalStorageDriver implements StorageDriver {
     const ext = extensionFor(input.mimeType);
     if (!ext) {
       throw errors.badRequest('UPLOAD_TYPE_INVALID', 'Only JPEG, PNG and WebP images are accepted');
+    }
+    // Content sniffing: the multipart mimetype is client-supplied, so verify
+    // the magic bytes match a real image before anything hits disk.
+    if (!sniffImage(input.buffer, ext)) {
+      throw errors.badRequest('UPLOAD_CONTENT_INVALID', 'The file content is not a valid image');
     }
     await mkdir(this.dir, { recursive: true });
     const filename = `${randomUUID()}${ext}`;

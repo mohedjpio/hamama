@@ -86,13 +86,26 @@
 - backup drill: restore into fresh migrated DB, 34/34 table counts matched.
 - tsc + next build: PASS.
 
-## Blockers
-- None active.
+## Final production-readiness pass (done 2026-11-29)
+- Independent security review + new security e2e suite (6 tests): IDOR,
+  upload spoofing/oversize, webhook without HMAC, garbage JWT. All PASS.
+- Upload hardening (magic bytes, multipart-layer size cap), CORS env
+  allowlist, gzip compression, Next image optimizer disabled.
+- Dependency audit resolved where possible without major upgrades; remainder
+  documented with mitigations in SECURITY.md.
+- Performance budgets now all measured: cached read p95 10.4 ms, cold read
+  p95 25.6 ms, write p95 33.6 ms, 100-product payload 2.9 KB gz.
+- jest: 10 suites, 67 tests PASS. playwright: 4/4 PASS. tsc + builds: PASS.
 
-## Next steps
-1. The remaining unmeasured performance budgets: cold (uncached) public menu
-   read, builder write p95, 100-product payload size.
-2. Paymob + Cloudinary live credentials remain the only untested integrations
-   (mock/local paths verified).
-3. MASTER_PLAN is otherwise feature-complete through Phase 6; a final
-   production-readiness pass (env checklist, runbook review) can close it out.
+## Known limitations (final)
+- Paymob and Cloudinary verified only against mock/local drivers; live
+  credentials needed for a real round-trip.
+- 9 transitive dependency advisories remain until Nest/Next major upgrades
+  (mitigations in SECURITY.md).
+- CI workflow unverified on GitHub (no remote); local equivalents all green.
+- Analytics ingestion is public; per-IP rate limited but counts are still
+  client-influenced. Backup scripts are logical (JSON) backups; production
+  should use managed PITR + pg_dump.
+
+## Blockers
+- None active. MASTER_PLAN feature-complete through Phase 6.

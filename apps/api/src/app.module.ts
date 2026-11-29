@@ -1,5 +1,6 @@
 import { MiddlewareConsumer, Module, NestModule, ValidationPipe } from '@nestjs/common';
 import helmet from 'helmet';
+import compression from 'compression';
 import { ConfigModule } from './config.module';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
@@ -58,6 +59,7 @@ export class AppModule implements NestModule {
         helmet({
           crossOriginResourcePolicy: { policy: 'cross-origin' },
         }),
+        compression(), // gzip public menu payloads etc. (PERFORMANCE budget)
       )
       .forRoutes('*');
   }

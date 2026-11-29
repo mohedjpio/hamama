@@ -1,54 +1,83 @@
 # SECURITY
 
-## Threat model v1 (STRIDE per surface)
+## Final assessment (2026-11-29, Phase 6 review)
 
-### Auth endpoints (register/login/refresh/reset)
-- Spoofing: credential stuffing, brute force -> rate limit per IP+email
-  (Phase 4 Redis; in-memory limiter now), generic error messages, bcrypt.
-- Token theft: refresh tokens stored hashed; rotation + family revocation on
-  reuse; access tokens expire in 15 min.
-- Information disclosure: login/register do not reveal whether an email
-  exists (uniform errors; registration returns success shape regardless).
+### Reviewed surfaces and verdicts
 
-### Tenant resources
-- Tampering/IDOR: every mutating route resolves restaurantId from the URL
-  and verifies membership; child resources fetched with restaurant_id in the
-  WHERE clause; composite FKs backstop at DB level.
-- Privilege escalation: role changes require OWNER; the last OWNER of a
-  restaurant cannot be demoted/removed; platform admin powers live in a
-  separate table/guard, not a user flag.
-- Repudiation: admin_audit_logs for privileged actions (Phase 5);
-  created_by/updated_by on tenant rows.
+**Authentication / sessions** — PASS
+- bcrypt password hashing (cost configurable, 10 prod / 4 test).
+- Access JWT short-lived (15 min default), refresh tokens 30 days, stored as
+  SHA-256 hashes, rotated on use, reuse revokes the session (e2e-tested).
+- Email verification + password reset tokens: 32 random bytes, SHA-256 at
+  rest, single use, expiring (e2e-tested).
+- Login/register/password-forgot rate-limited 10 attempts / 10 min per
+  IP+email via Redis (429 e2e-tested).
 
-### Public menu
-- No auth by design; only PUBLISHED menus are served; draft data never
-  leaves the API on public routes.
+**Authorization / tenant isolation** — PASS
+- Every tenant object carries restaurantId; composite (id, restaurantId)
+  keys make cross-tenant writes fail at the FK level; services re-check
+  tenancy before mutations.
+- Role hierarchy OWNER > MANAGER > STAFF enforced per route (e2e-tested).
+- New Phase 6 IDOR suite (test/e2e/security.e2e-spec.ts): cross-tenant
+  probes on products, categories, variants, menus, and theme attachment all
+  return 404 and leave the victim's data untouched.
+- Platform admin: per-endpoint PlatformRole permissions, audited mutations.
 
-### Payments (Phase 4)
-- Webhook spoofing -> HMAC verification, amount/currency/reference match
-  against our own intention record, idempotency on event id, replay window.
-- Secrets: Paymob keys only server-side in env; never in frontend bundle.
+**Billing / webhooks** — PASS
+- Prices come from DB plan rows only; client never submits amounts.
+- Paymob webhook: HMAC-SHA512 in Paymob's field order, missing/invalid HMAC
+  rejected before any state change (400 + recorded), amount/currency/
+  reference matched to the local invoice, idempotent via PaymentWebhookEvent.
+  Activation only via webhook, never via browser redirect.
 
-### File uploads (Phase 3)
-- Type/size validation server-side, Cloudinary signed uploads, path
-  traversal irrelevant (no local paths in prod), local driver jailed to an
-  uploads dir with generated filenames.
+**Upload handling** — PASS (hardened this phase)
+- Authenticated + MANAGER role. Allowlist: JPEG/PNG/WebP.
+- Magic-byte content sniffing added (client-supplied mimetype is not
+  trusted): spoofed content -> 400 UPLOAD_CONTENT_INVALID (e2e-tested).
+- 5 MB limit enforced at the multipart layer (multer limits) before
+  buffering, and re-checked in the driver.
+- Random UUID filenames, no original names on disk, path jail, X-Content-
+  Type-Options: nosniff globally.
 
-### Input validation
-- class-validator whitelist DTOs on every body/query; unknown fields are
-  stripped, not trusted.
+**HTTP hardening** — PASS
+- helmet on every API response (CSP, XFO, HSTS, nosniff), asserted in e2e.
+- Web: CSP/XFO/nosniff/Referrer-Policy/Permissions-Policy, asserted in
+  Playwright against the real server.
+- CORS: CORS_ORIGINS env allowlist in production; permissive reflect only
+  when unset (local dev).
+- Public analytics ingestion rate-limited 60/min/IP.
 
-### Headers / transport
-- HTTPS at the platform edge; helmet-equivalent headers to be added in
-  Phase 3 frontend/API hardening (tracked T-060).
+**Secrets** — PASS
+- No secrets in the repo (grep-verified); .env.example holds placeholders;
+  test secrets are clearly labeled and test-only.
 
-## Security checklist state
-- [x] password hashing, [x] refresh rotation + reuse detection,
-  [x] membership guard, [x] role guard, [x] last-owner protection,
-  [x] DTO whitelist validation, [x] secrets via env only
-- [ ] rate limiting (in-memory stub now, Redis Phase 4)
-- [ ] email verification enforced before publishing menus (Phase 3)
-- [ ] webhook HMAC (Phase 4), [ ] audit logs (Phase 5), [ ] headers (T-060)
+### Dependency audit (npm audit --omit=dev, 2026-11-29)
 
-## Findings register
-Open findings live in BUGS_AND_RISKS.md with severity.
+Resolved:
+- @nestjs/config + lodash findings eliminated by removing the unused
+  @nestjs/config dependency (the app uses its own ConfigModule).
+- qs updated to 6.14.3 via audit fix.
+
+Remaining (9: 1 critical, 5 high, 3 moderate) — all transitive through
+Nest 10 / Next 14, fixable only by major framework upgrades:
+- next 14.2.35 (critical + high): image-optimizer DoS, request-smuggling in
+  rewrites, deserialization DoS. Mitigations applied: image optimizer
+  disabled (images.unoptimized; product images are served by the
+  API/Cloudinary), no rewrites, no middleware. Fix = Next major upgrade.
+- body-parser 1.20.4 (high): two DoS advisories; fixed only in 2.x, which
+  requires Express 5 / Nest 12. Impact is availability-only behind our
+  request-size limits.
+- multer 2.0.2 (high): DoS advisories on the multipart parser. Uploads are
+  authenticated + size-capped at the interceptor; npm overrides could not
+  cleanly force 2.5.0 because @nestjs/platform-express pins 2.0.2 exactly
+  (attempted, reverted to keep the lockfile consistent). Fix = Nest 12.
+- @nestjs/core/common (high/moderate), file-type (moderate), postcss
+  (high, build-time only via Next), qs (moderate): same major-upgrade path.
+
+Recommendation: schedule the Nest 10 -> 12 and Next 14 -> 16 upgrades as
+the first post-launch maintenance project; none of the remaining advisories
+is exploitable to data loss given current mitigations.
+
+## Reporting
+Security issues: contact the platform maintainers privately; do not open
+public issues for vulnerabilities.

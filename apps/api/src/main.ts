@@ -7,7 +7,14 @@ async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule);
   const config = app.get<AppConfig>(APP_CONFIG);
   app.setGlobalPrefix(config.prefix);
-  app.enableCors({ origin: true, credentials: true }); // tightened in Phase 6 hardening
+  // CORS: production must set CORS_ORIGINS (comma-separated). Dev reflects any
+  // origin so local tooling works without config.
+  const origins = (process.env.CORS_ORIGINS ?? '').split(',').map((o) => o.trim()).filter(Boolean);
+  app.enableCors(
+    origins.length
+      ? { origin: origins, credentials: true }
+      : { origin: true, credentials: true },
+  );
   // Dev only: serve locally-stored uploads. Production uses Cloudinary URLs.
   if (!process.env.CLOUDINARY_CLOUD_NAME) {
     const express = await import('express');
