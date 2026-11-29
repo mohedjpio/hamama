@@ -124,7 +124,7 @@ test.describe('customer ordering (real browser + real API + real DB)', () => {
     // confirmation with order number and live status
     await expect(drawer.getByText('تم استلام طلبك')).toBeVisible({ timeout: 10000 });
     await expect(drawer.getByText('#1')).toBeVisible();
-    await expect(drawer.getByText('جديد — بانتظار تأكيد المطعم')).toBeVisible();
+    await expect(drawer.getByText('اتبعت — بانتظار تأكيد المطعم')).toBeVisible();
 
     // owner side: the order shows with every detail
     await login(page);
