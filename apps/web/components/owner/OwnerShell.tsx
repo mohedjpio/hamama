@@ -138,7 +138,10 @@ export default function OwnerShell({
       {open && <button type="button" className="oside-backdrop" aria-label="close" onClick={() => setOpen(false)} />}
 
       <div className="omain">
-        <header className="oheader">
+        <header className="oheader" style={{
+            background: 'color-mix(in srgb, var(--bg) 82%, transparent)',
+            backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)',
+          }}>
           <button type="button" className="oburger" aria-label="menu" onClick={() => setOpen((v) => !v)}>
             <Icon d={ICONS.menu} />
           </button>

@@ -340,7 +340,7 @@ body::after {
 }
 .menu-motif > .menu-soul-art { z-index: 0; }
 .menu-motif > *:not(.menu-soul-art) { position: relative; z-index: 1; }
-.menu-soul-art .soul-shape { opacity: 0.14; }
+.menu-soul-art .soul-shape { opacity: 0.2; }
 
 /* One warm entrance: header pops, categories rise in sequence */
 @keyframes menu-pop { from { opacity: 0; transform: scale(0.94); } to { opacity: 1; transform: none; } }
@@ -531,7 +531,7 @@ body::after {
 }
 
 /* ===== Owner shell (Dribbble-style dashboard) ===== */
-.oshell { display: flex; min-height: 100vh; background: var(--bg); }
+.oshell { display: flex; min-height: 100vh; background: var(--bg); overflow-x: clip; }
 .oside {
   width: 232px; flex-shrink: 0; position: sticky; top: 0; height: 100vh; overflow-y: auto;
   background: var(--card); border-inline-end: 1px solid var(--border);
@@ -560,7 +560,10 @@ body::after {
 .omain { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .oheader {
   display: flex; align-items: center; gap: 0.8rem; padding: 0.8rem 1.4rem;
-  position: sticky; top: 0; background: var(--bg); z-index: 30;
+  position: sticky; top: 0; z-index: 30;
+  background: color-mix(in srgb, var(--bg) 82%, transparent);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--border);
 }
 .oburger { display: none; background: none; border: none; color: var(--ink); padding: 0.35rem; cursor: pointer; }
 .osearch {
@@ -802,7 +805,7 @@ body::after {
   position: fixed; top: 0; inset-inline: 0; z-index: 60;
   display: flex; align-items: center; justify-content: space-between; gap: 0.6rem;
   padding: 0.5rem 0.9rem;
-  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2);
   transform: translateY(-102%); transition: transform 0.3s ease;
 }
 .menu-topbar.visible { transform: translateY(0); }
@@ -845,9 +848,9 @@ body::after {
 .theme-glow-a { width: 58vmax; height: 58vmax; inset-inline-start: -20vmax; top: -16vmax; animation: glow-drift-a 38s ease-in-out infinite; }
 .theme-glow-b { width: 50vmax; height: 50vmax; inset-inline-end: -18vmax; top: 30%; animation: glow-drift-b 52s ease-in-out infinite; }
 .theme-glow-c { width: 42vmax; height: 42vmax; inset-inline-start: 20%; bottom: -20vmax; animation: glow-drift-c 64s ease-in-out infinite; }
-@keyframes glow-drift-a { 0%,100% { transform: translate(0,0) scale(1); } 50% { transform: translate(6vmax,4vmax) scale(1.12); } }
-@keyframes glow-drift-b { 0%,100% { transform: translate(0,0) scale(1); } 50% { transform: translate(-5vmax,-6vmax) scale(0.92); } }
-@keyframes glow-drift-c { 0%,100% { transform: translate(0,0) scale(1); } 50% { transform: translate(4vmax,-3vmax) scale(1.08); } }
+@keyframes glow-drift-a { 0%,100% { transform: translate(0,0) scale(1); opacity: 0.85; } 50% { transform: translate(9vmax,6vmax) scale(1.22); opacity: 1; } }
+@keyframes glow-drift-b { 0%,100% { transform: translate(0,0) scale(1); opacity: 1; } 50% { transform: translate(-8vmax,-9vmax) scale(0.88); opacity: 0.8; } }
+@keyframes glow-drift-c { 0%,100% { transform: translate(0,0) scale(1); opacity: 0.9; } 50% { transform: translate(6vmax,-5vmax) scale(1.15); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
   .theme-glow-a, .theme-glow-b, .theme-glow-c { animation: none; }
 }

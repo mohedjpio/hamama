@@ -58,6 +58,26 @@ test.describe('owner overview dashboard (real browser + real API + real DB)', ()
     // today card
     await expect(page.getByText('طلبات النهاردة')).toBeVisible();
 
+    // dashboard header: translucent glass over the page, not a flat slab
+    const headerBg = await page.evaluate(() => {
+      const cs = getComputedStyle(document.querySelector('.oheader')!);
+      const wk = (cs as CSSStyleDeclaration & { webkitBackdropFilter?: string }).webkitBackdropFilter;
+      return { bg: cs.backgroundColor,
+        bf: cs.getPropertyValue('backdrop-filter'),
+        wkbf: cs.getPropertyValue('-webkit-backdrop-filter'),
+        blur: [cs.getPropertyValue('backdrop-filter'), cs.getPropertyValue('-webkit-backdrop-filter')].filter((v) => v && v !== 'none') };
+    });
+    // computed style serializes color-mix() to color(srgb ... / 0.82): the
+    // alpha channel is what proves the header is translucent, not a flat slab
+    expect(headerBg.bg).toMatch(/\/ 0\.82\)$/);
+    expect(headerBg.blur.length).toBeGreaterThan(0);
+    await page.screenshot({ path: '/downloads/glow-7-dashboard-header.png' });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.reload();
+    await expect(page.getByText('طلبات النهاردة')).toBeVisible();
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: '/downloads/glow-8-dashboard-header-mobile.png' });
+
     // customers block: 2 unique, 1 returning
     await expect(page.getByText('عملاؤك')).toBeVisible();
     await expect(page.getByText('عميل مختلف')).toBeVisible();

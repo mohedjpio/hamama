@@ -417,8 +417,10 @@ function StickyMenuBar({ ctx, restaurant, logo, visible, cartCtl }: {
   const name = pickName(restaurant.name, restaurant.nameEn, restaurant.nameFr, ctx.lang);
   return (
     <div className={'menu-topbar' + (visible ? ' visible' : '')} aria-hidden={!visible}
-      style={{ background: `color-mix(in srgb, ${ctx.colors.bg} 95%, transparent)`,
-        borderBottom: `1px solid color-mix(in srgb, ${ctx.colors.accent} 14%, transparent)`,
+      style={{ background: `linear-gradient(color-mix(in srgb, ${ctx.colors.accent} 8%, ${ctx.colors.bg} 78%), color-mix(in srgb, ${ctx.colors.bg} 85%, transparent))`,
+        borderBottom: `1px solid color-mix(in srgb, ${ctx.colors.accent} 20%, transparent)`,
+        boxShadow: `0 1px 14px color-mix(in srgb, ${ctx.colors.accent} 10%, transparent)`,
+        backdropFilter: 'blur(14px) saturate(1.2)', WebkitBackdropFilter: 'blur(14px) saturate(1.2)',
         pointerEvents: visible ? 'auto' : 'none' }}>
       <div className="menu-topbar-id">
         {logo && <img src={logo} alt="" width={26} height={26} style={{ borderRadius: '50%', objectFit: 'cover' }} />}
@@ -886,7 +888,8 @@ function LiquidCatNav({ categories, colors, lang }: {
 
   return (
     <nav ref={navRef} className="menu-cat-nav" aria-label="menu categories"
-      style={{ background: `color-mix(in srgb, ${colors.bg} 88%, transparent)` }}>
+      style={{ background: `color-mix(in srgb, ${colors.bg} 88%, transparent)`,
+        backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)' }}>
       {ind && (
         <span className="ob-liquid" aria-hidden style={{
           left: ind.left, width: ind.width,

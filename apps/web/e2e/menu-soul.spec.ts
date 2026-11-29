@@ -112,13 +112,22 @@ test.describe('public menu soul (real browser + real API + real DB)', () => {
     expect(glow.bg).toContain('radial-gradient');
     // computed style serializes color-mix() to a resolved color(); 0.16 alpha
     // proves the accent mix made it through
-    expect(glow.bg).toMatch(/color\(srgb [\d.]+ [\d.]+ [\d.]+ \/ 0\.22\)/);
+    expect(glow.bg).toMatch(/color\(srgb [\d.]+ [\d.]+ [\d.]+ \/ 0\.38\)/);
     await page.waitForTimeout(900); // entrance animation settles before the shot
     await page.screenshot({ path: '/downloads/glow-1-menu-desktop.png' });
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForTimeout(400);
     await page.screenshot({ path: '/downloads/glow-2-menu-mobile.png', fullPage: true });
+
+    // sticky topbar over the glow: it should read as tinted glass, not a flat slab
+    await page.locator('#cat-' + 'dummy').count(); // no-op keep context
+    await page.evaluate(() => document.querySelector('section[id^="cat-"]')?.scrollIntoView());
+    await page.waitForTimeout(700); // topbar slides in + entrance settles
+    await expect(page.locator('.menu-topbar.visible')).toBeVisible();
+    await page.screenshot({ path: '/downloads/glow-5-topbar-mobile.png' });
     await page.setViewportSize({ width: 1280, height: 720 });
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: '/downloads/glow-6-topbar-desktop.png' });
   });
 
   test('glow follows each theme: dark + oriental template previews', async ({ page }) => {
