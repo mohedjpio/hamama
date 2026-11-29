@@ -80,6 +80,11 @@ Set these on the API host (every value from `.env.example`, production values):
 - `PAYMOB_API_KEY`, `PAYMOB_SECRET_KEY`, `PAYMOB_PUBLIC_KEY`,
   `PAYMOB_HMAC_SECRET`, `PAYMOB_INTEGRATION_ID` (live values)
 - `PAYMOB_BASE_URL` unset (live API) unless Paymob support says otherwise
+- Email: `RESEND_API_KEY` (free tier: 3,000/month, 100/day; verify YOUR
+  domain in Resend or mail only reaches your own address), `MAIL_FROM`
+  (sender on that domain), `WEB_BASE_URL` (https origin of the web app,
+  used for links inside emails). Without RESEND_API_KEY the API logs
+  emails instead of sending - never launch like that.
 - Optional: `PUBLIC_MENU_CACHE_TTL_MS`, `CACHE_MEMORY_MAX_ENTRIES`,
   `RATE_LIMIT_MEMORY_MAX_KEYS` (defaults are fine)
 
@@ -112,9 +117,9 @@ Paymob:
 ### 4. Staging validation (do this on staging before production)
 1. `GET /api/v1/health` -> 200; `GET /api/v1/health/ready` -> 200,
    `cache: "redis"`.
-2. Register a real user. NOTE: the mailer is currently a DEV transport that
-   writes emails to the API log (see Known limitations) - grab the
-   verification token from the log in staging, or wire a provider first.
+2. Register a real user and confirm the verification email actually arrives
+   (Resend must be configured and the domain verified). Then request a
+   password reset and confirm that email too.
 3. Create restaurant -> menu -> category -> product -> publish; fetch
    `GET /api/v1/public/menus/<slug>` unauthenticated (expect `cache: "miss"`
    then `"hit"`).

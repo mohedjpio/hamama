@@ -61,6 +61,12 @@ export const errors = {
     new ApiException(HttpStatus.BAD_REQUEST, code, message),
   tooMany: () =>
     new ApiException(HttpStatus.TOO_MANY_REQUESTS, 'RATE_LIMITED', 'Too many attempts. Try again later.'),
+  emailMonthlyLimit: () =>
+    new ApiException(
+      HttpStatus.TOO_MANY_REQUESTS,
+      'EMAIL_MONTHLY_LIMIT',
+      'Monthly limit for password emails reached (10 per month). Try again next month or contact support.',
+    ),
   badRequest: (code: string, message: string) =>
     new ApiException(HttpStatus.BAD_REQUEST, code, message),
   platformAdminRequired: () =>

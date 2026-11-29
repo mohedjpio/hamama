@@ -35,7 +35,12 @@ export class AuthService {
         expiresAt: new Date(Date.now() + 24 * 3600 * 1000),
       },
     });
-    this.mailer.sendVerificationEmail(user.email, token);
+    try {
+      await this.mailer.sendVerificationEmail(user.email, token);
+    } catch {
+      // Provider outage must not fail signup; the user can request a new
+      // verification email later. The failure is logged by the mailer.
+    }
     return { id: user.id, email: user.email, name: user.name };
   }
 
@@ -127,9 +132,28 @@ export class AuthService {
     };
   }
 
+  /** Max password-reset emails one user may trigger per calendar month (UTC). */
+  static readonly PASSWORD_EMAIL_MONTHLY_LIMIT = 10;
+
   async forgotPassword(email: string): Promise<void> {
     const user = await this.prisma.user.findUnique({ where: { email } });
     if (!user) return; // uniform 202 at the controller
+    // Per-user monthly cap, persisted in DB (not memory): without it one
+    // abusive caller could burn the email provider's monthly quota through
+    // a single victim address. Unknown emails are never counted (no writes,
+    // no enumeration signal in the normal path).
+    const month = new Date().toISOString().slice(0, 7); // UTC YYYY-MM
+    await this.prisma.emailUsage.upsert({
+      where: { userId_month: { userId: user.id, month } },
+      create: { userId: user.id, month, count: 0 },
+      update: {},
+    });
+    // Atomic claim of one slot: only increments while still under the cap.
+    const claimed = await this.prisma.emailUsage.updateMany({
+      where: { userId: user.id, month, count: { lt: AuthService.PASSWORD_EMAIL_MONTHLY_LIMIT } },
+      data: { count: { increment: 1 } },
+    });
+    if (claimed.count === 0) throw errors.emailMonthlyLimit();
     const token = randomBytes(32).toString('hex');
     await this.prisma.passwordReset.create({
       data: {
@@ -138,7 +162,13 @@ export class AuthService {
         expiresAt: new Date(Date.now() + 3600 * 1000),
       },
     });
-    this.mailer.sendPasswordResetEmail(user.email, token);
+    try {
+      await this.mailer.sendPasswordResetEmail(user.email, token);
+    } catch {
+      // Provider outage: the slot stays consumed (prevents retry storms
+      // hammering a down provider), the failure is logged by the mailer,
+      // and the controller still answers uniformly.
+    }
   }
 
   async resetPassword(token: string, newPassword: string): Promise<void> {

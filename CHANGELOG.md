@@ -113,3 +113,17 @@
   staging validation runbook in DEPLOYMENT.md.
 - Verified after upgrade: jest 15 suites / 84 tests pass (67 e2e + 17 unit),
   Playwright 4/4, k6 smoke 44,894 req 0% fail (~1,796 req/s on 1 CPU).
+
+## Email: Resend transport + per-user monthly password-email cap (2026-11-29)
+- MailerService now sends through Resend when RESEND_API_KEY is set
+  (MAIL_FROM sender, WEB_BASE_URL for email links); without a key it keeps
+  the dev log transport. Emails are Arabic, carry link + raw token.
+- New persisted EmailUsage table (userId, month, count): a user may trigger
+  at most 10 password-reset emails per calendar month; the 11th returns
+  429 EMAIL_MONTHLY_LIMIT. Unknown emails are never counted and the normal
+  response stays uniform (no enumeration). Slot is claimed atomically
+  (conditional increment). Issued reset tokens keep working past the cap.
+- Tests: 4 new e2e (11th request 429, month rollover, no enumeration,
+  tokens still valid) + 3 new unit (transport selection, Resend request
+  shape with mocked fetch, provider error). Full suite: 17 suites, 91
+  tests, all pass; Playwright 4/4.

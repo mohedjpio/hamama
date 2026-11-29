@@ -120,3 +120,10 @@ Dockerfile, vercel.json, production env checklist + runbook in
 DEPLOYMENT.md. Remaining launch blockers (need the user): mailer is a dev
 log transport, Paymob live keys need Paymob's review, production
 hardware/services (PG, Redis, Cloudinary, hosts) must be provisioned.
+
+## Email batch (2026-11-29)
+Resend wired behind MailerService (dev log fallback without a key).
+Per-user monthly cap (10) on password emails, persisted in DB. 91 jest +
+4 Playwright pass. Remaining UI gap: /verify-email and /reset-password
+pages do not exist on the web app yet (emails include the raw token as a
+fallback). Resend free tier needs the user's own verified domain.

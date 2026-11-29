@@ -27,7 +27,22 @@ model User {
   memberships        RestaurantMember[]
   emailVerifications EmailVerification[]
   passwordResets     PasswordReset[]
+  emailUsages        EmailUsage[]
   platformAdmin      PlatformAdmin?
+}
+
+/// Per-user monthly counter for transactional emails the user can trigger
+/// themselves (password reset). Prevents draining the provider's free tier.
+model EmailUsage {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  month     String   // UTC 'YYYY-MM'
+  count     Int      @default(0)
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
+
+  @@unique([userId, month])
 }
 
 model Session {
