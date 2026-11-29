@@ -443,3 +443,36 @@ body::after {
   .ob-added .ob-content { opacity: 0; transform: none; }
   .ob-added .ob-check { opacity: 1; transform: none; }
 }
+
+/* ---------------- Product morph (tap-to-open detail) ----------------
+   In the spirit of the ProductMorph reference the user shared: tapping a
+   product opens its detail sheet, the dish rises into a soft accent glow,
+   and the glow and price react whenever the selection changes.
+   Transform/opacity only; no layout thrash. */
+.ob-backdrop { animation: ob-fade 0.25s ease both; }
+@keyframes ob-fade { from { opacity: 0; } }
+.ob-sheet { animation: ob-sheet-up 0.38s var(--ease, ease) both; }
+@keyframes ob-sheet-up { from { transform: translateY(48px); opacity: 0.4; } to { transform: translateY(0); opacity: 1; } }
+.ob-rise { animation: ob-rise 0.4s var(--ease, ease) both; }
+@keyframes ob-rise { from { transform: translateY(14px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+.ob-hero { position: relative; display: flex; justify-content: center; margin: 0.3rem 0 0.2rem; }
+.ob-hero img {
+  position: relative; z-index: 1; width: 128px; height: 128px; object-fit: cover; border-radius: 18px;
+  animation: ob-hero-in 0.45s var(--ease, ease) both;
+}
+@keyframes ob-hero-in {
+  0% { transform: translateY(18px) scale(0.7); opacity: 0; }
+  60% { transform: translateY(-3px) scale(1.04); opacity: 1; }
+  100% { transform: translateY(0) scale(1); opacity: 1; }
+}
+.ob-glow {
+  position: absolute; inset: -22%; border-radius: 50%; filter: blur(26px); z-index: 0;
+  animation: ob-glow-in 0.55s ease both;
+}
+@keyframes ob-glow-in { from { opacity: 0; transform: scale(0.55); } to { opacity: 0.85; transform: scale(1); } }
+.ob-price-pop { display: inline-flex; animation: ob-price-pop 0.3s var(--ease, ease); }
+@keyframes ob-price-pop { 0% { transform: scale(1); } 45% { transform: scale(1.14); } 100% { transform: scale(1); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .ob-backdrop, .ob-sheet, .ob-rise, .ob-hero img, .ob-glow, .ob-price-pop { animation: none !important; }
+}

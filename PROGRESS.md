@@ -449,3 +449,11 @@ works without it and nothing in this batch needed it.
 - Inspired by the user's reference video (FB share/r/19YCPgwZp9): a delete-button micro-interaction where the label slides away, the button morphs to a circle icon and springs back.
 - Verified: web tsc 0, next build 0, full Playwright 25/25 (incl. new exact chip assertions '١٤٠' + 'ج.م.' and /ob-added/ class), API jest 153/153.
 - Honest gaps: morph timing tuned by eye from the reference video, not pixel-matched; video capture is webm->mp4 at 12s, minor encoder stutter not present live.
+
+## Product morph: tap-to-open detail animation (2026-11-29, this commit)
+- Reference (user video, FB share/r/1Hcm9mHZAz): "ProductMorph" — tapping a product opens a detail panel where the item image sits in a colored glow; variant changes re-tint the glow and update the price.
+- Implemented on the public menu options modal: backdrop fade + sheet spring-up entrance (ob-backdrop/ob-sheet), sections stagger in (ob-rise), dish image rises into a soft accent radial glow (ob-hero/ob-glow), glow + price chip react on every selection change (selKey remount, ob-price-pop).
+- Transform/opacity only; prefers-reduced-motion disables all of it. No JS animation libraries added.
+- Verified: tsc 0, next build 0, customer-order spec 2/2 with new assertions (ob-backdrop/ob-sheet/ob-rise classes, ob-price-pop wrapper); full Playwright suite result in the batch report; demo video product-morph-demo.mp4 + product-morph-hero.png inspected.
+- Third user link (FB page share/1EDPNw6HNv -> facebook.com/infiwebcraft) NOT accessible: yt-dlp cannot extract pages, and cloud-browser guidance forbids operating facebook.com (account risk). Needs a screen recording from the user before applying "the page's soul" — not guessed.
+- Honest gaps: hero glow appears only for products with an image (fixture pizza in the e2e spec has none, so hero is covered visually in the demo video, not by a DOM assertion).

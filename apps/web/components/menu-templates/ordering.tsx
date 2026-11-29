@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
-import { API_URL } from '../../lib/api';
+import { API_URL, mediaUrl } from '../../lib/api';
 import { formatPrice, formatPriceParts } from '../../lib/format';
 import { translate } from '../../lib/i18n';
 import type { PublicMenuData } from './MenuRenderer';
@@ -183,6 +183,8 @@ function OptionsModal({ p, lang, currency, colors, onClose, onAdd }: {
   const [selected, setSelected] = useState<Record<string, string[]>>({});
   const [qty, setQty] = useState(1);
   const [error, setError] = useState('');
+  // Retriggers the glow/price reaction whenever the selection changes
+  const [selKey, setSelKey] = useState(0);
 
   const name = (o: { name: string; nameEn?: string | null; nameFr?: string | null }) =>
     lang === 'fr' ? o.nameFr ?? o.nameEn ?? o.name : lang === 'ar' ? o.name : o.nameEn ?? o.name;
@@ -229,22 +231,35 @@ function OptionsModal({ p, lang, currency, colors, onClose, onAdd }: {
     setTimeout(() => onAdd(line), 420);
   };
 
+  const totalPrice = unit * qty;
+  useEffect(() => { setSelKey((k) => k + 1); }, [totalPrice]);
+  const heroImg = mediaUrl(p.images[0]?.url);
+
   return (
-    <div role="dialog" aria-modal="true" onClick={onClose} style={{
+    <div role="dialog" aria-modal="true" onClick={onClose} className="ob-backdrop" style={{
       position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 60,
       display: 'flex', alignItems: 'flex-end', justifyContent: 'center',
     }}>
-      <div onClick={(e) => e.stopPropagation()} style={{
+      <div onClick={(e) => e.stopPropagation()} className="ob-sheet" style={{
         background: colors.card, color: colors.fg, width: '100%', maxWidth: 480,
         borderRadius: '18px 18px 0 0', padding: '1.2rem', maxHeight: '85vh', overflowY: 'auto',
       }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div className="ob-rise" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <h3 style={{ fontSize: '1.1rem', fontWeight: 800 }}>{name(p)}</h3>
           <button type="button" onClick={onClose} aria-label="close" style={{ background: 'none', border: 'none', fontSize: '1.3rem', cursor: 'pointer', color: colors.fg }}>✕</button>
         </div>
 
+        {heroImg && (
+          <div className="ob-hero">
+            <div key={selKey} className="ob-glow" aria-hidden
+              style={{ background: `radial-gradient(circle, ${colors.accent}70 0%, transparent 70%)` }} />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={heroImg} alt={p.images[0].altText ?? name(p)} />
+          </div>
+        )}
+
         {p.variants.length > 0 && (
-          <div style={{ marginTop: '0.9rem' }}>
+          <div className="ob-rise" style={{ marginTop: '0.9rem', animationDelay: '60ms' }}>
             {p.variants.map((v) => (
               <label key={v.id} style={{ display: 'flex', justifyContent: 'space-between', padding: '0.5rem 0', cursor: 'pointer', borderBottom: `1px solid ${colors.fg}12` }}>
                 <span><input type="radio" name="variant" checked={variantId === v.id} onChange={() => setVariantId(v.id)} style={{ marginInlineEnd: '0.5rem' }} />{name(v)}</span>
@@ -254,8 +269,8 @@ function OptionsModal({ p, lang, currency, colors, onClose, onAdd }: {
           </div>
         )}
 
-        {p.modifierGroups.map((g) => (
-          <div key={g.id} style={{ marginTop: '0.9rem' }}>
+        {p.modifierGroups.map((g, gi) => (
+          <div key={g.id} className="ob-rise" style={{ marginTop: '0.9rem', animationDelay: `${110 + gi * 40}ms` }}>
             <p style={{ fontWeight: 700, fontSize: '0.92rem' }}>
               {name(g)}{' '}
               <span style={{ fontWeight: 400, fontSize: '0.8rem', opacity: 0.65 }}>
@@ -280,7 +295,7 @@ function OptionsModal({ p, lang, currency, colors, onClose, onAdd }: {
 
         {error && <p role="alert" style={{ color: '#c0392b', fontSize: '0.85rem', marginTop: '0.6rem' }}>{error}</p>}
 
-        <div style={{ display: 'flex', gap: '0.7rem', alignItems: 'center', marginTop: '1rem' }}>
+        <div className="ob-rise" style={{ display: 'flex', gap: '0.7rem', alignItems: 'center', marginTop: '1rem', animationDelay: `${150 + p.modifierGroups.length * 40}ms` }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', border: `1.5px solid ${colors.fg}33`, borderRadius: 10, padding: '0.3rem 0.6rem' }}>
             <button type="button" onClick={() => setQty((q) => Math.max(1, q - 1))} style={stepBtn}>−</button>
             <strong>{qty}</strong>
@@ -292,7 +307,9 @@ function OptionsModal({ p, lang, currency, colors, onClose, onAdd }: {
           }}>
             <span className="ob-content">
               {t(lang, 'order.addToCart')}
-              <PriceChip value={unit * qty} currency={currency} lang={lang} />
+              <span key={selKey} className="ob-price-pop">
+                <PriceChip value={totalPrice} currency={currency} lang={lang} />
+              </span>
             </span>
             <span className="ob-check" aria-hidden>✓</span>
           </button>

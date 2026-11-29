@@ -25,7 +25,8 @@ await page.waitForTimeout(600);
 
 // open the pizza options: price chip on the confirm button
 await page.locator('article', { hasText: 'بيتزا مشكلة' }).first().locator('button[aria-label="customize and add"]').click();
-await page.waitForTimeout(500);
+await page.waitForTimeout(650);
+await page.screenshot({ path: '/downloads/product-morph-hero.png' }); // dish risen into the glow
 const modal = page.getByRole('dialog');
 await modal.getByText('كبير').click();
 await page.waitForTimeout(300);

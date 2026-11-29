@@ -62,6 +62,10 @@ test.describe('customer ordering (real browser + real API + real DB)', () => {
     // configurable item: variant + modifier + qty 2
     await page.locator('article', { hasText: 'بيتزا' }).first().locator('button[aria-label="customize and add"]').click();
     const modal = page.getByRole('dialog');
+    // product-morph entrance: backdrop fade, sheet spring-up, sections stagger in
+    await expect(modal).toHaveClass(/ob-backdrop/);
+    await expect(modal.locator('.ob-sheet')).toBeAttached();
+    await expect(modal.locator('.ob-rise').first()).toBeAttached();
     await modal.getByText('كبير').click();
     await modal.getByText('جبنة زيادة').click();
     // live unit price on the confirm button: 120 + 20 = 140 exactly,
@@ -70,6 +74,8 @@ test.describe('customer ordering (real browser + real API + real DB)', () => {
     await expect(confirmBtn).toContainText('١٤٠ ج.م.');
     await expect(confirmBtn.locator('.ob-price-chip strong')).toHaveText('١٤٠');
     await expect(confirmBtn.locator('.ob-price-chip small')).toHaveText('ج.م.');
+    // price chip sits in the pop wrapper that reacts when the selection changes
+    await expect(confirmBtn.locator('.ob-price-pop .ob-price-chip')).toBeAttached();
     await modal.locator('button', { hasText: '+' }).last().click(); // qty stepper up
     await expect(confirmBtn).toContainText('٢٨٠ ج.م.');
     // tap morphs the button (label folds out, check pops in), then adds
