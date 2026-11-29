@@ -1,8 +1,20 @@
 set -e
 API=http://localhost:3001/api/v1
-TOKEN=$(curl -s -X POST $API/auth/login -H 'content-type: application/json' -d '{"email":"tri-1795955426@example.com","password":"password123"}' | jq -r .accessToken)
-[ "$TOKEN" = "null" ] && { echo "LOGIN FAILED"; exit 1; }
-RID=4d9f7919-a623-419d-9efb-478c06fce3e6
+# Resolve the demo owner dynamically: the newest user who owns the mtam-alnyl restaurant.
+# Pass the owner email as $1 when known (seed scripts print it); otherwise look it up in the DB.
+RID=$(node -e "
+const { Client } = require('pg');
+const c = new Client({ host: 'localhost', port: 5433, user: 'postgres', password: 'postgres', database: 'menusaas' });
+c.connect().then(async () => {
+  const r = await c.query(\"SELECT r.id, u.email FROM \\\"Restaurant\\\" r JOIN \\\"User\\\" u ON u.id = r.\\\"createdById\\\" WHERE r.slug = 'mtam-alnyl' ORDER BY r.\\\"createdAt\\\" DESC LIMIT 1\");
+  console.log(r.rows[0].id + ' ' + r.rows[0].email);
+  await c.end();
+}).catch(e => { console.error(e.message); process.exit(1); });
+")
+EMAIL=${1:-$(echo "$RID" | cut -d' ' -f2)}
+RID=$(echo "$RID" | cut -d' ' -f1)
+TOKEN=$(curl -s -X POST $API/auth/login -H 'content-type: application/json' -d "{\"email\":\"$EMAIL\",\"password\":\"password123\"}" | jq -r .accessToken)
+[ "$TOKEN" = "null" ] && { echo "LOGIN FAILED for $EMAIL"; exit 1; }
 MID=$(curl -s $API/restaurants/$RID/menus -H "authorization: Bearer $TOKEN" | jq -r '.[0].id')
 echo "menu: $MID"
 mkcat() { curl -s -X POST $API/restaurants/$RID/menus/$MID/categories -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' -d "$1" | jq -r .id; }
