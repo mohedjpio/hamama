@@ -4,6 +4,8 @@ import { useRouter } from 'next/navigation';
 import Nav from '../../components/Nav';
 import { apiFetch } from '../../lib/api';
 import { useI18n } from '../../components/I18n';
+import SoulBackdrop from '../../components/SoulBackdrop';
+import SpotArt from '../../components/SpotArt';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -36,7 +38,14 @@ export default function LoginPage() {
   return (
     <>
       <Nav />
-      <main className="container-narrow">
+      <main className="container">
+        <div className="auth-split">
+        <div className="auth-aside" aria-hidden="true">
+          <SoulBackdrop variant="auth" parallax={22} />
+          <SpotArt kind="cup" />
+          <p className="auth-aside-caption">{t('home.lead')}</p>
+        </div>
+        <div className="container-narrow" style={{ padding: 0, width: '100%' }}>
         <div className="card card-lift" style={{ padding: "2rem" }}>
         <h1>{t('auth.loginTitle')}</h1>
         <form onSubmit={submit} className="form-stack" style={{ marginTop: "1.5rem" }}>
@@ -55,6 +64,8 @@ export default function LoginPage() {
         <p className="muted small" style={{ marginTop: '0.5rem' }}>
           {t('auth.noAccount')} <a href="/register">{t('auth.registerNow')}</a>
         </p>
+        </div>
+        </div>
         </div>
       </main>
     </>

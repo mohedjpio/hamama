@@ -251,3 +251,86 @@ details.faq p { margin-top: 0.75rem; color: var(--ink-soft); }
 .note { margin-top: 3rem; color: var(--muted); font-size: 0.9rem; }
 
 a:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ---------- Soul layer: warmth, texture, quiet background motion ---------- */
+
+/* Paper grain over everything (static texture, ~2KB inline SVG noise) */
+body::after {
+  content: ""; position: fixed; inset: 0; z-index: 2147483645; pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 0.24 0 0 0 0 0.17 0 0 0 0 0.08 0 0 0 0.05 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  opacity: 0.5; mix-blend-mode: multiply;
+}
+
+/* Floating line art */
+.soul-backdrop { position: absolute; inset: 0; overflow: hidden; pointer-events: none; color: var(--accent); will-change: transform; }
+.soul-shape { position: absolute; transform: rotate(var(--rot, 0deg)); }
+@keyframes soul-drift-a { 0%,100% { transform: rotate(var(--rot)) translate(0,0); } 50% { transform: rotate(calc(var(--rot) + 6deg)) translate(10px,-16px); } }
+@keyframes soul-drift-b { 0%,100% { transform: rotate(var(--rot)) translate(0,0); } 50% { transform: rotate(calc(var(--rot) - 5deg)) translate(-12px,12px); } }
+@keyframes soul-drift-c { 0%,100% { transform: rotate(var(--rot)) translate(0,0); } 50% { transform: rotate(calc(var(--rot) + 3deg)) translate(6px,-8px); } }
+.soul-drift-a { animation: soul-drift-a 34s ease-in-out infinite; }
+.soul-drift-b { animation: soul-drift-b 46s ease-in-out infinite; }
+.soul-drift-c { animation: soul-drift-c 58s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .soul-drift-a, .soul-drift-b, .soul-drift-c { animation: none; }
+  body::after { opacity: 0.35; }
+}
+
+/* Sections that hold a backdrop need positioning context */
+.has-soul { position: relative; overflow: clip; }
+.has-soul > *:not(.soul-backdrop) { position: relative; z-index: 1; }
+
+/* Alternating warm section tones, full-bleed without layout change */
+.section-tone {
+  background: var(--tone, #efe6d7);
+  box-shadow: 0 0 0 100vmax var(--tone, #efe6d7);
+  clip-path: inset(0 -100vmax);
+  border-radius: 4px;
+}
+.section-dots {
+  background-image: radial-gradient(rgba(125,111,94,0.16) 1.2px, transparent 1.2px);
+  background-size: 22px 22px;
+}
+
+/* Auth pages: form + warm illustrated aside */
+.auth-split { display: grid; gap: 2.5rem; grid-template-columns: 1fr; align-items: center; }
+@media (min-width: 920px) { .auth-split { grid-template-columns: 0.9fr 1.1fr; } }
+.auth-aside {
+  display: none;
+  position: relative; overflow: hidden; border-radius: 20px; min-height: 420px;
+  background: var(--tone, #efe6d7);
+  border: 1px solid var(--border);
+  color: var(--accent);
+}
+@media (min-width: 920px) { .auth-aside { display: block; } }
+.auth-aside .spot-art { position: absolute; inset: 0; margin: auto; width: 120px; height: 120px; color: var(--ink-soft); opacity: 0.85; }
+.auth-aside-caption { position: absolute; bottom: 1.2rem; inset-inline: 0; text-align: center; color: var(--muted); font-size: 0.92rem; padding: 0 1.5rem; }
+
+/* Empty states get spot art + a friendlier tone */
+.empty .spot-art, .empty-art { display: block; margin: 0 auto 0.9rem; color: var(--accent); opacity: 0.75; }
+.spot-art { display: inline-block; }
+
+/* Quiet hover life for feature cards and steps */
+.grid-3 .card, .steps .card {
+  transition: transform var(--dur-med) var(--ease), box-shadow var(--dur-med) var(--ease), border-color var(--dur-med) var(--ease);
+}
+.grid-3 .card:hover, .steps .card:hover { transform: translateY(-3px); box-shadow: var(--shadow); border-color: var(--accent); }
+.grid-3 .card:hover .icon-chip { transform: rotate(-6deg) scale(1.06); }
+.icon-chip { transition: transform var(--dur-med) var(--ease); }
+
+/* Public-menu background motifs, per template family (very low contrast).
+   Painted on a ::before layer: the root div carries an inline
+   `background: colors.bg` shorthand that would reset a class background. */
+.menu-motif { position: relative; }
+.menu-motif::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 0;
+  background-repeat: repeat;
+}
+.menu-motif > * { position: relative; z-index: 1; }
+.motif-classic::before { background-image: radial-gradient(rgba(60,40,20,0.05) 1.3px, transparent 1.3px); background-size: 26px 26px; }
+.motif-grid::before { background-image: linear-gradient(45deg, rgba(15,118,110,0.045) 25%, transparent 25%, transparent 75%, rgba(15,118,110,0.045) 75%); background-size: 28px 28px; }
+.motif-hero::before { background-image: radial-gradient(rgba(24,24,27,0.05) 1.5px, transparent 1.5px); background-size: 34px 34px; }
+.motif-elegant::before { background-image: repeating-linear-gradient(0deg, rgba(161,98,7,0.05) 0 1px, transparent 1px 30px); }
+.motif-board::before { background-image: radial-gradient(rgba(243,240,230,0.06) 1.4px, transparent 1.4px); background-size: 24px 24px; }
+.motif-magazine::before { background-image: repeating-linear-gradient(90deg, rgba(3,105,161,0.045) 0 1px, transparent 1px 36px); }
+.motif-cafe::before { background-image: radial-gradient(rgba(140,90,43,0.06) 1.4px, transparent 1.4px); background-size: 30px 30px; }
+.motif-modern-dark::before { background-image: radial-gradient(rgba(56,189,248,0.07) 1.2px, transparent 1.2px); background-size: 26px 26px; }

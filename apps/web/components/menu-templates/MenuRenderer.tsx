@@ -334,6 +334,8 @@ function Items({ c, ctx }: { c: Category; ctx: Ctx }) {
 
 /* ---------------- Page ---------------- */
 
+const MOTIF: Record<string, string> = { classic: 'motif-classic', grid: 'motif-grid', compact: 'motif-compact', hero: 'motif-hero', elegant: 'motif-elegant', chalkboard: 'motif-board', magazine: 'motif-magazine', minimal: 'motif-minimal', 'modern-dark': 'motif-modern-dark', cafe: 'motif-cafe' };
+
 export function MenuRenderer({ data, tpl, colors, lang }: {
   data: PublicMenuData;
   tpl: MenuTemplate;
@@ -349,7 +351,7 @@ export function MenuRenderer({ data, tpl, colors, lang }: {
   const ornate = tpl.header === 'ornate';
 
   return (
-    <div dir={isRtl ? 'rtl' : 'ltr'} lang={effectiveLang} style={{
+    <div dir={isRtl ? 'rtl' : 'ltr'} lang={effectiveLang} className={`menu-motif ${MOTIF[tpl.id] ?? ''}`} style={{
       background: colors.bg, color: colors.fg, minHeight: '100vh',
     }}>
       <div style={{ maxWidth: 640, margin: '0 auto', padding: '2rem 1rem 4rem' }}>

@@ -6,6 +6,7 @@ import { API_URL, apiFetch, mediaUrl } from '../../../../lib/api';
 import { formatPrice } from '../../../../lib/format';
 import { MENU_TEMPLATES, getTemplate } from '../../../../lib/templates';
 import { useI18n } from '../../../../components/I18n';
+import SpotArt from '../../../../components/SpotArt';
 
 interface Menu { id: string; name: string; nameEn?: string | null; nameFr?: string | null; status: string; }
 interface MenuDetail extends Menu { themeId: string | null; theme: { id: string; settings: Record<string, string> } | null; }
@@ -396,7 +397,7 @@ export default function MenuBuilderPage() {
           <section className="card" style={{ marginTop: "1.25rem" }}>
             <h2 style={{ fontSize: '1.1rem', marginBottom: '0.75rem' }}>{t('builder.products')}</h2>
             {products.length === 0 && (
-              <div className="empty" style={{ marginTop: '0.5rem' }}>{t('builder.emptyProducts')}</div>
+              <div className="empty" style={{ marginTop: '0.5rem' }}><SpotArt kind="plate" /><br />{t('builder.emptyProducts')}</div>
             )}
             <ul style={{ listStyle: 'none' }}>
               {products.map((p) => (

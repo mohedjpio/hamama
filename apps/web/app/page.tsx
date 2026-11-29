@@ -2,6 +2,7 @@ import Nav from '../components/Nav';
 import Footer from '../components/Footer';
 import TypingText from '../components/TypingText';
 import DishTyper from '../components/DishTyper';
+import SoulBackdrop from '../components/SoulBackdrop';
 import { translate } from '../lib/i18n';
 import { getServerLocale } from '../lib/i18n/server';
 
@@ -26,7 +27,8 @@ export default async function LandingPage() {
     <>
       <Nav />
       <main className="container">
-        <section className="hero">
+        <section className="hero has-soul">
+          <SoulBackdrop variant="hero" parallax={34} />
           <div>
             <p className="hero-eyebrow">{t('home.eyebrow')}</p>
             <h1>
@@ -57,7 +59,8 @@ export default async function LandingPage() {
           </div>
         </section>
 
-        <section className="section">
+        <section className="section section-tone has-soul">
+          <SoulBackdrop variant="section" />
           <h2 className="section-title">{t('home.featuresTitle')}</h2>
           <p className="section-sub">{t('home.featuresSub')}</p>
           <div className="grid-3">
@@ -73,7 +76,7 @@ export default async function LandingPage() {
           </div>
         </section>
 
-        <section className="section">
+        <section className="section section-dots">
           <h2 className="section-title">{t('home.howTitle')}</h2>
           <p className="section-sub">{t('home.howSub')}</p>
           <div className="steps">

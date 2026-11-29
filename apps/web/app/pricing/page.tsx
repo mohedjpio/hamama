@@ -1,6 +1,7 @@
 import Nav from '../../components/Nav';
 import Footer from '../../components/Footer';
 import CountUp from '../../components/CountUp';
+import SoulBackdrop from '../../components/SoulBackdrop';
 import { translate } from '../../lib/i18n';
 import { getServerLocale } from '../../lib/i18n/server';
 
@@ -16,7 +17,8 @@ export default async function Page() {
   return (
     <>
       <Nav />
-      <main className="container">
+      <main className="container has-soul">
+        <SoulBackdrop variant="section" parallax={18} />
         <h1 className="section-title">{t('pricing.title')}</h1>
         <p className="section-sub">{t('pricing.sub')}</p>
         <div className="grid-2" style={{ maxWidth: 780, margin: '0 auto' }}>

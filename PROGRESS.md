@@ -258,3 +258,13 @@ per DEPLOYMENT.md; brand asset upload (logo/photos) as future polish.
 - The shared FB video is about PERFORMANCE testing (JMeter/k6/Locust; Load/Stress/Spike), not code protection. Applied all three with k6 scripts in test/load/ — real numbers in the doc. Load (50 VU): 0% err p95 339ms. Stress (250 VU): 0% err, p95 1.22s, ~290 req/s saturation. Spike (10->250): 0% err, instant recovery.
 - Build hardening committed: productionBrowserSourceMaps:false, removeConsole in prod. Audits: 0 client source maps, 0 console.log, no secrets in client bundle.
 - Playwright smoke 4/4 against rebuilt config. k6 runs are sandbox-capped (~110s per run); durations sized accordingly.
+
+## Batch: Soul pass — warmth + background motion (2026-11-29)
+- SoulBackdrop component: slow-drifting hand-drawn SVG line art (fork/spoon/cup/QR/lemon/chili), 34-58s transform-only loops, gentle scroll parallax (rAF, paused when tab hidden, skipped under reduced-motion). Hero (parallax 34px), features section, pricing, auth aside.
+- Paper grain over the whole site (inline SVG turbulence, multiply 0.5; 0.35 reduced-motion). Alternating warm section tone (full-bleed via box-shadow+clip-path) + dotted-pattern section.
+- Auth pages: two-panel layout with illustrated aside (SpotArt cup/menu + drifting shapes + caption) on >=920px.
+- Empty states (dashboard, builder products) get SpotArt line illustrations.
+- Public menu templates: subtle background motif per template family via ::before layer (inline bg shorthand reset the class bg — fixed). classic=dots, grid=diagonals, elegant=rules, board/light-dots, cafe, magazine, modern-dark, hero; compact/minimal stay clean.
+- Card hover lift + icon tilt; all under the unslop bar (no gradients/glow).
+- Verified: tsc PASS, next build PASS, Playwright 15/15 PASS (incl. reduced-motion specs). Reduced-motion: drift off, art stays static, grain dimmed — measured computed styles. Perf: home 676ms wall / 294ms load event / 206KB transferred (baseline last batch 671ms) — no regression.
+- Bug found during verification: stale next-server processes from prior restarts served an old build (EADDRINUSE hidden by pkill matching) — cleaned; restart procedure now pkills next-server too.

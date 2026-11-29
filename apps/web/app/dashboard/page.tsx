@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Nav from '../../components/Nav';
 import { apiFetch } from '../../lib/api';
+import SpotArt from '../../components/SpotArt';
 import { useI18n } from '../../components/I18n';
 
 interface Membership {
@@ -57,7 +58,7 @@ export default function DashboardPage() {
             </div>
           ))}
           {memberships !== null && memberships.length === 0 && (
-            <div className="empty" style={{ gridColumn: '1 / -1' }}>{t('dashboard.empty')}</div>
+            <div className="empty" style={{ gridColumn: '1 / -1' }}><SpotArt kind="plate" /><br />{t('dashboard.empty')}</div>
           )}
           {(memberships ?? []).map((m) => (
             <a key={m.restaurant.id} href={`/dashboard/restaurants/${m.restaurant.id}`}
