@@ -1,4 +1,5 @@
-import { Module, ValidationPipe } from '@nestjs/common';
+import { MiddlewareConsumer, Module, NestModule, ValidationPipe } from '@nestjs/common';
+import helmet from 'helmet';
 import { ConfigModule } from './config.module';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
@@ -13,6 +14,8 @@ import { MediaModule } from './media/media.module';
 import { QrModule } from './qr/qr.module';
 import { BillingModule } from './billing/billing.module';
 import { RateLimitModule } from './common/rate-limit/rate-limit.module';
+import { AnalyticsModule } from './analytics/analytics.module';
+import { AdminModule } from './admin/admin.module';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { ApiExceptionFilter } from './common/filters/http-exception.filter';
 import { LoggingInterceptor } from './common/interceptors/logging.interceptor';
@@ -32,6 +35,8 @@ import { LoggingInterceptor } from './common/interceptors/logging.interceptor';
     QrModule,
     BillingModule,
     RateLimitModule,
+    AnalyticsModule,
+    AdminModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },
@@ -43,4 +48,17 @@ import { LoggingInterceptor } from './common/interceptors/logging.interceptor';
     },
   ],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer): void {
+    // Security headers on every API response (T-060). JSON API: default CSP is
+    // fine; CORP must stay cross-origin so the Next dev server can load
+    // uploaded images/QR PNGs from a different port.
+    consumer
+      .apply(
+        helmet({
+          crossOriginResourcePolicy: { policy: 'cross-origin' },
+        }),
+      )
+      .forRoutes('*');
+  }
+}

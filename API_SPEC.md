@@ -75,5 +75,26 @@ moves TRIAL->EXPIRED and ACTIVE->PAST_DUE; builder writes (menus, products,
 team members) are blocked with 403 SUBSCRIPTION_REQUIRED unless TRIAL/ACTIVE;
 plan limits (maxMenus/maxProducts/maxTeamMembers) enforced with 403 LIMIT_EXCEEDED.
 
-## Phase 5+ (specified, not yet implemented)
-Analytics, custom domains.
+## Analytics
+- POST /public/menus/:slug/events (public, 202) {type: view|product_view|
+  category_view|qr_scan, productId?, categoryId?, deviceType?, visitorKey?};
+  same 404 semantics as the public menu; product/category ids must belong to
+  the restaurant (cross-tenant ids get 404).
+- GET /restaurants/:restaurantId/analytics/overview?days=30 (STAFF) -> totals
+  + per-day series from DailyAnalytics.
+- GET /restaurants/:restaurantId/analytics/popular-products?days=30 (STAFF)
+- GET /restaurants/:restaurantId/analytics/popular-categories?days=30 (STAFF)
+Rollup: hourly in prod; AnalyticsService.rollupDay(date) is idempotent.
+
+## Platform admin (Bearer + platform admin, all under /admin)
+- GET /overview -> restaurant/user counts, subscriptions by status.
+- GET /restaurants?query&status -> rows with owner + current subscription.
+- POST /restaurants/:id/suspend {reason?} -> subscription SUSPENDED (builder
+  writes blocked); POST /restaurants/:id/unsuspend -> back to TRIAL/ACTIVE/
+  EXPIRED depending on what is still valid.
+- GET /users?query -> users with restaurant counts.
+- GET /audit-log?take=50 -> AdminAuditLog entries with admin email.
+Every admin mutation writes an AdminAuditLog row.
+
+## Phase 6+ (specified, not yet implemented)
+Custom domains, monitoring endpoints.

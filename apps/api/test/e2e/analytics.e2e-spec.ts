@@ -1,0 +1,87 @@
+import { TestApp, cleanAll, createRestaurant, createTestApp, registerAndLogin } from './app.helper';
+import { AnalyticsService } from '../../src/analytics/analytics.service';
+
+describe('Analytics: event ingestion + daily aggregates (e2e)', () => {
+  let t: TestApp;
+  let analytics: AnalyticsService;
+  beforeAll(async () => {
+    t = await createTestApp();
+    analytics = t.app.get(AnalyticsService);
+  });
+  afterAll(async () => { await t.app.close(); });
+  beforeEach(async () => { await cleanAll(t); });
+
+  /** Builds a published menu with one category + one product; returns ids + slug. */
+  let n = 0;
+  async function publishedMenu() {
+    const { accessToken } = await registerAndLogin(t.http, 'owner@analytics.com');
+    const rest = await createRestaurant(t.http, accessToken, `Analytics Bistro ${++n}`);
+    const menu = await t.http.post(`/api/v1/restaurants/${rest.id}/menus`)
+      .set('Authorization', `Bearer ${accessToken}`).send({ name: 'Main' }).expect(201);
+    const cat = await t.http.post(`/api/v1/restaurants/${rest.id}/menus/${menu.body.id}/categories`)
+      .set('Authorization', `Bearer ${accessToken}`).send({ name: 'Mains' }).expect(201);
+    const prod = await t.http.post(`/api/v1/restaurants/${rest.id}/categories/${cat.body.id}/products`)
+      .set('Authorization', `Bearer ${accessToken}`).send({ name: 'Koshari', basePrice: 45 }).expect(201);
+    await t.http.post(`/api/v1/restaurants/${rest.id}/menus/${menu.body.id}/publish`)
+      .set('Authorization', `Bearer ${accessToken}`).expect(201);
+    return { accessToken, rest, categoryId: cat.body.id as string, productId: prod.body.id as string };
+  }
+
+  it('ingests events publicly and rolls them up into daily aggregates', async () => {
+    const { accessToken, rest, categoryId, productId } = await publishedMenu();
+    const ev = (body: object) => t.http.post(`/api/v1/public/menus/${rest.slug}/events`).send(body);
+
+    await ev({ type: 'view', visitorKey: 'v1', deviceType: 'mobile' }).expect(202);
+    await ev({ type: 'view', visitorKey: 'v1' }).expect(202);
+    await ev({ type: 'view', visitorKey: 'v2' }).expect(202);
+    await ev({ type: 'product_view', productId, visitorKey: 'v1' }).expect(202);
+    await ev({ type: 'product_view', productId, visitorKey: 'v2' }).expect(202);
+    await ev({ type: 'category_view', categoryId, visitorKey: 'v2' }).expect(202);
+    await ev({ type: 'qr_scan', deviceType: 'mobile' }).expect(202);
+
+    const rollup = await analytics.rollupDay(new Date());
+    expect(rollup.restaurants).toBe(1);
+
+    const overview = await t.http.get(`/api/v1/restaurants/${rest.id}/analytics/overview?days=7`)
+      .set('Authorization', `Bearer ${accessToken}`).expect(200);
+    expect(overview.body.totals).toEqual({ menuViews: 3, qrScans: 1, uniqueVisitors: 2 });
+    expect(overview.body.series).toHaveLength(1);
+
+    const products = await t.http.get(`/api/v1/restaurants/${rest.id}/analytics/popular-products`)
+      .set('Authorization', `Bearer ${accessToken}`).expect(200);
+    expect(products.body[0]).toMatchObject({ id: productId, name: 'Koshari', views: 2 });
+
+    const categories = await t.http.get(`/api/v1/restaurants/${rest.id}/analytics/popular-categories`)
+      .set('Authorization', `Bearer ${accessToken}`).expect(200);
+    expect(categories.body[0]).toMatchObject({ id: categoryId, name: 'Mains', views: 1 });
+  });
+
+  it('rejects invalid event types and unknown slugs', async () => {
+    const { rest } = await publishedMenu();
+    await t.http.post(`/api/v1/public/menus/${rest.slug}/events`).send({ type: 'hack' }).expect(400);
+    await t.http.post('/api/v1/public/menus/no-such-place/events').send({ type: 'view' }).expect(404);
+  });
+
+  it('rejects events for products of another restaurant (no cross-tenant counts)', async () => {
+    const a = await publishedMenu();
+    const b = await publishedMenu();
+    await t.http.post(`/api/v1/public/menus/${a.rest.slug}/events`)
+      .send({ type: 'product_view', productId: b.productId }).expect(404);
+  });
+
+  it('analytics endpoints require auth and tenant membership', async () => {
+    const { rest } = await publishedMenu();
+    await t.http.get(`/api/v1/restaurants/${rest.id}/analytics/overview`).expect(401);
+    const other = await registerAndLogin(t.http, 'other@analytics.com');
+    await t.http.get(`/api/v1/restaurants/${rest.id}/analytics/overview`)
+      .set('Authorization', `Bearer ${other.accessToken}`).expect(404); // tenant guard hides existence
+  });
+
+  it('T-060: API responses carry security headers (helmet)', async () => {
+    const res = await t.http.get('/api/v1/health').expect(200);
+    expect(res.headers['x-content-type-options']).toBe('nosniff');
+    expect(res.headers['x-frame-options']).toBeDefined();
+    expect(res.headers['content-security-policy']).toContain('default-src');
+    expect(res.headers['strict-transport-security']).toContain('max-age');
+  });
+});

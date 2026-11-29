@@ -56,9 +56,9 @@ Statuses: TODO IN_PROGRESS BLOCKED REVIEW TESTING DONE DEFERRED
 ## Phase 5 - Analytics + admin
 | ID | Name | Status | Acceptance |
 |----|------|--------|-----------|
-| T-060 | Security headers pass | TODO | helmet/CSP on API + web |
-| T-061 | Menu event ingestion + daily aggregates | TODO | e2e |
-| T-062 | Platform admin APIs + audit log | TODO | e2e |
+| T-060 | Security headers pass | DONE | helmet middleware on API (e2e asserts headers); CSP/XFO/nosniff/Referrer-Policy/Permissions-Policy on web (Playwright asserts) |
+| T-061 | Menu event ingestion + daily aggregates | DONE | public ingestion endpoint, idempotent daily rollup, overview/popular endpoints; 5-test e2e |
+| T-062 | Platform admin APIs + audit log | DONE | admin guard, overview/restaurants/users/suspend/unsuspend, audit log; 4-test e2e |
 
 ## Phase 6 - Hardening
 | ID | Name | Status | Acceptance |

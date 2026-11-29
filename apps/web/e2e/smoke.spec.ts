@@ -12,8 +12,13 @@ test.describe('menu journey (real browser + real API + real DB)', () => {
   let restaurantId = '';
   let slug = '';
 
-  test('marketing pages render', async ({ page }) => {
-    await page.goto('/');
+  test('marketing pages render with security headers', async ({ page }) => {
+    const res = await page.goto('/');
+    expect(res).not.toBeNull();
+    const headers = res!.headers();
+    expect(headers['x-content-type-options']).toBe('nosniff');
+    expect(headers['x-frame-options']).toBe('DENY');
+    expect(headers['content-security-policy']).toContain("default-src 'self'");
     await expect(page.locator('h1')).toContainText('قوائم طعام');
     for (const p of ['/features', '/pricing', '/faq', '/contact']) {
       await page.goto(p);
@@ -34,7 +39,7 @@ test.describe('menu journey (real browser + real API + real DB)', () => {
     const headers = { authorization: `Bearer ${accessToken}` };
 
     const restRes = await request.post(`${API}/restaurants`, {
-      headers, data: { name: 'مطعم المتصفح' },
+      headers, data: { name: `مطعم المتصفح ${Date.now()}` }, // unique: the dev DB keeps data between runs
     });
     expect(restRes.ok()).toBe(true);
     const rest = await restRes.json();

@@ -62,11 +62,25 @@
   redis-memory-server + mock Paymob HTTP server): 6 suites, 48 tests PASS
   (billing 12, rate-limit 2, auth+restaurants 21, menus+public-menu 13).
 
+## Phase 5 (done 2026-11-29)
+- Security headers on API (helmet) and web (next.config headers); both
+  asserted by automated tests against the real servers.
+- Analytics: public event ingestion, idempotent daily rollup, dashboard
+  overview/popular endpoints (D-019).
+- Platform admin: guard, restaurant/user management, suspend/unsuspend with
+  enforcement, audit log (D-018).
+- `npx tsc` (api): PASS; `npm run build` (api + web): PASS.
+- `npx jest --runInBand`: 8 suites, 57 tests PASS (billing 12, rate-limit 2,
+  auth+restaurants 21, menus+public-menu 13, analytics 5, admin 4).
+- `npx playwright test`: 3/3 PASS incl. new web security-header assertions.
+
 ## Blockers
 - None active.
 
 ## Next steps
-1. Phase 5: analytics/events + dashboard charts (T-060+ per MASTER_PLAN).
+1. Phase 6: k6 load test on the public menu (T-070), backup/restore drill
+   (T-072), CI wiring (T-071 partially done: Playwright journeys are green),
+   monitoring, final docs.
 2. Paymob sandbox credentials would let me live-test the real Intention API;
    until then the mock server contract (documented in paymob.service.ts) is
    the verified path.

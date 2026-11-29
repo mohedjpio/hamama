@@ -49,3 +49,12 @@
 - D-017 (2026-11-29) Rate limit keying: auth endpoints are limited per IP+email
   (10 attempts / 10 min) so one attacker cannot lock out a victim email
   from a single IP without also being blocked themselves.
+
+- D-018 (2026-11-29) Platform admin v1 authorizes on PlatformAdmin existence only;
+  the PlatformRole/PlatformPermission tables are migrated and seeded in tests
+  (superadmin) but not yet checked per-endpoint. Granular permission checks
+  land when a second admin role is actually needed.
+- D-019 (2026-11-29) Analytics uses raw events + idempotent daily rollups instead of
+  live counters: rollupDay() can backfill or recompute any day from the raw
+  MenuEvent rows, so bugs in aggregation are repairable. visitorKey is an
+  opaque daily-rotating client key, never an identity.

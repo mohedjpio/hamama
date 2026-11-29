@@ -1,0 +1,51 @@
+import {
+  Body, Controller, DefaultValuePipe, Get, HttpCode, Param, ParseIntPipe, Post, Query, UseGuards,
+} from '@nestjs/common';
+import { RestaurantRole } from '@prisma/client';
+import { AnalyticsService } from './analytics.service';
+import { IngestEventDto } from './dto/events.dto';
+import { RestaurantGuard } from '../common/guards/restaurant.guard';
+import { CurrentMembership, MembershipInfo, Public, RestaurantRoles } from '../common/decorators';
+
+@Controller()
+export class AnalyticsController {
+  constructor(private readonly analytics: AnalyticsService) {}
+
+  /** Public event ingestion; same 404 semantics as the public menu itself. */
+  @Public()
+  @Post('public/menus/:slug/events')
+  @HttpCode(202)
+  ingest(@Param('slug') slug: string, @Body() dto: IngestEventDto) {
+    return this.analytics.ingest(slug, dto);
+  }
+
+  @Get('restaurants/:restaurantId/analytics/overview')
+  @UseGuards(RestaurantGuard)
+  @RestaurantRoles(RestaurantRole.STAFF)
+  overview(
+    @CurrentMembership() m: MembershipInfo,
+    @Query('days', new DefaultValuePipe(30), ParseIntPipe) days: number,
+  ) {
+    return this.analytics.overview(m.restaurantId, Math.min(days, 365));
+  }
+
+  @Get('restaurants/:restaurantId/analytics/popular-products')
+  @UseGuards(RestaurantGuard)
+  @RestaurantRoles(RestaurantRole.STAFF)
+  popularProducts(
+    @CurrentMembership() m: MembershipInfo,
+    @Query('days', new DefaultValuePipe(30), ParseIntPipe) days: number,
+  ) {
+    return this.analytics.popularProducts(m.restaurantId, Math.min(days, 365));
+  }
+
+  @Get('restaurants/:restaurantId/analytics/popular-categories')
+  @UseGuards(RestaurantGuard)
+  @RestaurantRoles(RestaurantRole.STAFF)
+  popularCategories(
+    @CurrentMembership() m: MembershipInfo,
+    @Query('days', new DefaultValuePipe(30), ParseIntPipe) days: number,
+  ) {
+    return this.analytics.popularCategories(m.restaurantId, Math.min(days, 365));
+  }
+}

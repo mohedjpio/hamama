@@ -46,3 +46,17 @@
   auth endpoints limited to 10 attempts / 10 min per IP+email (429).
 - Rate limiter + cache get test-only reset hooks wired into the e2e
   cleanAll() so suites stay isolated with a real Redis running.
+
+## [2026-11-29] Phase 5 - security headers, analytics, platform admin (T-060..T-062)
+- API: helmet middleware (CSP, XFO, nosniff, HSTS, ...) applied in AppModule
+  so tests get the same headers; CORP stays cross-origin for dev uploads/QR.
+- Web: CSP/XFO/nosniff/Referrer-Policy/Permissions-Policy via next.config
+  headers(); API origin configurable via NEXT_PUBLIC_API_ORIGIN.
+- Analytics: public event ingestion (view/product_view/category_view/qr_scan)
+  with tenant-checked product/category ids; idempotent daily rollup into
+  DailyAnalytics (views, qr scans, unique visitors, top products/categories);
+  overview + popular endpoints for the dashboard.
+- Platform admin: PlatformAdminGuard (any PlatformAdmin row; permission
+  tables exist for future granularity, D-018), overview, restaurant list with
+  owner/subscription, suspend/unsuspend with builder-write enforcement, user
+  list, audit log; every mutation audited.

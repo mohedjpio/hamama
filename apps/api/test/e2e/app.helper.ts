@@ -120,8 +120,30 @@ export async function createRestaurant(
     .post('/api/v1/restaurants')
     .set('Authorization', `Bearer ${accessToken}`)
     .send({ name });
-  if (res.status !== 201) {
-  }
   expect(res.status).toBe(201);
   return res.body;
+}
+
+/** Grants a user platform-admin access with a superadmin role (all permissions). */
+export async function makePlatformAdmin(prisma: PrismaService, userId: string): Promise<void> {
+  const role = await prisma.platformRole.upsert({
+    where: { name: 'superadmin' },
+    update: {},
+    create: {
+      name: 'superadmin',
+      permissions: {
+        create: [
+          { action: 'restaurants.read' },
+          { action: 'restaurants.suspend' },
+          { action: 'users.read' },
+          { action: 'audit.read' },
+        ],
+      },
+    },
+  });
+  await prisma.platformAdmin.upsert({
+    where: { userId },
+    update: { roleId: role.id },
+    create: { userId, roleId: role.id },
+  });
 }
