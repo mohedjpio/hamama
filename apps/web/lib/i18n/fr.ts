@@ -220,6 +220,6 @@ export default {
   },
   menu: {
     poweredBy: 'Powered by MenuSaaS', menuOf: 'Menu',
-    langAr: 'عربي', langEn: 'EN', langFr: 'FR',
+    langAr: 'عربي', langEn: 'EN', langFr: 'FR', searchDishes: 'Rechercher un plat…',
   },
 };

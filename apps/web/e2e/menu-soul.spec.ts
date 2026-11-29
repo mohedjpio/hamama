@@ -54,7 +54,7 @@ test.describe('public menu soul (real browser + real API + real DB)', () => {
     expect(anims.shape).toContain('soul-drift');
   });
 
-  test('sticky category nav pins to the top while scrolling', async ({ page }) => {
+  test('sticky category nav pins just below the topbar while scrolling', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`/m/${slug}`);
     const nav = page.locator('.menu-cat-nav');
@@ -63,7 +63,9 @@ test.describe('public menu soul (real browser + real API + real DB)', () => {
     expect(scrolled).toBeGreaterThan(300); // the page must actually scroll for this test to mean anything
     await page.waitForTimeout(300);
     const box = await nav.boundingBox();
-    expect(box!.y).toBeLessThanOrEqual(1);
+    // pins directly under the 50px sticky topbar (was top: 0 before the menu header batch)
+    expect(box!.y).toBeGreaterThanOrEqual(48);
+    expect(box!.y).toBeLessThanOrEqual(52);
   });
 
   test('photo lightbox opens full-viewport and closes on Escape', async ({ page }) => {

@@ -373,7 +373,7 @@ body::after {
   html:has(.menu-soul) { scroll-behavior: smooth; }
 }
 .menu-cat-nav {
-  position: sticky; top: 0; z-index: 30;
+  position: sticky; top: 50px; z-index: 30;
   display: flex; gap: 0.5rem; overflow-x: auto;
   padding: 0.55rem 0.2rem; margin: -0.25rem -0.2rem 0.75rem;
   scrollbar-width: none; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
@@ -761,3 +761,74 @@ body::after {
   .blendy-wipe { animation: none; display: none; }
   .blendy-float { transition: none; transform: rotate(var(--rot, 0deg)); }
 }
+
+/* ===== Public menu hero header + sticky topbar ===== */
+.menu-hero {
+  text-align: center; padding: 1.6rem 1.1rem 1.2rem; margin-bottom: 1.2rem;
+  display: flex; flex-direction: column; align-items: center; gap: 0.45rem;
+}
+.menu-hero-logo { object-fit: cover; border: 2.5px solid; }
+.menu-hero-name { font-size: 1.65rem; font-weight: 800; margin: 0.15rem 0 0; line-height: 1.25; }
+.menu-hero-desc { font-size: 0.88rem; opacity: 0.72; margin: 0; line-height: 1.65; max-width: 400px; }
+.menu-hero-chips { display: flex; gap: 0.45rem; flex-wrap: wrap; justify-content: center; margin-top: 0.15rem; }
+.menu-hero-chip {
+  font-size: 0.76rem; font-weight: 700; padding: 0.28rem 0.7rem; border-radius: 999px;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+.lang-seg {
+  display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px;
+  background: color-mix(in srgb, var(--menu-accent, #c14e1d) 9%, transparent);
+}
+.lang-seg-item {
+  border: none; background: none; cursor: pointer; color: inherit;
+  padding: 0.28rem 0.75rem; border-radius: 999px; font-size: 0.82rem; opacity: 0.65;
+  font: inherit; font-size: 0.82rem;
+}
+.lang-seg-item.active {
+  background: var(--menu-accent, #c14e1d); color: #fff; opacity: 1; font-weight: 700;
+}
+.menu-hero-search {
+  display: flex; align-items: center; gap: 0.5rem; width: 100%; max-width: 380px;
+  margin-top: 0.5rem; padding: 0.55rem 0.9rem; border-radius: 999px;
+  background: color-mix(in srgb, var(--menu-accent, #c14e1d) 7%, transparent);
+  opacity: 0.9;
+}
+.menu-hero-search input {
+  border: none; background: none; outline: none; font: inherit; font-size: 0.88rem;
+  width: 100%; color: inherit;
+}
+.menu-hero-search input::placeholder { color: inherit; opacity: 0.55; }
+.menu-topbar {
+  position: fixed; top: 0; inset-inline: 0; z-index: 60;
+  display: flex; align-items: center; justify-content: space-between; gap: 0.6rem;
+  padding: 0.5rem 0.9rem;
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  transform: translateY(-102%); transition: transform 0.3s ease;
+}
+.menu-topbar.visible { transform: translateY(0); }
+.menu-topbar-id { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
+.menu-topbar-id strong { font-size: 0.92rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 34vw; }
+.menu-topbar-actions { display: flex; align-items: center; gap: 0.55rem; }
+.menu-topbar-actions .lang-seg-item { padding: 0.2rem 0.55rem; font-size: 0.76rem; }
+.menu-cart-btn {
+  position: relative; border: none; cursor: pointer; border-radius: 999px;
+  width: 34px; height: 34px; display: grid; place-items: center;
+}
+.menu-cart-badge {
+  position: absolute; top: -5px; inset-inline-end: -5px; min-width: 17px; height: 17px;
+  border-radius: 999px; background: #1d1410; color: #fff; font-size: 0.66rem; font-weight: 800;
+  display: grid; place-items: center; padding: 0 4px;
+}
+@media (max-width: 380px) {
+  .menu-topbar-actions .lang-seg { display: none; }
+  .menu-topbar-id strong { max-width: 52vw; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .menu-topbar { transition: none; }
+}
+
+/* wipe panel identity: restaurant logo + name centered on the accent panel */
+.blendy-wipe { display: grid; place-items: center; }
+.blendy-wipe-id { display: flex; flex-direction: column; align-items: center; gap: 0.6rem; color: #fff; }
+.blendy-wipe-logo { width: 72px; height: 72px; border-radius: 50%; object-fit: cover; border: 3px solid rgba(255,255,255,0.85); }
+.blendy-wipe-name { font-size: 1.5rem; font-weight: 900; letter-spacing: 0.01em; text-shadow: 0 2px 14px rgba(0,0,0,0.25); }

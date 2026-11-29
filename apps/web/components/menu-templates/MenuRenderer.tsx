@@ -356,6 +356,89 @@ function Items({ c, ctx }: { c: Category; ctx: Ctx }) {
   );
 }
 
+/* ---------------- Public menu header: identity hero + sticky bar ----------------
+   Replaces the old plain centered header: an accent-tinted identity panel
+   (logo, name, description, meta chips, segmented language control, dish
+   search) plus a sticky topbar that slides in once the hero scrolls away,
+   carrying the restaurant name, language control and a cart entry with a
+   count badge. Transform-only slide-in; reduced motion shows it instantly. */
+function MenuHeroHeader({ ctx, restaurant, menu, logo, ornate, search, setSearch }: {
+  ctx: Ctx;
+  restaurant: PublicMenuData['restaurant'];
+  menu: PublicMenuData['menu'];
+  logo: string | null;
+  ornate: boolean;
+  search: string;
+  setSearch: (s: string) => void;
+}) {
+  const lang3 = (ctx.lang === 'en' ? 'en' : ctx.lang === 'fr' ? 'fr' : 'ar') as 'ar' | 'en' | 'fr';
+  const name = pickName(restaurant.name, restaurant.nameEn, restaurant.nameFr, ctx.lang);
+  const desc = pickDesc(restaurant.description, restaurant.descriptionEn, restaurant.descriptionFr, ctx.lang);
+  const menuName = pickName(menu.name, menu.nameEn, menu.nameFr, ctx.lang);
+  return (
+    <header className="menu-hero" style={{ borderRadius: ctx.tpl.radius,
+      background: `color-mix(in srgb, ${ctx.colors.accent} 8%, ${ctx.colors.card})`,
+      border: `1px solid color-mix(in srgb, ${ctx.colors.accent} 16%, transparent)` }}>
+      {logo && (
+        <img src={logo} alt={name} width={64} height={64} className="menu-hero-logo"
+          style={{ borderRadius: ornate ? ctx.tpl.radius : '50%', borderColor: `color-mix(in srgb, ${ctx.colors.accent} 35%, transparent)` }} />
+      )}
+      <h1 className="menu-hero-name">{name}</h1>
+      {desc && <p className="menu-hero-desc">{desc}</p>}
+      <div className="menu-hero-chips">
+        {menuName && <span className="menu-hero-chip" style={{ color: ctx.colors.accent,
+          background: `color-mix(in srgb, ${ctx.colors.accent} 10%, transparent)` }}>{menuName}</span>}
+        {restaurant.prepMinutes ? (
+          <span className="menu-hero-chip">⏱ {translate(lang3, 'order.prepTime')} ~{restaurant.prepMinutes} {translate(lang3, 'orders.minutesAgo')}</span>
+        ) : null}
+      </div>
+      <MenuLanguageToggle current={ctx.lang} />
+      <div className="menu-hero-search">
+        <svg aria-hidden width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+          <circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" />
+        </svg>
+        <input type="search" value={search} onChange={(e) => setSearch(e.target.value)}
+          placeholder={translate(lang3, 'menu.searchDishes')} aria-label={translate(lang3, 'menu.searchDishes')} />
+      </div>
+    </header>
+  );
+}
+
+function StickyMenuBar({ ctx, restaurant, logo, visible, cartCtl }: {
+  ctx: Ctx;
+  restaurant: PublicMenuData['restaurant'];
+  logo: string | null;
+  visible: boolean;
+  cartCtl?: { count: number; openCart: () => void };
+}) {
+  const lang3 = (ctx.lang === 'en' ? 'en' : ctx.lang === 'fr' ? 'fr' : 'ar') as 'ar' | 'en' | 'fr';
+  const name = pickName(restaurant.name, restaurant.nameEn, restaurant.nameFr, ctx.lang);
+  return (
+    <div className={'menu-topbar' + (visible ? ' visible' : '')} aria-hidden={!visible}
+      style={{ background: `color-mix(in srgb, ${ctx.colors.bg} 95%, transparent)`,
+        borderBottom: `1px solid color-mix(in srgb, ${ctx.colors.accent} 14%, transparent)`,
+        pointerEvents: visible ? 'auto' : 'none' }}>
+      <div className="menu-topbar-id">
+        {logo && <img src={logo} alt="" width={26} height={26} style={{ borderRadius: '50%', objectFit: 'cover' }} />}
+        <strong>{name}</strong>
+      </div>
+      <div className="menu-topbar-actions">
+        <MenuLanguageToggle current={ctx.lang} />
+        {cartCtl && (
+          <button type="button" className="menu-cart-btn" onClick={cartCtl.openCart}
+            aria-label={translate(lang3, 'order.viewCart')} tabIndex={visible ? 0 : -1}
+            style={{ background: ctx.colors.accent }}>
+            <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M6 7h12l1.5 13.5a1 1 0 0 1-1 1.1H5.5a1 1 0 0 1-1-1.1L6 7z" /><path d="M9 10V6a3 3 0 0 1 6 0v4" />
+            </svg>
+            {cartCtl.count > 0 && <span className="menu-cart-badge">{cartCtl.count}</span>}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 /* ---------------- Blendy (smoothie-hero slider) ----------------
    From the user's Blendy smoothie flavour slider hero spec: one full-bleed
    flat-pastel panel per product - a giant ghost word behind the centred
@@ -365,7 +448,9 @@ function Items({ c, ctx }: { c: Category; ctx: Ctx }) {
    Photos are the owner's own (never hotlinked); they are shown as circular
    tiles since we don't do background cut-outs. Reduced motion: no autoplay,
    no wipe, no parallax. */
-function BlendyHero({ products, ctx }: { products: Product[]; ctx: Ctx }) {
+function BlendyHero({ products, ctx, restaurantName, restaurantLogo }: {
+  products: Product[]; ctx: Ctx; restaurantName: string; restaurantLogo: string | null;
+}) {
   const n = products.length;
   const [active, setActive] = useState(0);
   const [wipeKey, setWipeKey] = useState(0);
@@ -436,8 +521,14 @@ function BlendyHero({ products, ctx }: { products: Product[]; ctx: Ctx }) {
       onFocus={() => setPaused(true)} onBlur={() => setPaused(false)}
       onClickCapture={(e) => { if (dragged.current) { dragged.current = false; e.preventDefault(); e.stopPropagation(); } }}
       style={{ borderRadius: ctx.tpl.radius, background: `color-mix(in srgb, ${ctx.colors.accent} ${pastel(active)}%, #fff)` }}>
-      {/* 970ms accent panel wipe, retriggers per slide change */}
-      <div key={wipeKey} className="blendy-wipe" aria-hidden style={{ background: ctx.colors.accent }} />
+      {/* 970ms accent panel wipe, retriggers per slide change; the panel carries
+          the restaurant identity (logo when one exists, name always) */}
+      <div key={wipeKey} className="blendy-wipe" aria-hidden style={{ background: ctx.colors.accent }}>
+        <div className="blendy-wipe-id">
+          {restaurantLogo && <img src={restaurantLogo} alt="" className="blendy-wipe-logo" />}
+          <span className="blendy-wipe-name">{restaurantName}</span>
+        </div>
+      </div>
 
       <nav ref={navRef} className="blendy-nav" aria-label="products">
         {products.map((sp, i) => (
@@ -835,6 +926,24 @@ export function MenuRenderer({ data, tpl, colors, lang, preview }: {
   const logo = mediaUrl(restaurant.logoUrl);
   const ornate = tpl.header === 'ornate';
 
+  // dish search (header) + sticky topbar visibility (shows once the hero scrolls out)
+  const [search, setSearch] = useState('');
+  const [barVisible, setBarVisible] = useState(false);
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const s = sentinelRef.current;
+    if (!s) return;
+    const obs = new IntersectionObserver(([e]) => setBarVisible(!e.isIntersecting), { rootMargin: '-1px 0px 0px 0px' });
+    obs.observe(s);
+    return () => obs.disconnect();
+  }, []);
+  const q = search.trim().toLowerCase();
+  const matches = (p: Product) => !q || [p.name, p.nameEn, p.nameFr, p.description, p.descriptionEn, p.descriptionFr]
+    .some((v) => v && v.toLowerCase().includes(q));
+  const visCategories = q
+    ? menu.categories.map((c) => ({ ...c, products: c.products.filter(matches) })).filter((c) => c.products.length > 0)
+    : menu.categories;
+
   // Tell analytics this menu was opened (or scanned via QR), which products
   // customers tap, and which categories scroll into view. One page-load event
   // plus interaction events; a daily-rotating anonymous visitor key, never an
@@ -875,7 +984,7 @@ export function MenuRenderer({ data, tpl, colors, lang, preview }: {
   return (
     <OrderingLayer slug={restaurant.slug} lang={effectiveLang} currency={restaurant.currency} isRtl={isRtl} colors={colors}
       delivery={{ prepMinutes: restaurant.prepMinutes ?? null, zones: restaurant.deliveryZones ?? [] }}>
-      {(openFor) => {
+      {(openFor, cartCtl) => {
         const ctx: Ctx = { ...baseCtx, onAdd: (p) => { if (!preview) reportRef.current('product_view', { productId: p.id }); openFor(p); } };
         return (
     <div dir={isRtl ? 'rtl' : 'ltr'} lang={effectiveLang} className={`menu-motif menu-soul ${MOTIF[tpl.id] ?? ''}`} style={{
@@ -897,46 +1006,23 @@ export function MenuRenderer({ data, tpl, colors, lang, preview }: {
         </svg>
       </div>
       <div style={{ maxWidth: 640, margin: '0 auto', padding: '2rem 1rem 4rem' }}>
-        <header style={{ textAlign: 'center', marginBottom: '1.5rem' }}>
-          {logo && (
-            <img src={logo} alt={pickName(restaurant.name, restaurant.nameEn, restaurant.nameFr, effectiveLang)} width={76} height={76}
-              style={{
-                borderRadius: ornate ? tpl.radius : '50%', objectFit: 'cover',
-                border: `3px solid ${colors.card === colors.bg ? colors.accent + '55' : colors.card}`,
-                boxShadow: tpl.surface === 'shadow' ? '0 2px 10px rgba(0,0,0,0.12)' : undefined,
-              }} />
-          )}
-          <h1 style={{ fontSize: '1.7rem', fontWeight: 800, marginTop: logo ? '0.6rem' : 0 }}>
-            {pickName(restaurant.name, restaurant.nameEn, restaurant.nameFr, effectiveLang)}
-          </h1>
-          {pickDesc(restaurant.description, restaurant.descriptionEn, restaurant.descriptionFr, effectiveLang) && (
-            <p style={{ fontSize: '0.9rem', opacity: 0.7, marginTop: '0.25rem', lineHeight: 1.6, maxWidth: 380, marginInline: 'auto' }}>
-              {pickDesc(restaurant.description, restaurant.descriptionEn, restaurant.descriptionFr, effectiveLang)}
-            </p>
-          )}
-          <p style={{ color: colors.accent, fontWeight: 700, marginTop: '0.35rem' }}>
-            {pickName(menu.name, menu.nameEn, menu.nameFr, effectiveLang)}
-          </p>
-          {restaurant.prepMinutes ? (
-            <p style={{ fontSize: '0.8rem', opacity: 0.75, marginTop: '0.3rem' }}>
-              ⏱ {translate(effectiveLang === 'en' ? 'en' : effectiveLang === 'fr' ? 'fr' : 'ar', 'order.prepTime')} ~{restaurant.prepMinutes} {translate(effectiveLang === 'en' ? 'en' : effectiveLang === 'fr' ? 'fr' : 'ar', 'orders.minutesAgo')}
-            </p>
-          ) : null}
-          <div style={{ marginTop: '0.7rem' }}>
-            <MenuLanguageToggle current={effectiveLang} />
-          </div>
-        </header>
+        <StickyMenuBar ctx={baseCtx} restaurant={restaurant} logo={logo}
+          visible={barVisible} cartCtl={preview ? undefined : cartCtl} />
+        <div ref={sentinelRef} aria-hidden style={{ height: 1 }} />
+        <MenuHeroHeader ctx={baseCtx} restaurant={restaurant} menu={menu} logo={logo}
+          ornate={ornate} search={search} setSearch={setSearch} />
 
-        {tpl.layout === 'blendy' && (
-          <BlendyHero ctx={ctx}
-            products={menu.categories.flatMap((c) => c.products.filter((p) => p.isAvailable)).slice(0, 8)} />
+        {tpl.layout === 'blendy' && !q && (
+          <BlendyHero ctx={ctx} restaurantName={pickName(restaurant.name, restaurant.nameEn, restaurant.nameFr, effectiveLang)}
+            restaurantLogo={logo}
+            products={visCategories.flatMap((c) => c.products.filter((p) => p.isAvailable)).slice(0, 8)} />
         )}
 
-        {menu.categories.length > 1 && (
-          <LiquidCatNav categories={menu.categories} colors={colors} lang={effectiveLang} />
+        {visCategories.length > 1 && (
+          <LiquidCatNav categories={visCategories} colors={colors} lang={effectiveLang} />
         )}
 
-        {menu.categories.map((c) => (
+        {visCategories.map((c) => (
           <section key={c.id} id={`cat-${c.id}`}>
             <CategoryHeader c={c} ctx={ctx} />
             <Items c={c} ctx={ctx} />

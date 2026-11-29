@@ -115,7 +115,7 @@ function PriceChip({ value, currency, lang }: { value: number | string; currency
   );
 }
 
-export function OrderingLayer({ slug, lang, currency, isRtl, colors, delivery, children }: Props & { children: (openFor: (p: Product) => void) => React.ReactNode }) {
+export function OrderingLayer({ slug, lang, currency, isRtl, colors, delivery, children }: Props & { children: (openFor: (p: Product) => void, cartCtl: { count: number; openCart: () => void }) => React.ReactNode }) {
   const [cart, setCart] = useState<CartLine[]>([]);
   const [configuring, setConfiguring] = useState<Product | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -171,7 +171,7 @@ export function OrderingLayer({ slug, lang, currency, isRtl, colors, delivery, c
 
   return (
     <>
-      {children(openFor)}
+      {children(openFor, { count, openCart: () => setDrawerOpen(true) })}
       {configuring && (
         <OptionsModal
           p={configuring} lang={lang} currency={currency} colors={colors}

@@ -220,6 +220,6 @@ export default {
   },
   menu: {
     poweredBy: 'Powered by MenuSaaS', menuOf: 'المنيو',
-    langAr: 'عربي', langEn: 'EN', langFr: 'FR',
+    langAr: 'عربي', langEn: 'EN', langFr: 'FR', searchDishes: 'دوّر على أكلة…',
   },
 };

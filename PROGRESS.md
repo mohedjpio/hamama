@@ -597,3 +597,24 @@ works without it and nothing in this batch needed it.
   x-overflow; reduced motion kills the wipe) - 6/6 pass. Unit registry spec updated for the
   new layout id - 6/6 pass. Full API jest: 171 tests, 26/27 suites pass (the one failure was
   this registry spec before the fix; verified green after).
+
+## Batch 9 - Public menu header + Blendy wipe identity (2026-11-29)
+- Public menu header rebuilt (user request, Telegram 36409668 + 36411025): the plain centered
+  header is now an accent-tinted identity panel (logo avatar when set, name, description,
+  menu-name + prep-time chips), a segmented language switcher (active segment filled with the
+  template accent), and a dish search pill that live-filters products across all three
+  languages and hides empty categories. Consistent across all templates.
+- Sticky topbar: slides in (transform-only) once the hero scrolls out; carries mini logo +
+  restaurant name, the language switch and a cart entry with a live count badge (opens the
+  cart drawer). Category chips pin directly under it (stick at 50px instead of 0 - the
+  menu-soul e2e expectation was updated to match). Reduced motion: bar appears instantly.
+  OrderingLayer's render prop now also passes { count, openCart } to the page.
+- Blendy wipe identity (user steering, Telegram 36589116): the 970ms accent wipe panel now
+  centers the restaurant logo (when one exists) and name in white; name-only fallback when
+  no logo; RTL-aware; panel (and identity) disabled under reduced motion.
+- i18n: menu.searchDishes added (ar/en/fr).
+- Tests: new e2e/menu-header.spec.ts (hero + lang switch, search filtering, sticky bar + cart
+  badge + drawer re-open) 3/3; full web suite re-run green; menu-soul sticky-nav expectation
+  updated for the new pin offset. API jest 171/171. Fixture gotcha documented: restaurant
+  create DTO rejects prepMinutes (whitelist) - specs PATCH it post-create; logoUrl/prepMinutes
+  live on PATCH /restaurants/:id/settings, not the main PATCH.
