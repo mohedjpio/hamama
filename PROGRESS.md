@@ -580,3 +580,20 @@ works without it and nothing in this batch needed it.
 ### Known limits
 - The bell count is 30s polling (not the SSE stream) to keep the shell light.
 - Restaurant switcher and profile menus close on blur/selection; no keyboard arrow navigation yet.
+
+## Batch 8 - Blendy hero template (2026-11-29)
+- New public-menu template `blendy` (عرض بطل / Blendy Hero / Héro Blendy): one flat-pastel
+  full-bleed slide per product (cap 8), giant ghost product word behind a circular product
+  photo, two floating adjacent-product photos with pointer parallax (transform-only CSS vars),
+  a 970ms accent panel wipe on slide change (RTL-aware direction), nav row of product names
+  with active underline, prev/next arrows + dots (reuses CarouselControls), 2.6s autoplay that
+  pauses on hover/focus/hidden tab, swipe (RTL-aware), and the classic list below the hero.
+- Photos are the owner's own uploads only; shown as circular tiles (no background cut-outs -
+  that is the documented tradeoff vs the reference's cut-out PNG sheets, which were also
+  third-party and must not be hotlinked).
+- prefers-reduced-motion: no wipe, no parallax, no autoplay.
+- Registries: `apps/api/src/themes/templates.ts`, `apps/web/lib/templates.ts` (+ layout union).
+- Tests: carousel e2e suite extended with 2 blendy specs (hero render/nav/arrows/variants/no
+  x-overflow; reduced motion kills the wipe) - 6/6 pass. Unit registry spec updated for the
+  new layout id - 6/6 pass. Full API jest: 171 tests, 26/27 suites pass (the one failure was
+  this registry spec before the fix; verified green after).

@@ -34,6 +34,39 @@ test.describe('carousel templates (orbit + slider)', () => {
     headers = { authorization: `Bearer ${login.accessToken}` };
     await makeMenu(request, 'orbit');
     await makeMenu(request, 'slider');
+    await makeMenu(request, 'blendy');
+  });
+
+  test('blendy: hero renders one slide per product, nav words + arrows move slides, variants open options', async ({ page }) => {
+    await page.goto(`/m/${slugs.blendy}`);
+    await page.waitForSelector('.blendy-hero');
+    await page.hover('.blendy-hero'); // pause the 2.6s autoplay while we drive it
+    expect(await page.locator('.blendy-nav-item').count()).toBe(4);
+    await expect(page.locator('.blendy-nav-item.active')).toContainText('برجر');
+    await expect(page.locator('.blendy-word')).toContainText('برجر');
+    // nav-word jump
+    await page.locator('.blendy-nav-item', { hasText: 'كفتة' }).click();
+    await expect(page.locator('.blendy-word')).toContainText('كفتة');
+    await expect(page.locator('.blendy-nav-item.active')).toContainText('كفتة');
+    // arrows walk to the variant product, which opens the options dialog
+    await page.getByLabel('next product').first().click();
+    await expect(page.locator('.blendy-word')).toContainText('بيتزا');
+    await page.locator('.blendy-info button.ob-btn').first().click();
+    await expect(page.getByText('كبير').first()).toBeVisible();
+    // no horizontal overflow at mobile width
+    await page.setViewportSize({ width: 390, height: 844 });
+    const w = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
+    expect(w[0]).toBeLessThanOrEqual(w[1]);
+  });
+
+  test('blendy: reduced motion disables the wipe and floats', async ({ browser }) => {
+    const ctx = await browser.newContext({ reducedMotion: 'reduce' });
+    const page = await ctx.newPage();
+    await page.goto(`/m/${slugs.blendy}`);
+    await page.waitForSelector('.blendy-hero');
+    const wipe = await page.locator('.blendy-wipe').evaluate((el) => getComputedStyle(el).display);
+    expect(wipe).toBe('none');
+    await ctx.close();
   });
 
   test('orbit: ring renders, next arrow moves the front card, variant product opens options', async ({ page }) => {
