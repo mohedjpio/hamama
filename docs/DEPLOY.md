@@ -43,7 +43,9 @@ demo restaurant, no demo users.
 
 ## 3. Run
 
-- API: `node apps/api/dist/main.js` (after `npm run build --workspace apps/api`)
+- API: `node apps/api/dist/main.js` (after `npm run build --workspace apps/api`;
+  the build's `prebuild` hook runs `prisma generate` automatically, so a clean
+  checkout builds with no extra step)
 - Web: `npm run start --workspace apps/web` (after building with the right
   `NEXT_PUBLIC_API_URL` / `NEXT_PUBLIC_API_ORIGIN` — they are baked at build time)
 - Docker: `docker compose up --build -d` (reference stack in docker-compose.yml;
