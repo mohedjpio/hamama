@@ -35,6 +35,8 @@ export class PaymobService {
     itemName: string;
     buyerEmail: string;
     buyerName: string;
+    /** Where Paymob sends the customer's browser after checkout. */
+    returnUrl?: string;
   }): Promise<PaymobIntention> {
     const res = await fetch(`${this.baseUrl}/v1/intention/`, {
       method: 'POST',
@@ -47,6 +49,7 @@ export class PaymobService {
         currency: input.currency,
         payment_methods: [Number(process.env.PAYMOB_INTEGRATION_ID)],
         special_reference: input.reference,
+        ...(input.returnUrl ? { redirection_url: input.returnUrl } : {}),
         items: [{
           name: input.itemName,
           amount: input.amountCents,

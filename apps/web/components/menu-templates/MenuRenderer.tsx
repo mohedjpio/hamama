@@ -14,6 +14,7 @@ export interface PublicMenuData {
     description?: string | null; descriptionEn?: string | null; descriptionFr?: string | null;
     slug: string; currency: string; locale: string; logoUrl: string | null;
     prepMinutes?: number | null;
+    onlinePayment?: boolean;
     deliveryZones?: Array<{ id: string; name: string; fee: string; minOrder: string; etaMinutes: number | null }>;
   };
   menu: {
@@ -983,6 +984,7 @@ export function MenuRenderer({ data, tpl, colors, lang, preview }: {
 
   return (
     <OrderingLayer slug={restaurant.slug} lang={effectiveLang} currency={restaurant.currency} isRtl={isRtl} colors={colors}
+      onlinePayment={restaurant.onlinePayment === true}
       delivery={{ prepMinutes: restaurant.prepMinutes ?? null, zones: restaurant.deliveryZones ?? [] }}>
       {(openFor, cartCtl) => {
         const ctx: Ctx = { ...baseCtx, onAdd: (p) => { if (!preview) reportRef.current('product_view', { productId: p.id }); openFor(p); } };

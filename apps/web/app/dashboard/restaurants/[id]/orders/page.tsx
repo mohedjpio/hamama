@@ -29,6 +29,8 @@ interface Order {
   subtotal: string; deliveryFee: string; deliveryZone: string | null;
   courierName: string | null; courierPhone: string | null;
   total: string; currency: string; createdAt: string; items: OrderItem[];
+  paymentMethod?: 'CASH' | 'ONLINE';
+  paymentStatus?: 'UNPAID' | 'PENDING' | 'PAID' | 'FAILED';
 }
 
 const STATUS_COLORS: Record<Status, string> = {
@@ -262,6 +264,20 @@ export default function OrdersPage() {
                   <span style={{ fontSize: '0.8rem', background: '#00000010', borderRadius: 6, padding: '0.1rem 0.5rem' }}>
                     {t(o.type === 'DELIVERY' ? 'orders.delivery' : 'orders.pickup')}{o.deliveryZone ? ` · ${o.deliveryZone}` : ''}
                   </span>
+                  {o.paymentMethod === 'ONLINE' && (
+                    <span style={{
+                      fontSize: '0.78rem', borderRadius: 6, padding: '0.1rem 0.5rem', fontWeight: 800,
+                      background: o.paymentStatus === 'PAID' ? '#1e84491c' : o.paymentStatus === 'FAILED' ? '#c0392b1c' : '#b9770e1c',
+                      color: o.paymentStatus === 'PAID' ? '#1e8449' : o.paymentStatus === 'FAILED' ? '#c0392b' : '#b9770e',
+                    }}>
+                      {t('orders.payOnline')} · {t(`orders.pay.${o.paymentStatus ?? 'UNPAID'}`)}
+                    </span>
+                  )}
+                  {o.paymentMethod === 'CASH' && (
+                    <span style={{ fontSize: '0.78rem', background: '#00000010', borderRadius: 6, padding: '0.1rem 0.5rem', fontWeight: 700, opacity: 0.75 }}>
+                      {t('orders.payCash')}
+                    </span>
+                  )}
                 </div>
                 <span style={{ color: STATUS_COLORS[o.status], fontWeight: 800, fontSize: '0.85rem' }}>
                   {t(`orders.status.${o.status}`)}

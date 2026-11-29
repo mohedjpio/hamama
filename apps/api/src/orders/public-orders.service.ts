@@ -220,6 +220,9 @@ export class PublicOrdersService {
         itemName: `Order #${order.orderNumber}`,
         buyerEmail: `customer-${phone}@orders.invalid`,
         buyerName: dto.customerName.trim(),
+        // Paymob sends the browser here after checkout; the page polls the
+        // server for the real payment state, never trusting the redirect.
+        returnUrl: `${process.env.WEB_BASE_URL ?? ''}/m/${slug}/order`,
       });
       await this.prisma.client.order.update({
         where: { id: order.id },
@@ -289,5 +292,54 @@ export class PublicOrdersService {
     return order;
   
     });
+  }
+
+  /**
+   * Retry online payment for an order whose payment FAILED (or whose PENDING
+   * intention was abandoned). Issues a fresh Paymob intention and returns a
+   * new checkout URL. Phone check matches lookup(): no existence oracle.
+   */
+  async retryPayment(slug: string, orderNumber: number, phoneRaw: string, ip: string) {
+    const allowed = await this.rateLimit.allow(`order-retry-pay:${ip}`, 10, 60 * 1000);
+    if (!allowed) throw errors.tooMany();
+
+    const restaurant = await this.onlineRestaurant(slug);
+    const phone = normalizePhone(phoneRaw);
+    const order = await this.prisma.withTenant(restaurant.id, () =>
+      this.prisma.client.order.findFirst({
+        where: { restaurantId: restaurant.id, orderNumber, customerPhone: phone },
+        select: {
+          id: true, orderNumber: true, total: true, currency: true,
+          paymentMethod: true, paymentStatus: true, customerName: true, customerPhone: true,
+        },
+      }),
+    );
+    if (!order) throw errors.orderNotFound();
+    if (order.paymentMethod !== 'ONLINE') {
+      throw errors.badRequest('PAYMENT_NOT_ONLINE', 'This order was not placed with online payment');
+    }
+    if (order.paymentStatus === 'PAID') {
+      throw errors.badRequest('PAYMENT_ALREADY_PAID', 'This order is already paid');
+    }
+    if (!this.paymob.configured) {
+      throw errors.badRequest('ONLINE_PAYMENT_UNAVAILABLE', 'Online payment is not configured for this restaurant');
+    }
+
+    const intention = await this.paymob.createIntention({
+      amountCents: Math.round(Number(order.total) * 100),
+      currency: order.currency,
+      reference: `order:${order.id}`,
+      itemName: `Order #${order.orderNumber}`,
+      buyerEmail: `customer-${order.customerPhone}@orders.invalid`,
+      buyerName: order.customerName,
+      returnUrl: `${process.env.WEB_BASE_URL ?? ''}/m/${slug}/order`,
+    });
+    await this.prisma.withTenant(restaurant.id, () =>
+      this.prisma.client.order.update({
+        where: { id: order.id },
+        data: { paymentStatus: 'PENDING', paymentIntentionId: intention.id, paidAt: null },
+      }),
+    );
+    return { paymentUrl: intention.checkoutUrl, paymentStatus: 'PENDING' };
   }
 }

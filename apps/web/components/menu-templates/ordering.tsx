@@ -30,6 +30,8 @@ interface Props {
   isRtl: boolean;
   colors: { bg: string; fg: string; card: string; accent: string };
   delivery?: { prepMinutes?: number | null; zones?: DeliveryZoneInfo[] };
+  /** Server tells us Paymob is configured; only then offer online payment. */
+  onlinePayment?: boolean;
 }
 
 export interface OrderingCtx {
@@ -115,7 +117,7 @@ function PriceChip({ value, currency, lang }: { value: number | string; currency
   );
 }
 
-export function OrderingLayer({ slug, lang, currency, isRtl, colors, delivery, children }: Props & { children: (openFor: (p: Product) => void, cartCtl: { count: number; openCart: () => void }) => React.ReactNode }) {
+export function OrderingLayer({ slug, lang, currency, isRtl, colors, delivery, onlinePayment, children }: Props & { children: (openFor: (p: Product) => void, cartCtl: { count: number; openCart: () => void }) => React.ReactNode }) {
   const [cart, setCart] = useState<CartLine[]>([]);
   const [configuring, setConfiguring] = useState<Product | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -199,7 +201,8 @@ export function OrderingLayer({ slug, lang, currency, isRtl, colors, delivery, c
       {drawerOpen && (
         <CartDrawer
           slug={slug} cart={cart} setCart={setCart} lang={lang} currency={currency}
-          isRtl={isRtl} colors={colors} delivery={delivery} onClose={() => setDrawerOpen(false)}
+          isRtl={isRtl} colors={colors} delivery={delivery} onlinePayment={onlinePayment}
+          onClose={() => setDrawerOpen(false)}
         />
       )}
       <LastOrderChip slug={slug} lang={lang} colors={colors} />
@@ -367,19 +370,19 @@ const stepBtn: React.CSSProperties = { background: 'none', border: 'none', fontS
 
 /* ---------------- Cart drawer + checkout ---------------- */
 
-function CartDrawer({ slug, cart, setCart, lang, currency, isRtl, colors, delivery, onClose }: {
+function CartDrawer({ slug, cart, setCart, lang, currency, isRtl, colors, delivery, onlinePayment, onClose }: {
   slug: string; cart: CartLine[]; setCart: (c: CartLine[]) => void;
   lang: string; currency: string; isRtl: boolean; colors: Props['colors'];
-  delivery?: Props['delivery']; onClose: () => void;
+  delivery?: Props['delivery']; onlinePayment?: boolean; onClose: () => void;
 }) {
   const zones = delivery?.zones ?? [];
   const [zoneId, setZoneId] = useState('');
   const [step, setStep] = useState<'cart' | 'checkout' | 'done'>('cart');
-  const [form, setForm] = useState({ name: '', phone: '', type: 'DELIVERY' as 'DELIVERY' | 'PICKUP', address: '', notes: '' });
+  const [form, setForm] = useState({ name: '', phone: '', type: 'DELIVERY' as 'DELIVERY' | 'PICKUP', address: '', notes: '', paymentMethod: 'CASH' as 'CASH' | 'ONLINE' });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
-  const [placed, setPlaced] = useState<{ orderNumber: number; total: string } | null>(null);
+  const [placed, setPlaced] = useState<{ orderNumber: number; total: string; paymentMethod?: string; paymentStatus?: string; paymentUrl?: string | null } | null>(null);
 
   const total = cart.reduce((n, l) => n + linePrice(l), 0);
   const selectedZone = zones.find((z) => z.id === zoneId);
@@ -422,6 +425,7 @@ function CartDrawer({ slug, cart, setCart, lang, currency, isRtl, colors, delive
           customerAddress: form.type === 'DELIVERY' ? form.address.trim() : undefined,
           customerNotes: form.notes.trim() || undefined,
           ...(form.type === 'DELIVERY' && zoneId ? { deliveryZoneId: zoneId } : {}),
+          paymentMethod: form.paymentMethod,
         }),
       });
       if (res.status === 429) { setSubmitError(t(lang, 'order.rateLimited')); return; }
@@ -440,6 +444,9 @@ function CartDrawer({ slug, cart, setCart, lang, currency, isRtl, colors, delive
       } catch { /* fine */ }
       setCart([]);
       setStep('done');
+      // Online payment: hand the browser to the Paymob checkout. The done
+      // step stays behind as a fallback with a Pay-now button.
+      if (body.paymentUrl) window.location.assign(body.paymentUrl);
     } catch {
       setSubmitError(t(lang, 'order.failed'));
     } finally {
@@ -550,7 +557,25 @@ function CartDrawer({ slug, cart, setCart, lang, currency, isRtl, colors, delive
               </div>
             )}
             {input('notes', t(lang, 'order.notes'), { textarea: true })}
-            <p style={{ fontSize: '0.8rem', opacity: 0.6, marginTop: '0.7rem' }}>{t(lang, 'order.payOnDelivery')}</p>
+            {onlinePayment ? (
+              <div style={{ marginTop: '0.7rem' }}>
+                <span style={{ fontSize: '0.85rem', fontWeight: 600 }}>{t(lang, 'order.payMethod')}</span>
+                <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.4rem' }} role="radiogroup" aria-label={t(lang, 'order.payMethod')}>
+                  {(['CASH', 'ONLINE'] as const).map((m) => (
+                    <button key={m} type="button" role="radio" aria-checked={form.paymentMethod === m}
+                      onClick={() => setForm({ ...form, paymentMethod: m })} style={{
+                        flex: 1, padding: '0.6rem', borderRadius: 10, cursor: 'pointer', fontWeight: 700,
+                        border: `2px solid ${form.paymentMethod === m ? colors.accent : colors.fg + '33'}`,
+                        background: form.paymentMethod === m ? `${colors.accent}14` : 'transparent', color: colors.fg,
+                      }}>
+                      {t(lang, m === 'CASH' ? 'order.payCash' : 'order.payOnline')}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <p style={{ fontSize: '0.8rem', opacity: 0.6, marginTop: '0.7rem' }}>{t(lang, 'order.payOnDelivery')}</p>
+            )}
             {submitError && <p role="alert" style={{ color: '#c0392b', fontSize: '0.85rem', marginTop: '0.5rem' }}>{submitError}</p>}
             {deliveryFee > 0 && (
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.88rem', marginTop: '0.7rem', opacity: 0.85 }}>
@@ -563,7 +588,9 @@ function CartDrawer({ slug, cart, setCart, lang, currency, isRtl, colors, delive
               <span style={{ color: colors.accent }}>{formatPrice(grandTotal, currency, lang)}</span>
             </div>
             <button type="button" disabled={submitting || minOrderShort > 0} onClick={submit} style={{ ...primaryBtn(colors), opacity: (submitting || minOrderShort > 0) ? 0.6 : 1 }}>
-              {submitting ? t(lang, 'order.placing') : t(lang, 'order.placeOrder')}
+              {submitting
+                ? (form.paymentMethod === 'ONLINE' ? t(lang, 'order.payRedirecting') : t(lang, 'order.placing'))
+                : (form.paymentMethod === 'ONLINE' ? t(lang, 'order.payNow') : t(lang, 'order.placeOrder'))}
             </button>
           </>
         )}
@@ -576,6 +603,11 @@ function CartDrawer({ slug, cart, setCart, lang, currency, isRtl, colors, delive
               #{placed.orderNumber}
             </p>
             <p style={{ marginTop: '0.3rem' }}>{formatPrice(placed.total, currency, lang)}</p>
+            {placed.paymentUrl && (
+              <a href={placed.paymentUrl} style={{ ...primaryBtn(colors), display: 'block', textAlign: 'center', textDecoration: 'none', marginTop: '0.9rem' }}>
+                {t(lang, 'order.payNow')}
+              </a>
+            )}
             <p style={{ fontSize: '0.82rem', opacity: 0.65, marginTop: '0.8rem' }}>{t(lang, 'order.placedHint')}</p>
             <OrderStatus slug={slug} orderNumber={placed.orderNumber} phone={form.phone} lang={lang} colors={colors} />
           </div>
@@ -607,10 +639,12 @@ const STATUS_KEYS = ['NEW', 'CONFIRMED', 'PREPARING', 'READY', 'COMPLETED', 'CAN
 interface OrderLookup {
   status: string; type: 'DELIVERY' | 'PICKUP';
   courierName: string | null; courierPhone: string | null;
+  paymentMethod?: 'CASH' | 'ONLINE'; paymentStatus?: 'UNPAID' | 'PENDING' | 'PAID' | 'FAILED';
 }
 
-export function OrderStatus({ slug, orderNumber, phone, lang, colors }: {
+export function OrderStatus({ slug, orderNumber, phone, lang, colors, onPaymentState }: {
   slug: string; orderNumber: number; phone: string; lang: string; colors: Props['colors'];
+  onPaymentState?: (state: { paymentMethod?: string; paymentStatus?: string }) => void;
 }) {
   const [order, setOrder] = useState<OrderLookup | null>(null);
   const [loading, setLoading] = useState(false);
@@ -619,7 +653,11 @@ export function OrderStatus({ slug, orderNumber, phone, lang, colors }: {
     setLoading(true);
     try {
       const res = await fetch(`${API_URL}/public/menus/${slug}/orders/${orderNumber}?phone=${encodeURIComponent(phone)}`);
-      if (res.ok) setOrder(await res.json());
+      if (res.ok) {
+        const data = await res.json();
+        setOrder(data);
+        onPaymentState?.({ paymentMethod: data.paymentMethod, paymentStatus: data.paymentStatus });
+      }
     } finally {
       setLoading(false);
     }
@@ -628,12 +666,15 @@ export function OrderStatus({ slug, orderNumber, phone, lang, colors }: {
 
   // Live follow: poll while the order is still moving.
   const done = order?.status === 'COMPLETED' || order?.status === 'CANCELLED';
+  // While an online payment is pending the customer is watching for it: poll
+  // faster than the ordinary status follow.
+  const paymentMoving = order?.paymentMethod === 'ONLINE' && order?.paymentStatus === 'PENDING';
   useEffect(() => {
     if (done) return;
-    const id = setInterval(() => { void refresh(); }, 15000);
+    const id = setInterval(() => { void refresh(); }, paymentMoving ? 3000 : 15000);
     return () => clearInterval(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [done, orderNumber]);
+  }, [done, orderNumber, paymentMoving]);
 
   const status = order?.status ?? null;
   const steps = order?.type === 'PICKUP'
@@ -641,8 +682,22 @@ export function OrderStatus({ slug, orderNumber, phone, lang, colors }: {
     : ['NEW', 'CONFIRMED', 'PREPARING', 'READY', 'OUT_FOR_DELIVERY', 'COMPLETED'];
   const current = status ? steps.indexOf(status) : -1;
 
+  const payKey = order?.paymentStatus
+    ? `order.pay${order.paymentStatus === 'UNPAID' ? 'Unpaid' : order.paymentStatus === 'PENDING' ? 'Pending' : order.paymentStatus === 'PAID' ? 'Paid' : 'Failed'}`
+    : null;
+
   return (
     <div style={{ marginTop: '0.9rem' }}>
+      {order?.paymentMethod === 'ONLINE' && payKey && (
+        <p role="status" style={{
+          display: 'inline-block', margin: '0 0 0.5rem', borderRadius: 999,
+          padding: '0.3rem 0.9rem', fontWeight: 800, fontSize: '0.85rem',
+          background: order.paymentStatus === 'PAID' ? '#1e8449' + '1c' : order.paymentStatus === 'FAILED' ? '#c0392b1c' : '#b9770e1c',
+          color: order.paymentStatus === 'PAID' ? '#1e8449' : order.paymentStatus === 'FAILED' ? '#c0392b' : '#b9770e',
+        }}>
+          {t(lang, 'order.payState')}: {t(lang, payKey)}
+        </p>
+      )}
       {status === 'CANCELLED' && (
         <span style={{
           display: 'inline-block', background: '#c0392b1c', color: '#c0392b',

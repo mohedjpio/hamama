@@ -197,6 +197,66 @@ describe('Order online payments via Paymob (e2e, real DB + mock Paymob)', () => 
     expect(after.paidAt).toBeNull();
   });
 
+  it('public menu payload exposes onlinePayment availability', async () => {
+    const { rest } = await setup();
+    const res = await t.http.get(`/api/v1/public/menus/${rest.slug}`).expect(200);
+    expect(res.body.restaurant.onlinePayment).toBe(true); // PAYMOB_* set in test env
+  });
+
+  it('retry-payment on a FAILED order issues a fresh intention', async () => {
+    const { rest, fries } = await setup();
+    const { stored } = await placeOnline(rest, fries, '01045454545');
+
+    const fail = webhookObj({ special_reference: `order:${stored.id}`, success: false });
+    const hmac = paymobHmac(fail, 'test-paymob-hmac-secret');
+    await t.http.post(`/api/v1/billing/webhooks/paymob?hmac=${hmac}`).send({ obj: fail }).expect(200);
+
+    const res = await t.http
+      .post(`/api/v1/public/menus/${rest.slug}/orders/${stored.orderNumber}/retry-payment`)
+      .send({ customerPhone: '01045454545' })
+      .expect(201);
+    expect(res.body.paymentUrl).toContain('clientSecret=cs_2');
+    expect(res.body.paymentStatus).toBe('PENDING');
+
+    const after = await t.prisma.order.findUniqueOrThrow({ where: { id: stored.id } });
+    expect(after.paymentStatus).toBe('PENDING');
+    expect(after.paymentIntentionId).toBe('int_2');
+    expect(intentions[1].special_reference).toBe(`order:${stored.id}`);
+    expect(intentions[1].redirection_url).toContain(`/m/${rest.slug}/order`);
+  });
+
+  it('retry-payment is refused for PAID, CASH and wrong-phone orders', async () => {
+    const { rest, fries } = await setup();
+    const { stored } = await placeOnline(rest, fries, '01056565656');
+
+    // wrong phone: same not-found as a bad order number (no oracle)
+    await t.http
+      .post(`/api/v1/public/menus/${rest.slug}/orders/${stored.orderNumber}/retry-payment`)
+      .send({ customerPhone: '01000000001' })
+      .expect(404);
+
+    // paid order
+    const ok = webhookObj({ special_reference: `order:${stored.id}` });
+    const hmac = paymobHmac(ok, 'test-paymob-hmac-secret');
+    await t.http.post(`/api/v1/billing/webhooks/paymob?hmac=${hmac}`).send({ obj: ok }).expect(200);
+    const paidRetry = await t.http
+      .post(`/api/v1/public/menus/${rest.slug}/orders/${stored.orderNumber}/retry-payment`)
+      .send({ customerPhone: '01056565656' })
+      .expect(400);
+    expect(paidRetry.body.code).toBe('PAYMENT_ALREADY_PAID');
+
+    // cash order
+    const cash = await t.http.post(`/api/v1/public/menus/${rest.slug}/orders`).send({
+      type: 'PICKUP', customerName: 'Cash One', customerPhone: '01067676767',
+      items: [{ productId: fries.id, quantity: 1 }],
+    }).expect(201);
+    const cashRetry = await t.http
+      .post(`/api/v1/public/menus/${rest.slug}/orders/${cash.body.orderNumber}/retry-payment`)
+      .send({ customerPhone: '01067676767' })
+      .expect(400);
+    expect(cashRetry.body.code).toBe('PAYMENT_NOT_ONLINE');
+  });
+
   it('unknown order reference is rejected', async () => {
     await setup();
     const obj = webhookObj({ special_reference: 'order:00000000-0000-4000-8000-000000000000' });

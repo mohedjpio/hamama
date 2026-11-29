@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { SubscriptionStatus } from '@prisma/client';
 import { AdminPrismaService } from '../prisma/admin-prisma.service';
+import { PaymobService } from '../billing/paymob.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CacheService, PUBLIC_MENU_KEY, PUBLIC_MENU_TTL_MS } from '../cache/cache.service';
 import { errors } from '../common/errors';
@@ -19,6 +20,7 @@ export class PublicMenuService {
     private readonly prisma: PrismaService,
     private readonly adminDb: AdminPrismaService,
     private readonly cache: CacheService,
+    private readonly paymob: PaymobService,
   ) {}
 
   async getBySlug(slug: string) {
@@ -86,6 +88,8 @@ export class PublicMenuService {
         phone: restaurant.settings?.phone ?? null,
         logoUrl: restaurant.settings?.logoUrl ?? null,
         prepMinutes: restaurant.settings?.prepMinutes ?? null,
+        // Online payment is offered at checkout only when Paymob is configured.
+        onlinePayment: this.paymob.configured,
         deliveryZones: restaurant.deliveryZones.map((z) => ({
           id: z.id,
           name: z.name,

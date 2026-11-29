@@ -96,4 +96,14 @@ export class PublicOrdersController {
   ) {
     return this.publicOrders.lookup(slug.toLowerCase(), orderNumber, phone ?? '', ip ?? 'unknown');
   }
+
+  @Post(':orderNumber/retry-payment')
+  retryPayment(
+    @Param('slug') slug: string,
+    @Param('orderNumber', ParseIntPipe) orderNumber: number,
+    @Body('customerPhone') phone: string,
+    @Ip() ip: string,
+  ) {
+    return this.publicOrders.retryPayment(slug.toLowerCase(), orderNumber, phone ?? '', ip ?? 'unknown');
+  }
 }
