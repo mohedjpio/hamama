@@ -562,3 +562,21 @@ works without it and nothing in this batch needed it.
 - Deltas compare the window's two halves; a zero previous half shows "—" instead of a percentage.
 - Recent-orders search covers the latest 50 orders.
 - The owner shell is adopted by the overview page only; builder/orders/analytics pages still use the top Nav (planned follow-up).
+
+## Batch 7 — shell everywhere + modern topbars (2026-11-29)
+
+**User asks:** any screen with the old primitive topbar gets developed; replace with the new Dribbble-style shell and a modern topbar; polish the marketing header too.
+
+### What exists
+- **OwnerShell adopted by every owner screen**: overview, orders, menu builder, analytics all render in the sidebar shell. The old top Nav is gone from the owner area.
+- **Upgraded shell header**: page title, live search (overview), restaurant switcher dropdown (lists the owner's restaurants, jumps to each one's overview), language switcher, notifications bell with a live badge of NEW orders (30s polling, links to the orders page), profile menu showing the account email + logout (clears tokens, back to /login). RTL + ar/en/fr, off-canvas sidebar on mobile.
+- **Marketing Nav polish**: sticky blurred header bar, accent logo tile, pill hover links, دخول + ابداً مجانًا CTA, mobile burger menu. Every marketing/auth page (home, features, pricing, faq, contact, login, register, forgot/reset, verify) and the /dashboard restaurant list inherit it automatically.
+- Superadmin shell landed in batch 6. The public menu /m/[slug] has its own template header by design (not part of the old topbar).
+
+### Tests (real output)
+- Playwright **12/12** after shell adoption (owner-overview 2, live-orders 3, delivery-zones 3, analytics-options 2, customer-order 2) and **14/14** after the header upgrade + Nav polish (owner-overview 2, smoke, auth-pages, i18n, live-orders).
+- Evidence: b7-owner-orders-shell.png (orders page in the full shell; bell badge shows ٣ matching the 3 real NEW orders), b7-marketing-header.png (new sticky header), b5a-owner-orders-courier.png + first frame of b6-owner-dashboard.mp4 = before shots.
+
+### Known limits
+- The bell count is 30s polling (not the SSE stream) to keep the shell light.
+- Restaurant switcher and profile menus close on blur/selection; no keyboard arrow navigation yet.

@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
-import Nav from '../../../../components/Nav';
+import OwnerShell from '../../../../components/owner/OwnerShell';
 import { API_URL, apiFetch, mediaUrl } from '../../../../lib/api';
 import { formatPrice } from '../../../../lib/format';
 import { MENU_TEMPLATES, getTemplate } from '../../../../lib/templates';
@@ -308,8 +308,7 @@ export default function MenuBuilderPage() {
   const mb = (n: number) => (n / (1024 * 1024)).toFixed(1);
 
   return (
-    <>
-      <Nav />
+    <OwnerShell restaurantId={restaurantId} restaurantName={restaurant?.name ?? ''} slug={restaurant?.slug ?? ''} active="menu">
       <main className="container">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.8rem', flexWrap: 'wrap' }}>
           <h1>{t('builder.title')}</h1>
@@ -547,6 +546,6 @@ export default function MenuBuilderPage() {
           </section>
         )}
       </main>
-    </>
+    </OwnerShell>
   );
 }

@@ -1,7 +1,7 @@
 export default {
   nav: {
     features: 'المميزات', pricing: 'الأسعار', faq: 'الأسئلة الشائعة', contact: 'تواصل',
-    login: 'دخول', startFree: 'ابدأ مجانًا', brand: 'منيو SaaS', language: 'اللغة',
+    login: 'دخول', startFree: 'ابدأ مجانًا', brand: 'منيو SaaS', language: 'اللغة', menu: 'القايمة',
   },
   footer: { madeIn: 'صُنع في مصر' },
   common: {
@@ -215,6 +215,7 @@ export default {
     reports: 'آخر التقارير', weekReport: 'تقرير آخر ٧ أيام', downloadHint: 'التقرير الكامل بالرسوم والتفاصيل في صفحة التحليلات',
     openAnalytics: 'افتح التحليلات', emptyTitle: 'لسه مفيش بيانات', emptyLead: 'أول ما يجيلك طلبات أو زيارات على المنيو، هتظهر هنا.',
     noMatch: 'مفيش نتايج مطابقة',
+    notifications: 'الإشعارات', newOrders: 'طلبات جديدة', profile: 'الحساب', logout: 'تسجيل الخروج', switchRestaurant: 'بدّل المطعم',
     ordersWord: 'طلبات',
   },
   menu: {

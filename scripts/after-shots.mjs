@@ -1,0 +1,17 @@
+import { chromium } from 'playwright';
+const browser = await chromium.launch();
+const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1.5 });
+const page = await ctx.newPage();
+await page.goto('http://localhost:3100/login', { waitUntil: 'networkidle' });
+await page.fill('input[type=email]', process.env.EMAIL);
+await page.fill('input[type=password]', 'password123');
+await page.click('button:has-text("دخول")');
+await page.waitForURL(/dashboard/, { timeout: 20000 });
+await page.goto(`http://localhost:3100/dashboard/restaurants/${process.env.RID}/orders`, { waitUntil: 'domcontentloaded' });
+await page.waitForTimeout(3500);
+await page.screenshot({ path: '/downloads/b7-owner-orders-shell.png' });
+await page.click('button[aria-label="الحساب"]');
+await page.waitForTimeout(400);
+await page.screenshot({ path: '/downloads/b7-owner-header-profile.png', clip: { x: 700, y: 0, width: 740, height: 320 } });
+console.log('ok');
+await browser.close();

@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import Nav from '../../../../../components/Nav';
+import OwnerShell from '../../../../../components/owner/OwnerShell';
 import { apiFetch } from '../../../../../lib/api';
 import { formatPrice } from '../../../../../lib/format';
 import { useI18n } from '../../../../../components/I18n';
@@ -42,9 +42,11 @@ export default function AnalyticsPage() {
   const [categories, setCategories] = useState<PopularEntry[]>([]);
   const [orderStats, setOrderStats] = useState<OrderStats | null>(null);
   const [error, setError] = useState('');
+  const [restMeta, setRestMeta] = useState<{ name: string; slug: string } | null>(null);
 
   const load = useCallback(async () => {
     try {
+      apiFetch<{ name: string; slug: string }>(`/restaurants/${restaurantId}`, { token: token() }).then(setRestMeta).catch(() => {});
       const [o, p, c, os] = await Promise.all([
         apiFetch<Overview>(`/restaurants/${restaurantId}/analytics/overview?days=${days}`, { token: token() }),
         apiFetch<PopularEntry[]>(`/restaurants/${restaurantId}/analytics/popular-products?days=${days}`, { token: token() }),
@@ -69,8 +71,7 @@ export default function AnalyticsPage() {
   const fmtMoney = (n: number) => formatPrice(n, orderStats?.currency ?? 'EGP', locale);
 
   return (
-    <>
-      <Nav />
+    <OwnerShell restaurantId={restaurantId} restaurantName={restMeta?.name ?? ''} slug={restMeta?.slug ?? ''} active="analytics">
       <main className="container" style={{ paddingTop: '1.5rem', paddingBottom: '3rem' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.8rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
           <h1 style={{ fontSize: '1.4rem', margin: 0 }}>{t('analytics.title')}</h1>
@@ -220,6 +221,6 @@ export default function AnalyticsPage() {
           </>
         )}
       </main>
-    </>
+    </OwnerShell>
   );
 }

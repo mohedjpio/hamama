@@ -1,7 +1,7 @@
 export default {
   nav: {
     features: 'Features', pricing: 'Pricing', faq: 'FAQ', contact: 'Contact',
-    login: 'Log in', startFree: 'Start free', brand: 'Menu SaaS', language: 'Language',
+    login: 'Log in', startFree: 'Start free', brand: 'Menu SaaS', language: 'Language', menu: 'Menu',
   },
   footer: { madeIn: 'Made in Egypt' },
   common: {
@@ -215,6 +215,7 @@ export default {
     reports: 'Latest reports', weekReport: 'Last 7 days report', downloadHint: 'The full report with charts lives on the analytics page',
     openAnalytics: 'Open analytics', emptyTitle: 'No data yet', emptyLead: 'Once orders or menu visits come in, they will show up here.',
     noMatch: 'No matching results',
+    notifications: 'Notifications', newOrders: 'new orders', profile: 'Account', logout: 'Log out', switchRestaurant: 'Switch restaurant',
     ordersWord: 'orders',
   },
   menu: {

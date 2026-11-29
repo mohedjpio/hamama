@@ -1,7 +1,7 @@
 export default {
   nav: {
     features: 'Fonctionnalités', pricing: 'Tarifs', faq: 'FAQ', contact: 'Contact',
-    login: 'Connexion', startFree: 'Commencer', brand: 'Menu SaaS', language: 'Langue',
+    login: 'Connexion', startFree: 'Commencer', brand: 'Menu SaaS', language: 'Langue', menu: 'Menu',
   },
   footer: { madeIn: 'Conçu en Égypte' },
   common: {
@@ -215,6 +215,7 @@ export default {
     reports: 'Derniers rapports', weekReport: 'Rapport des 7 derniers jours', downloadHint: 'Le rapport complet avec graphiques est sur la page statistiques',
     openAnalytics: 'Ouvrir les statistiques', emptyTitle: 'Pas encore de données', emptyLead: 'Les commandes et visites apparaîtront ici dès leur arrivée.',
     noMatch: 'Aucun résultat',
+    notifications: 'Notifications', newOrders: 'nouvelles commandes', profile: 'Compte', logout: 'Se déconnecter', switchRestaurant: 'Changer de restaurant',
     ordersWord: 'commandes',
   },
   menu: {

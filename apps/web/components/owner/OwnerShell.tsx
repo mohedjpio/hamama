@@ -1,12 +1,17 @@
 'use client';
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useI18n } from '../I18n';
+import LanguageSwitcher from '../LanguageSwitcher';
+import { apiFetch } from '../../lib/api';
 
 /**
  * Dribbble-style owner shell: inline-start sidebar navigation + top header
- * with search and the restaurant chip. RTL-aware: the sidebar sits on the
- * inline-start side, so it flips to the right in Arabic automatically.
+ * (page title, search, restaurant switcher, language switcher, notifications
+ * bell with the live new-order count, profile menu with logout).
+ * RTL-aware: the sidebar sits on the inline-start side, so it flips to the
+ * right in Arabic automatically.
  */
 
 type NavKey = 'overview' | 'orders' | 'menu' | 'analytics' | 'none';
@@ -26,7 +31,13 @@ const ICONS = {
   analytics: 'M18 20V10M12 20V4M6 20v-6',
   restaurants: 'M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6',
   preview: 'M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8zm11 3a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+  bell: 'M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9m-4.3 13a2 2 0 0 1-3.4 0',
+  user: 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2m16-13a4 4 0 1 1-8 0 4 4 0 0 1 8 0z',
+  chevron: 'M6 9l6 6 6-6',
+  logout: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4m7 14 5-5-5-5m5 5H9',
 };
+
+interface Membership { role: string; restaurant: { id: string; name: string; slug: string } }
 
 export default function OwnerShell({
   restaurantId, restaurantName, slug, active, children,
@@ -41,7 +52,52 @@ export default function OwnerShell({
   onSearch?: (q: string) => void;
 }) {
   const { t } = useI18n();
+  const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState<'none' | 'restaurants' | 'profile'>('none');
+  const [memberships, setMemberships] = useState<Membership[]>([]);
+  const [newOrders, setNewOrders] = useState(0);
+  const [email, setEmail] = useState('');
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const token = () => localStorage.getItem('accessToken')!;
+
+  useEffect(() => { setEmail(localStorage.getItem('userEmail') ?? ''); }, []);
+
+  useEffect(() => {
+    apiFetch<Membership[]>('/restaurants', { token: token() })
+      .then(setMemberships).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const pollNew = useCallback(async () => {
+    try {
+      const list = await apiFetch<unknown[]>(`/restaurants/${restaurantId}/orders?status=NEW&limit=50`, { token: token() });
+      setNewOrders(list.length);
+    } catch { /* keep last count */ }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [restaurantId]);
+  useEffect(() => {
+    void pollNew();
+    const id = setInterval(() => { if (!document.hidden) void pollNew(); }, 30000);
+    return () => clearInterval(id);
+  }, [pollNew]);
+
+  const toggleMenu = (m: 'restaurants' | 'profile') => {
+    if (closeTimer.current) { clearTimeout(closeTimer.current); closeTimer.current = null; }
+    setMenuOpen((cur) => (cur === m ? 'none' : m));
+  };
+  const closeSoon = () => {
+    if (closeTimer.current) clearTimeout(closeTimer.current);
+    closeTimer.current = setTimeout(() => setMenuOpen('none'), 150);
+  };
+
+  function logout() {
+    localStorage.removeItem('accessToken');
+    localStorage.removeItem('refreshToken');
+    localStorage.removeItem('userEmail');
+    router.push('/login');
+  }
 
   const base = `/dashboard/restaurants/${restaurantId}`;
   const menuLinks: { key: NavKey; href: string; label: string; icon: keyof typeof ICONS }[] = [
@@ -52,26 +108,9 @@ export default function OwnerShell({
   ];
   const accountLinks = [
     { href: '/dashboard', label: t('owner.navRestaurants'), icon: 'restaurants' as const },
-    { href: `/m/${slug}`, label: t('owner.navPreview'), icon: 'preview' as const },
+    { href: slug ? `/m/${slug}` : '/dashboard', label: t('owner.navPreview'), icon: 'preview' as const },
   ];
-
-  const nav = (
-    <nav className="oside-nav" aria-label={t('owner.dash')}>
-      <p className="oside-section">{t('owner.sectionMenu')}</p>
-      {menuLinks.map((l) => (
-        <Link key={l.key} href={l.href} onClick={() => setOpen(false)}
-          className={'oside-link' + (active === l.key ? ' active' : '')} aria-current={active === l.key ? 'page' : undefined}>
-          <Icon d={ICONS[l.icon]} /><span>{l.label}</span>
-        </Link>
-      ))}
-      <p className="oside-section">{t('owner.sectionAccount')}</p>
-      {accountLinks.map((l) => (
-        <Link key={l.href} href={l.href} onClick={() => setOpen(false)} className="oside-link">
-          <Icon d={ICONS[l.icon]} /><span>{l.label}</span>
-        </Link>
-      ))}
-    </nav>
-  );
+  const title = menuLinks.find((l) => l.key === active)?.label ?? '';
 
   return (
     <div className="oshell">
@@ -80,7 +119,21 @@ export default function OwnerShell({
           <span className="oside-logo" aria-hidden="true"><Icon d={ICONS.restaurants} /></span>
           <span>{t('nav.brand')}</span>
         </Link>
-        {nav}
+        <nav className="oside-nav" aria-label={t('owner.dash')}>
+          <p className="oside-section">{t('owner.sectionMenu')}</p>
+          {menuLinks.map((l) => (
+            <Link key={l.key} href={l.href} onClick={() => setOpen(false)}
+              className={'oside-link' + (active === l.key ? ' active' : '')} aria-current={active === l.key ? 'page' : undefined}>
+              <Icon d={ICONS[l.icon]} /><span>{l.label}</span>
+            </Link>
+          ))}
+          <p className="oside-section">{t('owner.sectionAccount')}</p>
+          {accountLinks.map((l) => (
+            <Link key={l.href + l.label} href={l.href} onClick={() => setOpen(false)} className="oside-link">
+              <Icon d={ICONS[l.icon]} /><span>{l.label}</span>
+            </Link>
+          ))}
+        </nav>
       </aside>
       {open && <button type="button" className="oside-backdrop" aria-label="close" onClick={() => setOpen(false)} />}
 
@@ -89,17 +142,58 @@ export default function OwnerShell({
           <button type="button" className="oburger" aria-label="menu" onClick={() => setOpen((v) => !v)}>
             <Icon d={ICONS.menu} />
           </button>
+          {title && <span className="opagetitle">{title}</span>}
           {onSearch ? (
             <label className="osearch">
               <Icon d="M21 21l-4.35-4.35M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0z" />
               <input value={searchValue ?? ''} onChange={(e) => onSearch(e.target.value)}
                 placeholder={t('owner.search')} aria-label={t('owner.search')} />
             </label>
-          ) : <span />}
-          <Link href={`/m/${slug}`} className="orest-chip" title={slug}>
-            <span className="orest-dot" aria-hidden="true" />
-            <span className="orest-name">{restaurantName}</span>
-          </Link>
+          ) : null}
+          <span className="oheader-end">
+            <LanguageSwitcher compact />
+
+            <Link href={`${base}/orders`} className="oicon-btn" aria-label={t('owner.notifications')}>
+              <Icon d={ICONS.bell} />
+              {newOrders > 0 && <span className="obadge" aria-label={`${newOrders} ${t('owner.newOrders')}`}>{newOrders}</span>}
+            </Link>
+
+            <span className="omenu-wrap">
+              <button type="button" className="orest-chip" onClick={() => toggleMenu('restaurants')} onBlur={closeSoon}
+                aria-haspopup="true" aria-expanded={menuOpen === 'restaurants'} aria-label={t('owner.switchRestaurant')}>
+                <span className="orest-dot" aria-hidden="true" />
+                <span className="orest-name">{restaurantName}</span>
+                <Icon d={ICONS.chevron} />
+              </button>
+              {menuOpen === 'restaurants' && (
+                <div className="omenu" role="menu" onMouseDown={(e) => e.preventDefault()}>
+                  {memberships.map((m) => (
+                    <Link key={m.restaurant.id} role="menuitem" className="omenu-item"
+                      href={`/dashboard/restaurants/${m.restaurant.id}/overview`}
+                      onClick={() => setMenuOpen('none')}>
+                      {m.restaurant.name}
+                    </Link>
+                  ))}
+                  {memberships.length === 0 && <span className="omenu-item muted">{restaurantName}</span>}
+                </div>
+              )}
+            </span>
+
+            <span className="omenu-wrap">
+              <button type="button" className="oicon-btn" onClick={() => toggleMenu('profile')} onBlur={closeSoon}
+                aria-haspopup="true" aria-expanded={menuOpen === 'profile'} aria-label={t('owner.profile')}>
+                <Icon d={ICONS.user} />
+              </button>
+              {menuOpen === 'profile' && (
+                <div className="omenu" role="menu" onMouseDown={(e) => e.preventDefault()}>
+                  {email && <span className="omenu-item muted" style={{ cursor: 'default' }} dir="ltr">{email}</span>}
+                  <button type="button" role="menuitem" className="omenu-item" onClick={logout}>
+                    <Icon d={ICONS.logout} /> {t('owner.logout')}
+                  </button>
+                </div>
+              )}
+            </span>
+          </span>
         </header>
         <div className="ocontent">{children}</div>
       </div>
