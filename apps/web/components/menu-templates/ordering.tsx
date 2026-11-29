@@ -263,6 +263,16 @@ function OptionsModal({ p, lang, currency, colors, onClose, onAdd }: {
   const totalPrice = unit * qty;
   useEffect(() => { setSelKey((k) => k + 1); }, [totalPrice]);
   const heroImg = mediaUrl(p.images[0]?.url);
+  // Deterministic per-variant tint: the reference recording's glow re-tints
+  // with the selection (green for lime, red for cola). Modifier-only
+  // products keep the template accent.
+  const variantHue = useMemo(() => {
+    const s = variantId ?? '';
+    let h = 0;
+    for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 360;
+    return h;
+  }, [variantId]);
+  const glowColor = p.variants.length ? `hsl(${variantHue} 82% 55% / 0.5)` : `${colors.accent}70`;
 
   return (
     <div role="dialog" aria-modal="true" onClick={onClose} className="ob-backdrop" style={{
@@ -281,7 +291,7 @@ function OptionsModal({ p, lang, currency, colors, onClose, onAdd }: {
         {heroImg && (
           <div className="ob-hero">
             <div key={selKey} className="ob-glow" aria-hidden
-              style={{ background: `radial-gradient(circle, ${colors.accent}70 0%, transparent 70%)` }} />
+              style={{ background: `radial-gradient(circle, ${glowColor} 0%, transparent 70%)` }} />
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={heroImg} alt={p.images[0].altText ?? name(p)} />
           </div>

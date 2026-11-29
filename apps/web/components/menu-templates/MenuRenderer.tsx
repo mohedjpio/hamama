@@ -451,6 +451,7 @@ export function MenuRenderer({ data, tpl, colors, lang }: {
         return (
     <div dir={isRtl ? 'rtl' : 'ltr'} lang={effectiveLang} className={`menu-motif menu-soul ${MOTIF[tpl.id] ?? ''}`} style={{
       background: colors.bg, color: colors.fg, minHeight: '100vh',
+      ['--menu-accent' as string]: colors.accent,
     }}>
       <div aria-hidden className="menu-soul-art" style={{ color: colors.accent }}>
         <svg className="soul-shape soul-drift-a" style={{ position: 'absolute', insetInlineStart: '6%', top: '16%' }} width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round">

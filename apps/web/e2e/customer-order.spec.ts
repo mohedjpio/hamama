@@ -38,6 +38,9 @@ test.describe('customer ordering (real browser + real API + real DB)', () => {
     await request.post(`${API}/restaurants/${restaurantId}/products/${pizza.id}/modifier-groups`, {
       headers, data: { groupId: group.id },
     });
+    await request.post(`${API}/restaurants/${restaurantId}/products/${pizza.id}/images`, {
+      headers, data: { url: '/uploads/e2e-pizza.png', altText: 'بيتزا' },
+    });
     const drinks = await (await request.post(`${API}/restaurants/${restaurantId}/menus/${menu.id}/categories`, { headers, data: { name: 'مشروبات' } })).json();
     await request.post(`${API}/restaurants/${restaurantId}/categories/${drinks.id}/products`, {
       headers, data: { name: 'شاي', basePrice: 15 },
@@ -81,7 +84,12 @@ test.describe('customer ordering (real browser + real API + real DB)', () => {
     await expect(modal).toHaveClass(/ob-backdrop/);
     await expect(modal.locator('.ob-sheet')).toBeAttached();
     await expect(modal.locator('.ob-rise').first()).toBeAttached();
+    // hero: dish sits in a glow whose tint follows the selected variant
+    await expect(modal.locator('.ob-hero img')).toBeAttached();
+    const tintBefore = await modal.locator('.ob-glow').evaluate((el) => (el as HTMLElement).style.background);
     await modal.getByText('كبير').click();
+    const tintAfter = await modal.locator('.ob-glow').evaluate((el) => (el as HTMLElement).style.background);
+    expect(tintAfter).not.toBe(tintBefore);
     await modal.getByText('جبنة زيادة').click();
     // live unit price on the confirm button: 120 + 20 = 140 exactly,
     // digits in their own chip, currency smaller and apart (no ١٤٠٠ misread)

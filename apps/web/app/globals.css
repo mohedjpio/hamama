@@ -502,3 +502,10 @@ body::after {
 @media (prefers-reduced-motion: reduce) {
   .ob-liquid { transition: none; }
 }
+
+/* Dish thumbnails carry a soft glow of the template accent, echoing the
+   closed card in the product-card reference recording. Static (no motion),
+   so it stays under reduced-motion; color-mix keeps it subtle. */
+.menu-zoomable {
+  box-shadow: 0 5px 20px -4px color-mix(in srgb, var(--menu-accent, transparent) 45%, transparent);
+}
