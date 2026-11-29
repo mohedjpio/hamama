@@ -127,3 +127,14 @@
   tokens still valid) + 3 new unit (transport selection, Resend request
   shape with mocked fetch, provider error). Full suite: 17 suites, 91
   tests, all pass; Playwright 4/4.
+
+## Auth email pages (2026-11-29)
+- New web pages, Arabic RTL in the existing design system: /forgot-password
+  (uniform confirmation, no enumeration), /reset-password (token from URL or
+  manual paste, min-8 + match validation, redirects to /login on success),
+  /verify-email (auto-verifies ?token=, manual paste fallback).
+- Login page now links to /forgot-password. The email links shipped in the
+  previous batch now resolve to real pages.
+- Playwright: new e2e/auth-pages.spec.ts (3 tests, real browser + real API;
+  tokens are fished from the dev-log mailer output). Total 7/7 pass; jest
+  17 suites / 91 tests unchanged and green; web build passes.

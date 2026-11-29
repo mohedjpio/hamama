@@ -127,3 +127,9 @@ Per-user monthly cap (10) on password emails, persisted in DB. 91 jest +
 4 Playwright pass. Remaining UI gap: /verify-email and /reset-password
 pages do not exist on the web app yet (emails include the raw token as a
 fallback). Resend free tier needs the user's own verified domain.
+
+## Auth pages batch (2026-11-29)
+/forgot-password, /reset-password, /verify-email built and wired to the API.
+7 Playwright + 91 jest pass. The email flow is now end-to-end: register ->
+verify email -> login; forgot -> reset -> login. Remaining for launch:
+user's own accounts (Resend domain, Supabase, hosts) per DEPLOYMENT.md.

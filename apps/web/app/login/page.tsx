@@ -46,6 +46,9 @@ export default function LoginPage() {
           </button>
         </form>
         <p style={{ marginTop: '1rem', color: '#93a1b0' }}>
+          <a href="/forgot-password" style={{ color: '#e2552f' }}>نسيت كلمة السر؟</a>
+        </p>
+        <p style={{ marginTop: '0.5rem', color: '#93a1b0' }}>
           ليس لديك حساب؟ <a href="/register" style={{ color: '#e2552f' }}>سجّل الآن</a>
         </p>
       </main>
