@@ -3,16 +3,18 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Nav from '../../components/Nav';
 import { apiFetch } from '../../lib/api';
+import { useI18n } from '../../components/I18n';
 
 interface Membership {
   role: string;
   restaurant: { id: string; name: string; slug: string };
 }
 
-const roleNames: Record<string, string> = { OWNER: 'مالك', MANAGER: 'مدير', STAFF: 'موظف' };
+const roleKeys: Record<string, string> = { OWNER: 'dashboard.roleOwner', MANAGER: 'dashboard.roleManager', STAFF: 'dashboard.roleStaff' };
 
 export default function DashboardPage() {
   const router = useRouter();
+  const { t } = useI18n();
   const [memberships, setMemberships] = useState<Membership[]>([]);
   const [name, setName] = useState('');
   const [error, setError] = useState('');
@@ -34,7 +36,8 @@ export default function DashboardPage() {
       });
       router.push(`/dashboard/restaurants/${r.id}`);
     } catch (err) {
-      setError((err as Error).message);
+      const code = (err as { code?: string }).code;
+      setError(t(`errors.${code ?? 'GENERIC'}`));
     }
   }
 
@@ -42,8 +45,8 @@ export default function DashboardPage() {
     <>
       <Nav />
       <main className="container">
-        <h1>مطاعمي</h1>
-        <p className="lead">اختر مطعمًا لإدارة منيوه، أو أنشئ مطعمًا جديدًا.</p>
+        <h1>{t('dashboard.title')}</h1>
+        <p className="lead">{t('dashboard.lead')}</p>
 
         <div className="grid-3" style={{ marginTop: '2rem' }}>
           {memberships.map((m) => (
@@ -51,15 +54,17 @@ export default function DashboardPage() {
               className="card" style={{ textDecoration: 'none', color: 'inherit', display: 'block' }}>
               <h3>{m.restaurant.name}</h3>
               <p className="muted small" style={{ marginTop: '0.4rem' }} dir="ltr">/m/{m.restaurant.slug}</p>
-              <span className="badge" style={{ marginTop: '0.8rem' }}>{roleNames[m.role] ?? m.role}</span>
+              <span className="badge" style={{ marginTop: '0.8rem' }}>
+                {roleKeys[m.role] ? t(roleKeys[m.role]) : m.role}
+              </span>
             </a>
           ))}
         </div>
 
         <form onSubmit={createRestaurant} className="card" style={{ display: 'flex', gap: '0.6rem', marginTop: '2rem', alignItems: 'center' }}>
-          <input required placeholder="اسم مطعم جديد" value={name}
+          <input required placeholder={t('dashboard.newRestaurant')} value={name}
             onChange={(e) => setName(e.target.value)} style={{ flex: 1 }} />
-          <button className="btn btn-primary">إنشاء</button>
+          <button className="btn btn-primary">{t('dashboard.createBtn')}</button>
         </form>
         {error && <p className="alert-error" style={{ marginTop: '0.75rem' }}>{error}</p>}
       </main>

@@ -19,7 +19,7 @@ export class CreateRestaurantDto {
   currency?: string;
 
   @IsOptional()
-  @IsIn(['ar', 'en'])
+  @IsIn(['ar', 'en', 'fr'])
   locale?: string;
 }
 
@@ -36,7 +36,7 @@ export class UpdateRestaurantDto {
   currency?: string;
 
   @IsOptional()
-  @IsIn(['ar', 'en'])
+  @IsIn(['ar', 'en', 'fr'])
   locale?: string;
 }
 

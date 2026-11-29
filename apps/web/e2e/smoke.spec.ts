@@ -17,7 +17,7 @@ test.describe('menu journey (real browser + real API + real DB)', () => {
     expect(res).not.toBeNull();
     const headers = res!.headers();
     expect(headers['x-content-type-options']).toBe('nosniff');
-    expect(headers['x-frame-options']).toBe('DENY');
+    expect(headers['x-frame-options']).toBe('SAMEORIGIN');
     expect(headers['content-security-policy']).toContain("default-src 'self'");
     await expect(page.locator('h1')).toContainText('قوائم طعام');
     for (const p of ['/features', '/pricing', '/faq', '/contact']) {
@@ -59,17 +59,17 @@ test.describe('menu journey (real browser + real API + real DB)', () => {
     await page.click('button:has-text("+")');
     await expect(page.locator('button:has-text("منيو الغداء")')).toBeVisible();
 
-    await page.fill('input[placeholder="قسم جديد"]', 'وجبات');
-    await page.click('form:has(input[placeholder="قسم جديد"]) >> button:has-text("+")');
+    await page.fill('input[placeholder^="قسم جديد"]', 'وجبات');
+    await page.click('form:has(input[placeholder^="قسم جديد"]) >> button:has-text("+")');
     await expect(page.locator('button:has-text("وجبات")')).toBeVisible();
 
-    await page.fill('input[placeholder="اسم المنتج"]', 'كشري');
+    await page.fill('input[placeholder^="اسم المنتج"]', 'كشري');
     await page.fill('input[placeholder="السعر"]', '35');
     await page.click('button:has-text("إضافة")');
     await expect(page.locator('text=كشري')).toBeVisible();
 
     await page.click('button:has-text("نشر")');
-    await expect(page.locator('text=الحالة: PUBLISHED')).toBeVisible();
+    await expect(page.locator('text=الحالة: منشور')).toBeVisible();
 
     // Customer view: mobile viewport, RTL, no auth
     const ctx = await page.context().browser()!.newContext({

@@ -3,6 +3,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Nav from '../../components/Nav';
 import { apiFetch } from '../../lib/api';
+import { useI18n } from '../../components/I18n';
+import { intlLocale } from '../../lib/i18n';
+import { formatPrice } from '../../lib/format';
 
 interface Overview {
   restaurants: number;
@@ -44,8 +47,14 @@ interface Coupon {
   _count: { redemptions: number };
 }
 
+const subStatusKeys: Record<string, string> = {
+  TRIAL: 'admin.sub_TRIAL', ACTIVE: 'admin.sub_ACTIVE', PAST_DUE: 'admin.sub_PAST_DUE',
+  SUSPENDED: 'admin.sub_SUSPENDED', CANCELED: 'admin.sub_CANCELED', EXPIRED: 'admin.sub_EXPIRED',
+};
+
 export default function AdminPage() {
   const router = useRouter();
+  const { t, locale } = useI18n();
   const [overview, setOverview] = useState<Overview | null>(null);
   const [restaurants, setRestaurants] = useState<AdminRestaurant[]>([]);
   const [users, setUsers] = useState<AdminUser[]>([]);
@@ -70,10 +79,10 @@ export default function AdminPage() {
     } catch (e) {
       const status = (e as { status?: number }).status;
       if (status === 401) router.push('/login');
-      else if (status === 403) setError('هذا الحساب ليس مدير منصة.');
-      else setError('تعذر تحميل بيانات الإدارة.');
+      else if (status === 403) setError(t('admin.notAdmin'));
+      else setError(t('admin.loadFailed'));
     }
-  }, [router]);
+  }, [router, t]);
 
   useEffect(() => {
     if (!localStorage.getItem('accessToken')) { router.push('/login'); return; }
@@ -117,42 +126,42 @@ export default function AdminPage() {
       </>
     );
   }
-  if (!overview) return <main className="container">جار التحميل…</main>;
+  if (!overview) return <main className="container">{t('common.loading')}</main>;
 
   return (
     <>
       <Nav />
       <main className="container" style={{ display: 'grid', gap: '2rem' }}>
-        <h1>لوحة تحكم المنصة</h1>
+        <h1>{t('admin.title')}</h1>
 
         <section className="grid-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }}>
-          <div className="card"><div className="muted small">مطاعم</div><div style={{ fontSize: '1.8rem', fontWeight: 800 }}>{overview.restaurants}</div></div>
-          <div className="card"><div className="muted small">مستخدمون</div><div style={{ fontSize: '1.8rem', fontWeight: 800 }}>{overview.users}</div></div>
+          <div className="card"><div className="muted small">{t('admin.restaurants')}</div><div style={{ fontSize: '1.8rem', fontWeight: 800 }}>{overview.restaurants}</div></div>
+          <div className="card"><div className="muted small">{t('admin.users')}</div><div style={{ fontSize: '1.8rem', fontWeight: 800 }}>{overview.users}</div></div>
           {Object.entries(overview.subscriptionsByStatus).map(([status, count]) => (
-            <div key={status} className="card"><div className="muted small">{status}</div><div style={{ fontSize: '1.8rem', fontWeight: 800 }}>{count}</div></div>
+            <div key={status} className="card"><div className="muted small">{subStatusKeys[status] ? t(subStatusKeys[status]) : status}</div><div style={{ fontSize: '1.8rem', fontWeight: 800 }}>{count}</div></div>
           ))}
         </section>
 
         <section className="card">
-          <h2 style={{ marginBottom: '1rem' }}>المطاعم</h2>
+          <h2 style={{ marginBottom: '1rem' }}>{t('admin.restaurantsList')}</h2>
           <form onSubmit={(e) => { e.preventDefault(); void load(query); }} style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem' }}>
-            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="بحث بالاسم أو الرابط"
+            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('admin.searchPlaceholder')}
               style={{ width: 260 }} />
-            <button className="btn btn-ghost" style={{ padding: '0.45rem 1rem' }}>بحث</button>
+            <button className="btn btn-ghost" style={{ padding: '0.45rem 1rem' }}>{t('common.search')}</button>
           </form>
           <table className="table">
-            <thead><tr><th>الاسم</th><th>المالك</th><th>الخطة</th><th>الحالة</th><th /></tr></thead>
+            <thead><tr><th>{t('admin.name')}</th><th>{t('admin.owner')}</th><th>{t('admin.plan')}</th><th>{t('admin.status')}</th><th /></tr></thead>
             <tbody>
               {restaurants.map((r) => (
                 <tr key={r.id}>
                   <td>{r.name} <span className="muted small">/m/{r.slug}</span></td>
                   <td>{r.owner?.email ?? '-'}</td>
                   <td>{r.subscription?.plan ?? '-'}</td>
-                  <td>{r.subscription?.status ?? '-'}</td>
+                  <td>{r.subscription?.status ? (subStatusKeys[r.subscription.status] ? t(subStatusKeys[r.subscription.status]) : r.subscription.status) : '-'}</td>
                   <td>
                     {r.subscription?.status === 'SUSPENDED'
-                      ? <button onClick={() => void unsuspend(r.id)} className="btn btn-ghost" style={{ padding: '0.3rem 0.8rem', fontSize: '0.88rem', color: 'var(--success)' }}>رفع الإيقاف</button>
-                      : <button onClick={() => void suspend(r.id)} className="btn btn-ghost" style={{ padding: '0.3rem 0.8rem', fontSize: '0.88rem', color: 'var(--danger)' }}>إيقاف</button>}
+                      ? <button onClick={() => void unsuspend(r.id)} className="btn btn-ghost" style={{ padding: '0.3rem 0.8rem', fontSize: '0.88rem', color: 'var(--success)' }}>{t('admin.unsuspend')}</button>
+                      : <button onClick={() => void suspend(r.id)} className="btn btn-ghost" style={{ padding: '0.3rem 0.8rem', fontSize: '0.88rem', color: 'var(--danger)' }}>{t('admin.suspend')}</button>}
                   </td>
                 </tr>
               ))}
@@ -161,36 +170,36 @@ export default function AdminPage() {
         </section>
 
         <section className="card">
-          <h2 style={{ marginBottom: '1rem' }}>الكوبونات</h2>
+          <h2 style={{ marginBottom: '1rem' }}>{t('admin.coupons')}</h2>
           <form onSubmit={createCoupon} style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem', flexWrap: 'wrap' }}>
             <input value={couponForm.code} onChange={(e) => setCouponForm({ ...couponForm, code: e.target.value })}
               placeholder="CODE" required style={{ width: 160 }} />
             <input value={couponForm.percentOff} onChange={(e) => setCouponForm({ ...couponForm, percentOff: e.target.value })}
-              placeholder="نسبة الخصم %" required type="number" min="1" max="100" style={{ width: 130 }} />
-            <button className="btn btn-primary" style={{ padding: '0.45rem 1rem' }}>إنشاء</button>
+              placeholder={t('admin.percentOff')} required type="number" min="1" max="100" style={{ width: 130 }} />
+            <button className="btn btn-primary" style={{ padding: '0.45rem 1rem' }}>{t('common.create')}</button>
           </form>
           <ul style={{ listStyle: 'none', display: 'grid', gap: '0.5rem' }}>
             {coupons.map((c) => (
               <li key={c.id} style={{ display: 'flex', alignItems: 'center', gap: '0.9rem', borderBottom: '1px solid var(--border)', paddingBottom: '0.5rem' }}>
                 <strong style={{ fontFamily: 'monospace' }}>{c.code}</strong>
-                <span>{c.percentOff != null ? `${c.percentOff}%` : `${c.amountOff} ج.م.`}</span>
-                <span className="muted small">استخدام {c._count.redemptions}</span>
+                <span>{c.percentOff != null ? `${c.percentOff}%` : formatPrice(c.amountOff ?? 0, 'EGP', locale)}</span>
+                <span className="muted small">{t('admin.uses')} {c._count.redemptions}</span>
                 {c.isActive
-                  ? <button onClick={() => void deactivateCoupon(c.id)} className="btn btn-ghost" style={{ padding: '0.2rem 0.7rem', fontSize: '0.85rem', color: 'var(--danger)' }}>تعطيل</button>
-                  : <span className="muted small">معطل</span>}
+                  ? <button onClick={() => void deactivateCoupon(c.id)} className="btn btn-ghost" style={{ padding: '0.2rem 0.7rem', fontSize: '0.85rem', color: 'var(--danger)' }}>{t('admin.disable')}</button>
+                  : <span className="muted small">{t('admin.disabled')}</span>}
               </li>
             ))}
           </ul>
         </section>
 
         <section className="card">
-          <h2 style={{ marginBottom: '1rem' }}>المستخدمون</h2>
+          <h2 style={{ marginBottom: '1rem' }}>{t('admin.usersList')}</h2>
           <table className="table">
-            <thead><tr><th>البريد</th><th>الاسم</th><th>مطاعم</th><th>موثق</th></tr></thead>
+            <thead><tr><th>{t('admin.email')}</th><th>{t('admin.name')}</th><th>{t('admin.restaurants')}</th><th>{t('admin.verified')}</th></tr></thead>
             <tbody>
               {users.map((u) => (
                 <tr key={u.id}>
-                  <td>{u.email}</td><td>{u.name}</td><td>{u.restaurants}</td><td>{u.emailVerified ? 'نعم' : 'لا'}</td>
+                  <td>{u.email}</td><td>{u.name}</td><td>{u.restaurants}</td><td>{u.emailVerified ? t('common.yes') : t('common.no')}</td>
                 </tr>
               ))}
             </tbody>
@@ -198,12 +207,12 @@ export default function AdminPage() {
         </section>
 
         <section className="card">
-          <h2 style={{ marginBottom: '1rem' }}>سجل الإجراءات</h2>
+          <h2 style={{ marginBottom: '1rem' }}>{t('admin.auditLog')}</h2>
           <ul style={{ listStyle: 'none', display: 'grid', gap: '0.4rem', fontSize: '0.92rem' }}>
             {audit.map((a) => (
               <li key={a.id}>
-                <span className="muted">{new Date(a.createdAt).toLocaleString('ar-EG')}</span>{' '}
-                {a.adminEmail} — {a.action} على {a.targetType} {a.targetId?.slice(0, 8)}
+                <span className="muted">{new Date(a.createdAt).toLocaleString(intlLocale(locale))}</span>{' '}
+                {a.adminEmail} - {a.action} {t('admin.auditOn')} {a.targetType} {a.targetId?.slice(0, 8)}
               </li>
             ))}
           </ul>

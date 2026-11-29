@@ -5,17 +5,19 @@ import Nav from '../../../../components/Nav';
 import { API_URL, apiFetch, mediaUrl } from '../../../../lib/api';
 import { formatPrice } from '../../../../lib/format';
 import { MENU_TEMPLATES, getTemplate } from '../../../../lib/templates';
+import { useI18n } from '../../../../components/I18n';
 
 interface Menu { id: string; name: string; status: string; }
 interface MenuDetail extends Menu { themeId: string | null; theme: { id: string; settings: Record<string, string> } | null; }
-interface Category { id: string; name: string; nameEn?: string; sortOrder: number; isActive: boolean; }
+interface Category { id: string; name: string; nameEn?: string | null; nameFr?: string | null; sortOrder: number; isActive: boolean; }
 interface ProductImage { id: string; url: string; }
-interface Product { id: string; name: string; basePrice: string; isAvailable: boolean; images: ProductImage[]; }
-interface Restaurant { id: string; name: string; slug: string; settings: { logoUrl: string | null } | null; }
+interface Product { id: string; name: string; nameEn?: string | null; nameFr?: string | null; basePrice: string; isAvailable: boolean; images: ProductImage[]; }
+interface Restaurant { id: string; name: string; slug: string; currency?: string; settings: { logoUrl: string | null } | null; }
 interface Usage { usedBytes: number; quotaBytes: number | null; }
 
 export default function MenuBuilderPage() {
   const params = useParams<{ id: string }>();
+  const { t, locale } = useI18n();
   const restaurantId = params.id;
   const token = () => localStorage.getItem('accessToken')!;
 
@@ -27,8 +29,9 @@ export default function MenuBuilderPage() {
   const [categoryId, setCategoryId] = useState('');
   const [products, setProducts] = useState<Product[]>([]);
   const [newMenu, setNewMenu] = useState('');
-  const [newCategory, setNewCategory] = useState('');
-  const [newProduct, setNewProduct] = useState({ name: '', price: '' });
+  const [newCategory, setNewCategory] = useState({ ar: '', en: '', fr: '' });
+  const emptyProduct = { name: '', nameEn: '', nameFr: '', description: '', descriptionEn: '', descriptionFr: '', price: '' };
+  const [newProduct, setNewProduct] = useState(emptyProduct);
   const [qrUrl, setQrUrl] = useState('');
   const [usage, setUsage] = useState<Usage | null>(null);
   const [design, setDesign] = useState({ template: 'classic', primaryColor: '#c14e1d', backgroundColor: '#fbf7f0', textColor: '#221b13', cardColor: '#ffffff' });
@@ -88,7 +91,7 @@ export default function MenuBuilderPage() {
       method: 'POST', headers: { authorization: `Bearer ${token()}` }, body: fd,
     });
     const body = await res.json();
-    if (!res.ok) throw Object.assign(new Error(body.message ?? 'فشل رفع الصورة'), { code: body.code });
+    if (!res.ok) throw Object.assign(new Error(body.message ?? 'upload failed'), { code: body.code });
     return body;
   }
 
@@ -100,7 +103,10 @@ export default function MenuBuilderPage() {
       await apiFetch(`/restaurants/${restaurantId}/settings`, { method: 'PATCH', token: token(), body: JSON.stringify({ logoUrl: up.url }) });
       await loadRestaurant();
       await loadUsage();
-    } catch (e) { alert((e as Error).message); } finally { setUploadingFor(''); }
+    } catch (e) {
+      const code = (e as { code?: string }).code;
+      alert(code ? t(`errors.${code}`) : (e as Error).message);
+    } finally { setUploadingFor(''); }
   }
 
   async function removeLogo() {
@@ -117,7 +123,10 @@ export default function MenuBuilderPage() {
       await apiFetch(`/restaurants/${restaurantId}/products/${productId}/images`, { token: token(), body: JSON.stringify({ url: up.url }), method: 'POST' });
       await loadProducts();
       await loadUsage();
-    } catch (e) { alert((e as Error).message); } finally { setUploadingFor(''); }
+    } catch (e) {
+      const code = (e as { code?: string }).code;
+      alert(code ? t(`errors.${code}`) : (e as Error).message);
+    } finally { setUploadingFor(''); }
   }
 
   async function removeProductImage(imageId: string) {
@@ -139,9 +148,14 @@ export default function MenuBuilderPage() {
   async function addCategory(e: React.FormEvent) {
     e.preventDefault();
     const c = await apiFetch<Category>(`/restaurants/${restaurantId}/menus/${menuId}/categories`, {
-      method: 'POST', token: token(), body: JSON.stringify({ name: newCategory }),
+      method: 'POST', token: token(),
+      body: JSON.stringify({
+        name: newCategory.ar,
+        nameEn: newCategory.en || undefined,
+        nameFr: newCategory.fr || undefined,
+      }),
     });
-    setNewCategory('');
+    setNewCategory({ ar: '', en: '', fr: '' });
     setCategoryId(c.id);
     await loadCategories();
   }
@@ -150,9 +164,17 @@ export default function MenuBuilderPage() {
     e.preventDefault();
     await apiFetch(`/restaurants/${restaurantId}/categories/${categoryId}/products`, {
       method: 'POST', token: token(),
-      body: JSON.stringify({ name: newProduct.name, basePrice: parseFloat(newProduct.price) }),
+      body: JSON.stringify({
+        name: newProduct.name,
+        nameEn: newProduct.nameEn || undefined,
+        nameFr: newProduct.nameFr || undefined,
+        description: newProduct.description || undefined,
+        descriptionEn: newProduct.descriptionEn || undefined,
+        descriptionFr: newProduct.descriptionFr || undefined,
+        basePrice: parseFloat(newProduct.price),
+      }),
     });
-    setNewProduct({ name: '', price: '' });
+    setNewProduct(emptyProduct);
     await loadProducts();
   }
 
@@ -185,7 +207,7 @@ export default function MenuBuilderPage() {
         if (res.warnings?.length) setDesignMsg(res.warnings.join(' '));
       } else {
         const created = await apiFetch<{ id: string; warnings: string[] }>(`/restaurants/${restaurantId}/themes`, {
-          method: 'POST', token: token(), body: JSON.stringify({ name: 'تصميم المنيو', settings }),
+          method: 'POST', token: token(), body: JSON.stringify({ name: t('builder.design'), settings }),
         });
         themeId = created.id;
         await apiFetch(`/restaurants/${restaurantId}/menus/${menuId}`, {
@@ -194,7 +216,7 @@ export default function MenuBuilderPage() {
         if (created.warnings?.length) setDesignMsg(created.warnings.join(' '));
       }
       await loadMenuDetail();
-      if (!designMsg) setDesignMsg('اتحفظ التصميم.');
+      if (!designMsg) setDesignMsg(t('builder.designSaved'));
     } catch (e) {
       setDesignMsg((e as Error).message);
     }
@@ -228,10 +250,10 @@ export default function MenuBuilderPage() {
     <>
       <Nav />
       <main className="container">
-        <h1>محرر المنيو</h1>
+        <h1>{t('builder.title')}</h1>
 
         <section className="card" style={{ marginTop: "1.25rem" }}>
-          <h2 style={{ fontSize: '1.1rem', marginBottom: '0.75rem' }}>المنيوهات</h2>
+          <h2 style={{ fontSize: '1.1rem', marginBottom: '0.75rem' }}>{t('builder.menus')}</h2>
           <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
             {menus.map((m) => (
               <button key={m.id} onClick={() => { setMenuId(m.id); setCategoryId(''); }}
@@ -240,17 +262,19 @@ export default function MenuBuilderPage() {
               </button>
             ))}
             <form onSubmit={addMenu} style={{ display: 'flex', gap: '0.5rem' }}>
-              <input value={newMenu} onChange={(e) => setNewMenu(e.target.value)} placeholder="منيو جديد" style={{ width: 180 }} required />
+              <input value={newMenu} onChange={(e) => setNewMenu(e.target.value)} placeholder={t('builder.newMenu')} style={{ width: 180 }} required />
               <button className="btn btn-ghost" style={{ padding: '0.45rem 0.9rem' }}>+</button>
             </form>
           </div>
           {currentMenu && (
             <div style={{ marginTop: '0.75rem', display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
-              <span className={currentMenu.status === 'PUBLISHED' ? 'badge' : 'muted small'}>الحالة: {currentMenu.status}</span>
+              <span className={currentMenu.status === 'PUBLISHED' ? 'badge' : 'muted small'}>
+                {t('builder.status')}: {currentMenu.status === 'PUBLISHED' ? t('builder.statusPublished') : t('builder.statusDraft')}
+              </span>
               {currentMenu.status === 'PUBLISHED'
-                ? <button onClick={unpublish} className="btn btn-ghost" style={{ padding: '0.45rem 0.9rem' }}>إلغاء النشر</button>
-                : <button onClick={publish} className="btn btn-primary" style={{ padding: '0.45rem 0.9rem' }}>نشر</button>}
-              <button onClick={loadQr} className="btn btn-ghost" style={{ padding: '0.45rem 0.9rem' }}>رمز QR</button>
+                ? <button onClick={unpublish} className="btn btn-ghost" style={{ padding: '0.45rem 0.9rem' }}>{t('builder.unpublish')}</button>
+                : <button onClick={publish} className="btn btn-primary" style={{ padding: '0.45rem 0.9rem' }}>{t('builder.publish')}</button>}
+              <button onClick={loadQr} className="btn btn-ghost" style={{ padding: '0.45rem 0.9rem' }}>{t('builder.qr')}</button>
             </div>
           )}
           {qrUrl && <img src={qrUrl} alt="QR" width={160} style={{ marginTop: '0.75rem', background: '#fff', borderRadius: 8 }} />}
@@ -258,15 +282,20 @@ export default function MenuBuilderPage() {
 
         {menuId && (
           <section className="card" style={{ marginTop: "1.25rem" }}>
-            <h2 style={{ fontSize: '1.1rem', marginBottom: '0.75rem' }}>الأقسام</h2>
+            <h2 style={{ fontSize: '1.1rem', marginBottom: '0.75rem' }}>{t('builder.categories')}</h2>
             <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
               {categories.map((c) => (
                 <button key={c.id} onClick={() => setCategoryId(c.id)} className={'pill' + (c.id === categoryId ? ' active' : '')}>
-                  {c.name}{!c.isActive ? ' (مخفي)' : ''}
+                  {c.name}{c.nameEn ? ` / ${c.nameEn}` : ''}{c.nameFr ? ` / ${c.nameFr}` : ''}{!c.isActive ? ` (${t('builder.hidden')})` : ''}
                 </button>
               ))}
-              <form onSubmit={addCategory} style={{ display: 'flex', gap: '0.5rem' }}>
-                <input value={newCategory} onChange={(e) => setNewCategory(e.target.value)} placeholder="قسم جديد" style={{ width: 180 }} required />
+              <form onSubmit={addCategory} style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                <input value={newCategory.ar} onChange={(e) => setNewCategory({ ...newCategory, ar: e.target.value })}
+                  placeholder={`${t('builder.newCategory')} · AR`} style={{ width: 230 }} required />
+                <input value={newCategory.en} onChange={(e) => setNewCategory({ ...newCategory, en: e.target.value })}
+                  placeholder={`${t('builder.newCategory')} · EN`} dir="ltr" style={{ width: 230 }} />
+                <input value={newCategory.fr} onChange={(e) => setNewCategory({ ...newCategory, fr: e.target.value })}
+                  placeholder={`${t('builder.newCategory')} · FR`} dir="ltr" style={{ width: 230 }} />
                 <button className="btn btn-ghost" style={{ padding: '0.45rem 0.9rem' }}>+</button>
               </form>
             </div>
@@ -275,16 +304,16 @@ export default function MenuBuilderPage() {
 
         {categoryId && (
           <section className="card" style={{ marginTop: "1.25rem" }}>
-            <h2 style={{ fontSize: '1.1rem', marginBottom: '0.75rem' }}>المنتجات</h2>
+            <h2 style={{ fontSize: '1.1rem', marginBottom: '0.75rem' }}>{t('builder.products')}</h2>
             <ul style={{ listStyle: 'none' }}>
               {products.map((p) => (
                 <li key={p.id} style={{ padding: '0.6rem 0', borderBottom: '1px solid var(--border)' }}>
                   <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
                     <span style={{ textDecoration: p.isAvailable ? 'none' : 'line-through', color: p.isAvailable ? 'inherit' : 'var(--muted)' }}>{p.name}</span>
                     <span className="leader" aria-hidden="true" />
-                    <span className="muted" style={{ fontVariantNumeric: 'tabular-nums' }}>{formatPrice(p.basePrice, 'EGP', 'ar')}</span>
+                    <span className="muted" style={{ fontVariantNumeric: 'tabular-nums' }}>{formatPrice(p.basePrice, restaurant?.currency ?? 'EGP', locale)}</span>
                     <button onClick={() => toggleAvailability(p)} className="btn btn-ghost" style={{ padding: '0.35rem 0.8rem', fontSize: '0.9rem' }}>
-                      {p.isAvailable ? 'إخفاء' : 'إظهار'}
+                      {p.isAvailable ? t('builder.hide') : t('builder.show')}
                     </button>
                     <input
                       ref={(el) => { fileInputs.current[p.id] = el; }}
@@ -293,7 +322,7 @@ export default function MenuBuilderPage() {
                     />
                     <button onClick={() => fileInputs.current[p.id]?.click()} className="btn btn-ghost" style={{ padding: '0.35rem 0.8rem', fontSize: '0.9rem' }}
                       disabled={uploadingFor === p.id || p.images.length >= 3}>
-                      {uploadingFor === p.id ? 'جارٍ الرفع…' : 'أضف صورة'}
+                      {uploadingFor === p.id ? t('builder.uploading') : t('builder.addPhoto')}
                     </button>
                   </div>
                   {p.images.length > 0 && (
@@ -301,7 +330,7 @@ export default function MenuBuilderPage() {
                       {p.images.map((img) => (
                         <span key={img.id} style={{ position: 'relative', display: 'inline-block' }}>
                           <img src={mediaUrl(img.url) ?? ''} alt={p.name} width={64} height={64} style={{ borderRadius: 8, objectFit: 'cover' }} />
-                          <button onClick={() => removeProductImage(img.id)} aria-label="حذف الصورة"
+                          <button onClick={() => removeProductImage(img.id)} aria-label={t('builder.deleteImage')}
                             style={{ position: 'absolute', top: -6, insetInlineEnd: -6, width: 20, height: 20, borderRadius: '50%', border: 'none', background: '#b3261e', color: '#fff', cursor: 'pointer', lineHeight: 1 }}>×</button>
                         </span>
                       ))}
@@ -310,32 +339,42 @@ export default function MenuBuilderPage() {
                 </li>
               ))}
             </ul>
-            <form onSubmit={addProduct} style={{ display: 'flex', gap: '0.5rem', marginTop: '0.9rem', flexWrap: 'wrap' }}>
+            <form onSubmit={addProduct} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '0.5rem', marginTop: '0.9rem' }}>
               <input value={newProduct.name} onChange={(e) => setNewProduct({ ...newProduct, name: e.target.value })}
-                placeholder="اسم المنتج" style={{ flex: 1, minWidth: 160 }} required />
+                placeholder={`${t('builder.productName')} · AR`}  required />
+              <input value={newProduct.nameEn} onChange={(e) => setNewProduct({ ...newProduct, nameEn: e.target.value })}
+                placeholder={`${t('builder.productName')} · EN`} dir="ltr"  />
+              <input value={newProduct.nameFr} onChange={(e) => setNewProduct({ ...newProduct, nameFr: e.target.value })}
+                placeholder={`${t('builder.productName')} · FR`} dir="ltr"  />
+              <input value={newProduct.description} onChange={(e) => setNewProduct({ ...newProduct, description: e.target.value })}
+                placeholder={`${t('builder.description')} · AR`}  />
+              <input value={newProduct.descriptionEn} onChange={(e) => setNewProduct({ ...newProduct, descriptionEn: e.target.value })}
+                placeholder={`${t('builder.description')} · EN`} dir="ltr"  />
+              <input value={newProduct.descriptionFr} onChange={(e) => setNewProduct({ ...newProduct, descriptionFr: e.target.value })}
+                placeholder={`${t('builder.description')} · FR`} dir="ltr"  />
               <input value={newProduct.price} onChange={(e) => setNewProduct({ ...newProduct, price: e.target.value })}
-                placeholder="السعر" type="number" step="0.01" min="0" style={{ width: 110 }} required />
-              <button className="btn btn-primary" style={{ padding: '0.45rem 0.9rem' }}>إضافة</button>
+                placeholder={t('builder.price')} type="number" step="0.01" min="0" required />
+              <button className="btn btn-primary" style={{ padding: '0.45rem 0.9rem', justifySelf: 'start' }}>{t('builder.addProduct')}</button>
             </form>
           </section>
         )}
 
         <section className="card" style={{ marginTop: "1.25rem" }}>
-          <h2 style={{ fontSize: '1.1rem', marginBottom: '0.75rem' }}>شعار المطعم</h2>
+          <h2 style={{ fontSize: '1.1rem', marginBottom: '0.75rem' }}>{t('builder.logo')}</h2>
           <div style={{ display: 'flex', gap: '0.9rem', alignItems: 'center', flexWrap: 'wrap' }}>
-            {logoUrl && <img src={logoUrl} alt="الشعار" width={72} height={72} style={{ borderRadius: '50%', objectFit: 'cover' }} />}
+            {logoUrl && <img src={logoUrl} alt={t('builder.logo')} width={72} height={72} style={{ borderRadius: '50%', objectFit: 'cover' }} />}
             <input
               ref={(el) => { fileInputs.current['logo'] = el; }}
               type="file" accept="image/jpeg,image/png,image/webp" hidden
               onChange={(e) => { void onLogoFile(e.target.files?.[0]); e.target.value = ''; }}
             />
             <button onClick={() => fileInputs.current['logo']?.click()} className="btn btn-primary" style={{ padding: '0.45rem 0.9rem' }} disabled={uploadingFor === 'logo'}>
-              {uploadingFor === 'logo' ? 'جارٍ الرفع…' : logoUrl ? 'تغيير الشعار' : 'رفع الشعار'}
+              {uploadingFor === 'logo' ? t('builder.uploading') : logoUrl ? t('builder.logoChange') : t('builder.logoUpload')}
             </button>
-            {logoUrl && <button onClick={removeLogo} className="btn btn-ghost" style={{ padding: '0.45rem 0.9rem' }}>إزالة</button>}
+            {logoUrl && <button onClick={removeLogo} className="btn btn-ghost" style={{ padding: '0.45rem 0.9rem' }}>{t('builder.logoRemove')}</button>}
             {usage && (
               <span className="muted small">
-                التخزين: {mb(usage.usedBytes)} م.ب{usage.quotaBytes ? ` من ${mb(usage.quotaBytes)} م.ب` : ''}
+                {t('builder.storage')}: {mb(usage.usedBytes)} {t('builder.mb')}{usage.quotaBytes ? ` ${t('builder.storageOf')} ${mb(usage.quotaBytes)} ${t('builder.mb')}` : ''}
               </span>
             )}
           </div>
@@ -343,33 +382,33 @@ export default function MenuBuilderPage() {
 
         {menuId && restaurant && (
           <section className="card" style={{ marginTop: "1.25rem" }}>
-            <h2 style={{ fontSize: '1.1rem', marginBottom: '0.75rem' }}>تصميم المنيو للعميل</h2>
+            <h2 style={{ fontSize: '1.1rem', marginBottom: '0.75rem' }}>{t('builder.design')}</h2>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(110px, 1fr))', gap: '0.5rem' }}>
-              {MENU_TEMPLATES.map((t) => (
-                <button key={t.id} onClick={() => setDesign({ ...design, template: t.id })}
+              {MENU_TEMPLATES.map((tpl) => (
+                <button key={tpl.id} onClick={() => setDesign({ ...design, template: tpl.id })}
                   style={{
-                    border: design.template === t.id ? `2px solid ${getTemplate(t.id).accent}` : '1px solid var(--border)',
+                    border: design.template === tpl.id ? `2px solid ${getTemplate(tpl.id).accent}` : '1px solid var(--border)',
                     borderRadius: 10, padding: '0.5rem', cursor: 'pointer', textAlign: 'center',
-                    background: t.bg, color: t.fg,
+                    background: tpl.bg, color: tpl.fg,
                   }}>
-                  <span style={{ display: 'block', height: 34, borderRadius: 6, background: t.card, border: `1px solid ${t.accent}55`, marginBottom: 6, position: 'relative', overflow: 'hidden' }}>
-                    <span style={{ position: 'absolute', insetInlineStart: 6, top: 6, width: '55%', height: 5, borderRadius: 3, background: t.fg, opacity: 0.75 }} />
-                    <span style={{ position: 'absolute', insetInlineEnd: 6, top: 6, width: 14, height: 5, borderRadius: 3, background: t.accent }} />
-                    <span style={{ position: 'absolute', insetInlineStart: 6, top: 16, width: '70%', height: 4, borderRadius: 2, background: t.fg, opacity: 0.3 }} />
-                    <span style={{ position: 'absolute', insetInlineStart: 6, top: 24, width: '40%', height: 4, borderRadius: 2, background: t.fg, opacity: 0.3 }} />
+                  <span style={{ display: 'block', height: 34, borderRadius: 6, background: tpl.card, border: `1px solid ${tpl.accent}55`, marginBottom: 6, position: 'relative', overflow: 'hidden' }}>
+                    <span style={{ position: 'absolute', insetInlineStart: 6, top: 6, width: '55%', height: 5, borderRadius: 3, background: tpl.fg, opacity: 0.75 }} />
+                    <span style={{ position: 'absolute', insetInlineEnd: 6, top: 6, width: 14, height: 5, borderRadius: 3, background: tpl.accent }} />
+                    <span style={{ position: 'absolute', insetInlineStart: 6, top: 16, width: '70%', height: 4, borderRadius: 2, background: tpl.fg, opacity: 0.3 }} />
+                    <span style={{ position: 'absolute', insetInlineStart: 6, top: 24, width: '40%', height: 4, borderRadius: 2, background: tpl.fg, opacity: 0.3 }} />
                   </span>
-                  <span style={{ fontSize: '0.82rem', fontWeight: 700 }}>{t.nameAr}</span>
+                  <span style={{ fontSize: '0.82rem', fontWeight: 700 }}>{locale === 'en' ? tpl.nameEn : locale === 'fr' ? (tpl.nameFr ?? tpl.nameEn) : tpl.nameAr}</span>
                 </button>
               ))}
             </div>
 
             <div style={{ display: 'flex', gap: '1rem', marginTop: '1rem', flexWrap: 'wrap' }}>
               {([
-                ['primaryColor', 'لون مميز'],
-                ['backgroundColor', 'الخلفية'],
-                ['textColor', 'النص'],
-                ['cardColor', 'البطاقات'],
+                ['primaryColor', t('builder.accentColor')],
+                ['backgroundColor', t('builder.bgColor')],
+                ['textColor', t('builder.textColor')],
+                ['cardColor', t('builder.cardColor')],
               ] as const).map(([key, label]) => (
                 <label key={key} style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.9rem' }}>
                   <input type="color" value={design[key]}
@@ -378,12 +417,12 @@ export default function MenuBuilderPage() {
                   {label}
                 </label>
               ))}
-              <button onClick={saveDesign} className="btn btn-primary" style={{ padding: '0.45rem 1.1rem' }}>حفظ التصميم</button>
+              <button onClick={saveDesign} className="btn btn-primary" style={{ padding: '0.45rem 1.1rem' }}>{t('builder.saveDesign')}</button>
             </div>
             {designMsg && <p className="small" style={{ marginTop: '0.6rem', color: 'var(--accent, #c14e1d)' }}>{designMsg}</p>}
 
-            <h3 style={{ fontSize: '0.95rem', margin: '1rem 0 0.5rem' }}>معاينة حية</h3>
-            <iframe key={previewUrl} src={previewUrl} title="معاينة المنيو"
+            <h3 style={{ fontSize: '0.95rem', margin: '1rem 0 0.5rem' }}>{t('builder.livePreview')}</h3>
+            <iframe key={previewUrl} src={previewUrl} title={t('builder.livePreview')}
               style={{ width: '100%', maxWidth: 420, height: 560, border: '1px solid var(--border)', borderRadius: 12, background: '#fff' }} />
           </section>
         )}

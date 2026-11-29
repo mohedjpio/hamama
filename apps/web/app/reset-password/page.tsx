@@ -3,10 +3,12 @@ import { Suspense, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Nav from '../../components/Nav';
 import { apiFetch } from '../../lib/api';
+import { useI18n } from '../../components/I18n';
 
 function ResetForm() {
   const router = useRouter();
   const params = useSearchParams();
+  const { t } = useI18n();
   const tokenFromUrl = params.get('token') ?? '';
   const [token, setToken] = useState(tokenFromUrl);
   const [password, setPassword] = useState('');
@@ -17,8 +19,8 @@ function ResetForm() {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError('');
-    if (password.length < 8) { setError('كلمة السر لازم تكون 8 أحرف على الأقل'); return; }
-    if (password !== confirm) { setError('كلمتا السر غير متطابقتين'); return; }
+    if (password.length < 8) { setError(t('auth.resetTooShort')); return; }
+    if (password !== confirm) { setError(t('auth.resetMismatch')); return; }
     setBusy(true);
     try {
       await apiFetch('/auth/password/reset', {
@@ -27,7 +29,7 @@ function ResetForm() {
       });
       router.push('/login?reset=1');
     } catch {
-      setError('الرابط غير صالح أو منتهي. اطلب رابطاً جديداً.');
+      setError(t('auth.resetInvalid'));
     } finally {
       setBusy(false);
     }
@@ -36,37 +38,37 @@ function ResetForm() {
   return (
     <form onSubmit={submit} className="form-stack" style={{ marginTop: "1.5rem" }}>
       {!tokenFromUrl && (
-        <input required placeholder="الرمز من البريد" value={token}
+        <input required placeholder={t('auth.tokenFromEmail')} value={token}
           onChange={(e) => setToken(e.target.value)} />
       )}
-      <input required type="password" placeholder="كلمة السر الجديدة" value={password}
+      <input required type="password" placeholder={t('auth.newPassword')} value={password}
         onChange={(e) => setPassword(e.target.value)} />
-      <input required type="password" placeholder="تأكيد كلمة السر" value={confirm}
+      <input required type="password" placeholder={t('auth.confirmPassword')} value={confirm}
         onChange={(e) => setConfirm(e.target.value)} />
       {error && <p role="alert" className="alert-error">{error}</p>}
       <button className="btn btn-primary btn-block" disabled={busy}>
-        {busy ? '...' : 'تعيين كلمة السر'}
+        {busy ? t('common.busy') : t('auth.resetBtn')}
       </button>
     </form>
   );
 }
 
 export default function ResetPasswordPage() {
+  const { t } = useI18n();
   return (
     <>
       <Nav />
       <main className="container-narrow">
         <div className="card card-lift" style={{ padding: "2rem" }}>
-        <h1>إعادة تعيين كلمة السر</h1>
+        <h1>{t('auth.resetTitle')}</h1>
         <Suspense fallback={<p style={{ marginTop: '1.5rem' }}>...</p>}>
           <ResetForm />
         </Suspense>
         <p className="muted small" style={{ marginTop: '1rem' }}>
-          <a href="/forgot-password">طلب رابط جديد</a>
+          <a href="/forgot-password">{t('auth.newLink')}</a>
         </p>
         </div>
       </main>
     </>
   );
 }
-

@@ -25,7 +25,7 @@ export class AuthService {
     }
     const passwordHash = await bcrypt.hash(dto.password, this.config.bcryptRounds);
     const user = await this.prisma.user.create({
-      data: { email: dto.email, name: dto.name, passwordHash },
+      data: { email: dto.email, name: dto.name, passwordHash, locale: dto.locale ?? 'ar' },
     });
     const token = randomBytes(32).toString('hex');
     await this.prisma.emailVerification.create({
@@ -36,7 +36,7 @@ export class AuthService {
       },
     });
     try {
-      await this.mailer.sendVerificationEmail(user.email, token);
+      await this.mailer.sendVerificationEmail(user.email, token, user.locale);
     } catch {
       // Provider outage must not fail signup; the user can request a new
       // verification email later. The failure is logged by the mailer.
@@ -163,7 +163,7 @@ export class AuthService {
       },
     });
     try {
-      await this.mailer.sendPasswordResetEmail(user.email, token);
+      await this.mailer.sendPasswordResetEmail(user.email, token, user.locale);
     } catch {
       // Provider outage: the slot stays consumed (prevents retry storms
       // hammering a down provider), the failure is logged by the mailer,

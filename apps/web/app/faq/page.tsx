@@ -1,21 +1,18 @@
 import Nav from '../../components/Nav';
 import Footer from '../../components/Footer';
+import { translate } from '../../lib/i18n';
+import { getServerLocale } from '../../lib/i18n/server';
 
-const faqs = [
-  { q: 'هل يحتاج عميلي لتحميل تطبيق؟', a: 'لا. المنيو يعمل من المتصفح مباشرة عبر رمز QR أو الرابط، على أي موبايل.' },
-  { q: 'هل يدعم العربي؟', a: 'نعم، عربي وإنجليزي مع دعم كامل للاتجاه من اليمين لليسار.' },
-  { q: 'كيف أحدّث الأسعار؟', a: 'من لوحة التحكم على موبايلك. التعديل يظهر للعملاء فور النشر.' },
-  { q: 'ماذا لو نفد صنف عندي؟', a: 'عطّله بضغطة واحدة من لوحة التحكم ويختفي من المنيو مؤقتًا، بدون حذفه.' },
-  { q: 'هل أستطيع إلغاء الاشتراك؟', a: 'نعم، في أي وقت من لوحة التحكم. يبقى المنيو متاحًا حتى نهاية دورة الفوترة.' },
-  { q: 'هل يمكنني تجربة الخدمة قبل الدفع؟', a: 'نعم، 14 يومًا مجانًا وبدون إدخال بطاقة.' },
-];
+export default async function Page() {
+  const locale = await getServerLocale();
+  const t = (k: string) => translate(locale, k);
+  const faqs = Array.from({ length: 6 }, (_, i) => ({ q: t(`faq.q${i + 1}`), a: t(`faq.a${i + 1}`) }));
 
-export default function Page() {
   return (
     <>
       <Nav />
       <main className="container" style={{ maxWidth: 760 }}>
-        <h1>الأسئلة الشائعة</h1>
+        <h1>{t('faq.title')}</h1>
         <div style={{ marginTop: '2rem' }}>
           {faqs.map((f) => (
             <details className="faq" key={f.q}>

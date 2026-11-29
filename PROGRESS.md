@@ -179,3 +179,32 @@ per DEPLOYMENT.md; brand asset upload (logo/photos) as future polish.
   Full e2e battery in one run not executed this batch.
 - NOT tested: Cloudinary driver (no credentials; local driver is the default).
   Photo-less products show initial-letter tiles by design in photo-led layouts.
+
+## 2026-11-29 - Trilingual site (Arabic / English / French)
+- Catalogs: apps/web/lib/i18n/{ar,en,fr}.ts, identical key sets (enforced by a
+  test). translate() falls back locale -> ar -> key; unmapped API error codes
+  show errors.GENERIC. Locale lives in the menusaas_locale cookie (+ localStorage)
+  and drives <html lang dir> on the server (RTL for ar, LTR for en/fr).
+- Nav language switcher on every page (reload re-renders server components).
+  Marketing pages, auth pages, dashboard, builder, admin and the public menu
+  are converted. Raw enum labels (PUBLISHED, role names, subscription status)
+  now go through catalogs. API error codes map to translated messages.
+- Public menu: visible ar/en/fr toggle (?lang= in the URL, shareable). Default =
+  restaurant locale (now accepts fr). Fallback: fr -> en -> ar, en -> ar.
+- Builder: per-category and per-product name + description in ar/en/fr
+  (nameFr/descriptionFr columns, migration i18n_fr). Template names have nameFr.
+- Currency/number formatting via Intl per locale (ar-EG, en-US, fr-FR).
+- Emails: register stores User.locale; verify/reset emails are sent in that
+  language (rtl wrapper for ar).
+- Tests run: unit 57/57 (new i18n.spec 19, mailer-i18n.spec 7), API e2e 13
+  suites individually all green (83 tests, new i18n.e2e 4), Playwright 10/10
+  (new i18n.spec 3: switcher + persistence + dir, French login error, public
+  toggle + fallback). Stale assertions updated: X-Frame-Options SAMEORIGIN
+  (changed last batch), PUBLISHED label -> "منشور", placeholder prefixes.
+- Gaps: French/English copy is machine-quality, needs a native review. Restaurant
+  name, menu name, restaurant description (fr) and variants/modifier names have
+  no French field, so they show the Arabic/English value. Missing product
+  descriptions fall back to Arabic text inside an en/fr page. The builder's live
+  preview follows the restaurant default language, not the dashboard language.
+  Resend emails only verified through the dev-log transport (unit-tested copy),
+  not a real send. Admin and billing screens not screenshotted.

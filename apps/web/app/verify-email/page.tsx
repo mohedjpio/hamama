@@ -3,17 +3,19 @@ import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Nav from '../../components/Nav';
 import { apiFetch } from '../../lib/api';
+import { useI18n } from '../../components/I18n';
 
 function VerifyResult() {
   const params = useSearchParams();
+  const { t } = useI18n();
   const tokenFromUrl = params.get('token') ?? '';
   const [token, setToken] = useState(tokenFromUrl);
   const [state, setState] = useState<'idle' | 'busy' | 'ok' | 'fail'>(tokenFromUrl ? 'busy' : 'idle');
 
-  async function verify(t: string) {
+  async function verify(tok: string) {
     setState('busy');
     try {
-      await apiFetch('/auth/email/verify', { method: 'POST', body: JSON.stringify({ token: t }) });
+      await apiFetch('/auth/email/verify', { method: 'POST', body: JSON.stringify({ token: tok }) });
       setState('ok');
     } catch {
       setState('fail');
@@ -28,35 +30,35 @@ function VerifyResult() {
   if (state === 'ok') {
     return (
       <p role="status" className="alert-ok" style={{ marginTop: '1.5rem', lineHeight: 1.8 }}>
-        تم تأكيد بريدك الإلكتروني بنجاح. يمكنك الآن{' '}
-        <a href="/login">تسجيل الدخول</a>.
+        {t('auth.verifyOk')}
       </p>
     );
   }
-  if (state === 'busy') return <p style={{ marginTop: '1.5rem' }}>جارٍ التأكيد...</p>;
+  if (state === 'busy') return <p style={{ marginTop: '1.5rem' }}>{t('auth.verifyBusy')}</p>;
   return (
     <div className="form-stack" style={{ marginTop: '1.5rem' }}>
       {state === 'fail' && (
         <p role="alert" className="alert-error">
-          الرابط غير صالح أو منتهي. الصق الرمز من البريد أو سجّل من جديد.
+          {t('auth.verifyFail')}
         </p>
       )}
-      <input placeholder="رمز التأكيد من البريد" value={token}
+      <input placeholder={t('auth.verifyToken')} value={token}
         onChange={(e) => setToken(e.target.value)} />
       <button className="btn btn-primary btn-block" onClick={() => void verify(token)} disabled={!token}>
-        تأكيد
+        {t('auth.verifyBtn')}
       </button>
     </div>
   );
 }
 
 export default function VerifyEmailPage() {
+  const { t } = useI18n();
   return (
     <>
       <Nav />
       <main className="container-narrow">
         <div className="card card-lift" style={{ padding: "2rem" }}>
-        <h1>تأكيد البريد الإلكتروني</h1>
+        <h1>{t('auth.verifyTitle')}</h1>
         <Suspense fallback={<p style={{ marginTop: '1.5rem' }}>...</p>}>
           <VerifyResult />
         </Suspense>
@@ -65,4 +67,3 @@ export default function VerifyEmailPage() {
     </>
   );
 }
-

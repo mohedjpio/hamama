@@ -1,4 +1,4 @@
-import { IsEmail, IsString, MinLength, MaxLength } from 'class-validator';
+import { IsIn, IsOptional, IsEmail, IsString, MinLength, MaxLength } from 'class-validator';
 
 export class RegisterDto {
   @IsEmail()
@@ -13,6 +13,11 @@ export class RegisterDto {
   @MinLength(1)
   @MaxLength(120)
   name!: string;
+
+  /** UI + transactional email language. Defaults to ar. */
+  @IsOptional()
+  @IsIn(['ar', 'en', 'fr'])
+  locale?: string;
 }
 
 export class LoginDto {

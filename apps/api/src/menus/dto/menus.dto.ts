@@ -35,6 +35,9 @@ export class CreateCategoryDto {
 
   @IsOptional() @IsString() @MaxLength(120)
   nameEn?: string;
+
+  @IsOptional() @IsString() @MaxLength(120)
+  nameFr?: string;
 }
 
 export class UpdateCategoryDto {
@@ -43,6 +46,9 @@ export class UpdateCategoryDto {
 
   @IsOptional() @IsString() @MaxLength(120)
   nameEn?: string;
+
+  @IsOptional() @IsString() @MaxLength(120)
+  nameFr?: string;
 
   @IsOptional() @IsBoolean()
   isActive?: boolean;
@@ -60,11 +66,17 @@ export class CreateProductDto {
   @IsOptional() @IsString() @MaxLength(160)
   nameEn?: string;
 
+  @IsOptional() @IsString() @MaxLength(160)
+  nameFr?: string;
+
   @IsOptional() @IsString() @MaxLength(2000)
   description?: string;
 
   @IsOptional() @IsString() @MaxLength(2000)
   descriptionEn?: string;
+
+  @IsOptional() @IsString() @MaxLength(2000)
+  descriptionFr?: string;
 
   @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) @Max(100000000)
   basePrice!: number;
@@ -77,11 +89,17 @@ export class UpdateProductDto {
   @IsOptional() @IsString() @MaxLength(160)
   nameEn?: string;
 
+  @IsOptional() @IsString() @MaxLength(160)
+  nameFr?: string;
+
   @IsOptional() @IsString() @MaxLength(2000)
   description?: string;
 
   @IsOptional() @IsString() @MaxLength(2000)
   descriptionEn?: string;
+
+  @IsOptional() @IsString() @MaxLength(2000)
+  descriptionFr?: string;
 
   @IsOptional() @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) @Max(100000000)
   basePrice?: number;

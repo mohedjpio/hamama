@@ -21,10 +21,11 @@ async function loadMenu(slug: string): Promise<ApiPayload | null> {
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
   const data = await loadMenu(slug);
-  if (!data) return { title: 'القائمة غير متاحة' };
+  if (!data) return { title: 'Menu unavailable' };
+  const name = data.restaurant.locale === 'ar' ? data.restaurant.name : data.restaurant.name;
   return {
-    title: `${data.restaurant.name} - المنيو`,
-    description: `تصفح منيو ${data.restaurant.name} - ${data.menu.name}`,
+    title: `${name} - Menu`,
+    description: `${name} - ${data.menu.name}`,
   };
 }
 
@@ -56,5 +57,8 @@ export default async function PublicMenuPage({
     accent: asHex(first(sp.primaryColor)) ?? asHex(t.primaryColor) ?? tpl.accent,
   };
 
-  return <MenuRenderer data={data} tpl={tpl} colors={colors} />;
+  // Customer's display language: ?lang=ar|en|fr wins, else restaurant default.
+  const lang = first(sp.lang);
+
+  return <MenuRenderer data={data} tpl={tpl} colors={colors} lang={lang} />;
 }

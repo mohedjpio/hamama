@@ -45,6 +45,7 @@ export class CategoriesService {
         menuId,
         name: dto.name,
         nameEn: dto.nameEn,
+        nameFr: dto.nameFr,
         sortOrder: (max._max.sortOrder ?? -1) + 1,
       },
     });
@@ -58,6 +59,7 @@ export class CategoriesService {
       data: {
         ...(dto.name !== undefined ? { name: dto.name } : {}),
         ...(dto.nameEn !== undefined ? { nameEn: dto.nameEn } : {}),
+        ...(dto.nameFr !== undefined ? { nameFr: dto.nameFr } : {}),
         ...(dto.isActive !== undefined ? { isActive: dto.isActive } : {}),
       },
     }).catch(() => { throw errors.categoryNotFound(); });

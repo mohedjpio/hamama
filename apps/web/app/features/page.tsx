@@ -1,25 +1,19 @@
 import Nav from '../../components/Nav';
 import Footer from '../../components/Footer';
+import { translate } from '../../lib/i18n';
+import { getServerLocale } from '../../lib/i18n/server';
 
-const items = [
-  { t: 'منيو ثنائي اللغة', d: 'عربي وإنجليزي لكل صنف وقسم، مع اتجاه RTL كامل تلقائيًا' },
-  { t: 'رمز QR فوري', d: 'QR جاهز للطباعة على الطاولات فور إنشاء المطعم' },
-  { t: 'صور وأسعار وتنويعات', d: 'صور متعددة، أحجام بأسعار مختلفة، وإضافات مدفوعة لكل منتج' },
-  { t: 'إدارة من الموبايل', d: 'لوحة تحكم بسيطة تعمل من أي موبايل بدون تطبيق' },
-  { t: 'مسودات قبل النشر', d: 'جهّز تعديلاتك بهدوء ثم انشرها دفعة واحدة؛ العميل لا يرى المسودات' },
-  { t: 'إخفاء الأصناف النافدة', d: 'عطّل صنفًا مؤقتًا بدون حذفه، ويختفي من المنيو فورًا' },
-  { t: 'تخصيص المظهر', d: 'ألوان وشعار مطعمك على صفحة المنيو العامة' },
-  { t: 'بدون تطبيق للعميل', d: 'المنيو صفحة ويب سريعة تعمل على أي موبايل' },
-  { t: 'تحليلات المشاهدات', d: 'عدد مشاهدات المنيو يوميًا (قيد التطوير)' },
-];
+export default async function Page() {
+  const locale = await getServerLocale();
+  const t = (k: string) => translate(locale, k);
+  const items = Array.from({ length: 9 }, (_, i) => ({ t: t(`features.i${i + 1}t`), d: t(`features.i${i + 1}d`) }));
 
-export default function Page() {
   return (
     <>
       <Nav />
       <main className="container">
-        <h1>المميزات</h1>
-        <p className="lead">كل ما يحتاجه مطعمك لمنيو رقمي يشتغل من أول يوم</p>
+        <h1>{t('features.title')}</h1>
+        <p className="lead">{t('features.sub')}</p>
         <div className="grid-3" style={{ marginTop: '2.5rem' }}>
           {items.map((f) => (
             <div className="card" key={f.t}>

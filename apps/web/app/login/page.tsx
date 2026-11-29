@@ -3,9 +3,11 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Nav from '../../components/Nav';
 import { apiFetch } from '../../lib/api';
+import { useI18n } from '../../components/I18n';
 
 export default function LoginPage() {
   const router = useRouter();
+  const { t } = useI18n();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -23,8 +25,9 @@ export default function LoginPage() {
       localStorage.setItem('accessToken', res.accessToken);
       localStorage.setItem('refreshToken', res.refreshToken);
       router.push('/dashboard');
-    } catch {
-      setError('البريد أو كلمة السر غير صحيحة');
+    } catch (err) {
+      const code = (err as { code?: string }).code;
+      setError(t(`errors.${code ?? 'GENERIC'}`));
     } finally {
       setBusy(false);
     }
@@ -35,26 +38,25 @@ export default function LoginPage() {
       <Nav />
       <main className="container-narrow">
         <div className="card card-lift" style={{ padding: "2rem" }}>
-        <h1>دخول</h1>
+        <h1>{t('auth.loginTitle')}</h1>
         <form onSubmit={submit} className="form-stack" style={{ marginTop: "1.5rem" }}>
-          <input required type="email" placeholder="البريد الإلكتروني" value={email}
+          <input required type="email" placeholder={t('auth.email')} value={email}
             onChange={(e) => setEmail(e.target.value)} />
-          <input required type="password" placeholder="كلمة السر" value={password}
+          <input required type="password" placeholder={t('auth.password')} value={password}
             onChange={(e) => setPassword(e.target.value)} />
           {error && <p className="alert-error">{error}</p>}
           <button className="btn btn-primary btn-block" disabled={busy}>
-            {busy ? '...' : 'دخول'}
+            {busy ? t('common.busy') : t('auth.loginBtn')}
           </button>
         </form>
         <p className="muted small" style={{ marginTop: '1rem' }}>
-          <a href="/forgot-password">نسيت كلمة السر؟</a>
+          <a href="/forgot-password">{t('auth.forgot')}</a>
         </p>
         <p className="muted small" style={{ marginTop: '0.5rem' }}>
-          ليس لديك حساب؟ <a href="/register">سجّل الآن</a>
+          {t('auth.noAccount')} <a href="/register">{t('auth.registerNow')}</a>
         </p>
         </div>
       </main>
     </>
   );
 }
-
