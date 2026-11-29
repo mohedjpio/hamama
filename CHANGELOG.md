@@ -171,3 +171,40 @@
   before/after pairs for home, pricing, public menu, login, menu builder.
 - Tests after the redesign: Playwright 7/7 pass, jest 17 suites / 91 tests
   pass, next build (Next 16) 14 pages, tsc --noEmit clean.
+
+## Unslop pass with the real unslop skill (2026-11-29)
+Applied the actual unslop skill (Damir Sokolovsky, CC BY 4.0,
+github.com/heydamir/unslop): audit against signs.md, five-line direction,
+then the nine passes, with rtl.md taking precedence for the Arabic UI.
+
+Direction: QR menus for Egyptian restaurants and cafes. Character: warm,
+tidy, hospitable. World: paper menus and cafe tables (warm paper neutrals,
+terracotta stamp ink). Moments: the menu itself (hero mock, public menu).
+Signature: menu leader dots between dish and price, plus the small
+terracotta category rule.
+
+Audit findings and fixes:
+- Type: headings/buttons/badges were weight 700-800 -> 400/500/600 scale,
+  hierarchy from size and color. h1 letter-spacing -0.01em removed
+  (Arabic must be 0). Heading line-heights raised to 1.35-1.4 for Arabic
+  marks.
+- Font: Cairo (the Arabic Inter nobody chose, per rtl.md) swapped for
+  Readex Pro, the rtl.md pick for a warm, friendly character.
+- Digits: public menu used Arabic-Indic while home mock, pricing and the
+  builder used Western. Unified on Arabic-Indic for displayed prices
+  (Intl ar-EG everywhere; builder prices now formatted, 120 -> ١٢٠ ج.م.).
+- Copy: trailing periods removed from single-sentence captions and card
+  descriptions; hype title 'نشر بضغطة واحدة' -> 'مسودات قبل النشر';
+  inline QR in the hero wrapped in <bdi dir="ltr">.
+- Icons: one inline SVG set normalized to 18px, stroke 1.5.
+- Spacing: off-grid values (0.55/0.6/0.7/0.9/1.2/1.4rem) moved onto the
+  4px scale.
+- Details: builder product rows gained the leader-dot signature; badge
+  radius 6px, selection chips 10px (no more everything-is-a-pill);
+  tabular-nums on prices; focus-visible rings for links/buttons/summary.
+- Motion: single easing curve token (cubic-bezier(0.22,1,0.36,1)) on the
+  three named-property transitions; no loops existed.
+
+All Playwright selectors preserved. Verified: 7/7 Playwright, 91/91 jest
+(17 suites), next build 14 pages, tsc clean, screenshots (desktop + 390px
+mobile, Arabic) inspected before and after.

@@ -3,8 +3,8 @@ export default function Nav() {
     <nav className="nav">
       <a href="/" className="brand">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <rect x="3" y="3" width="18" height="18" rx="4" stroke="#c14e1d" strokeWidth="2" />
-          <path d="M8 9h8M8 13h8M8 17h5" stroke="#c14e1d" strokeWidth="2" strokeLinecap="round" />
+          <rect x="3" y="3" width="18" height="18" rx="4" stroke="#c14e1d" strokeWidth="1.5" />
+          <path d="M8 9h8M8 13h8M8 17h5" stroke="#c14e1d" strokeWidth="1.5" strokeLinecap="round" />
         </svg>
         منيو SaaS
       </a>

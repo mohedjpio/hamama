@@ -142,3 +142,14 @@ replaced. Verified by inspecting real desktop + 390px Arabic screenshots.
 selectors preserved. Remaining for launch is unchanged: user's own accounts
 (Resend domain, Supabase, hosts) per DEPLOYMENT.md. Possible future polish:
 user-uploaded logo/photo assets, dark mode variant.
+
+## Unslop skill batch (2026-11-29)
+The user pointed at the real unslop skill (heydamir/unslop, CC BY 4.0).
+Fetched it, read SKILL.md + signs/tokens/rtl/visuals/effects references,
+and redid the design pass following it: Readex Pro replaces Cairo, weights
+400-600, zero letter-spacing on Arabic, Arabic-Indic digits unified for
+displayed prices, leader-dot signature extended to the builder, spacing on
+the 4px grid, one easing curve, focus rings. 7 Playwright + 91 jest +
+build all green; screenshots inspected before/after. Skill files saved in
+the agent workspace for reuse. Still open for launch: user's own accounts
+per DEPLOYMENT.md; brand asset upload (logo/photos) as future polish.

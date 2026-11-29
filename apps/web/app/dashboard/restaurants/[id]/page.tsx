@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Nav from '../../../../components/Nav';
 import { apiFetch } from '../../../../lib/api';
+import { formatPrice } from '../../../../lib/format';
 
 interface Menu { id: string; name: string; status: string; }
 interface Category { id: string; name: string; nameEn?: string; sortOrder: number; isActive: boolean; }
@@ -157,8 +158,9 @@ export default function MenuBuilderPage() {
             <ul style={{ listStyle: 'none' }}>
               {products.map((p) => (
                 <li key={p.id} style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', padding: '0.6rem 0', borderBottom: '1px solid var(--border)' }}>
-                  <span style={{ flex: 1, textDecoration: p.isAvailable ? 'none' : 'line-through', color: p.isAvailable ? 'inherit' : 'var(--muted)' }}>{p.name}</span>
-                  <span className="muted">{p.basePrice}</span>
+                  <span style={{ textDecoration: p.isAvailable ? 'none' : 'line-through', color: p.isAvailable ? 'inherit' : 'var(--muted)' }}>{p.name}</span>
+                  <span className="leader" aria-hidden="true" />
+                  <span className="muted" style={{ fontVariantNumeric: 'tabular-nums' }}>{formatPrice(p.basePrice, 'EGP', 'ar')}</span>
                   <button onClick={() => toggleAvailability(p)} className="btn btn-ghost" style={{ padding: '0.35rem 0.8rem', fontSize: '0.9rem' }}>
                     {p.isAvailable ? 'إخفاء' : 'إظهار'}
                   </button>

@@ -3,12 +3,12 @@ import Footer from '../../components/Footer';
 
 const plans = [
   {
-    name: 'الأساسية', price: '199', period: 'جنيه/شهر', featured: false,
+    name: 'الأساسية', price: '١٩٩', period: 'جنيه/شهر', featured: false,
     cta: 'ابدأ التجربة المجانية',
     features: ['منيو واحد', 'حتى 50 منتجًا', 'رمز QR للطباعة', 'عربي وإنجليزي', 'عضوان بالفريق'],
   },
   {
-    name: 'برو', price: '499', period: 'جنيه/شهر', featured: true,
+    name: 'برو', price: '٤٩٩', period: 'جنيه/شهر', featured: true,
     cta: 'ابدأ التجربة المجانية',
     features: ['حتى 5 منيوهات', 'منتجات غير محدودة', 'تخصيص الألوان والشعار', 'تحليلات المشاهدات', 'دعم أولوية'],
   },
@@ -20,7 +20,7 @@ export default function Page() {
       <Nav />
       <main className="container">
         <h1 className="section-title">الأسعار</h1>
-        <p className="section-sub">تجربة مجانية 14 يومًا بدون بطاقة. ألغِ في أي وقت.</p>
+        <p className="section-sub">تجربة مجانية 14 يومًا بدون بطاقة، وألغِ في أي وقت</p>
         <div className="grid-2" style={{ maxWidth: 780, margin: '0 auto' }}>
           {plans.map((p) => (
             <div className={`card price-card ${p.featured ? 'featured' : ''}`} key={p.name}>
