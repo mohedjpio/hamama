@@ -74,15 +74,25 @@
   auth+restaurants 21, menus+public-menu 13, analytics 5, admin 4).
 - `npx playwright test`: 3/3 PASS incl. new web security-header assertions.
 
+## Phase 6 batch (done 2026-11-29)
+- Coupons end-to-end (admin CRUD, discounted checkout, webhook on discounted
+  amount, redemption uniqueness), per-endpoint admin permissions (D-021),
+  event ingestion rate limit, /health/ready, Super Admin console UI (/admin),
+  k6 evidence, backup/restore drill, CI workflow. See CHANGELOG.
+- jest --runInBand: 9 suites, 61 tests PASS (billing 12, rate-limit 2,
+  auth+restaurants 21, menus+public-menu 13, analytics 6, admin 4, coupons 3).
+- playwright: 4/4 PASS (incl. admin console access-error state).
+- k6: 298,816 req, 0% fail, p95 10.4 ms at 25 VUs (cached public menu).
+- backup drill: restore into fresh migrated DB, 34/34 table counts matched.
+- tsc + next build: PASS.
+
 ## Blockers
 - None active.
 
 ## Next steps
-1. Phase 6: k6 load test on the public menu (T-070), backup/restore drill
-   (T-072), CI wiring (T-071 partially done: Playwright journeys are green),
-   monitoring, final docs.
-2. Paymob sandbox credentials would let me live-test the real Intention API;
-   until then the mock server contract (documented in paymob.service.ts) is
-   the verified path.
-3. Cloudinary sandbox credentials would let me live-test CloudinaryDriver;
-   until then it stays behind the interface (D-010).
+1. The remaining unmeasured performance budgets: cold (uncached) public menu
+   read, builder write p95, 100-product payload size.
+2. Paymob + Cloudinary live credentials remain the only untested integrations
+   (mock/local paths verified).
+3. MASTER_PLAN is otherwise feature-complete through Phase 6; a final
+   production-readiness pass (env checklist, runbook review) can close it out.

@@ -137,6 +137,7 @@ export async function makePlatformAdmin(prisma: PrismaService, userId: string): 
           { action: 'restaurants.suspend' },
           { action: 'users.read' },
           { action: 'audit.read' },
+          { action: 'coupons.manage' },
         ],
       },
     },
@@ -146,4 +147,12 @@ export async function makePlatformAdmin(prisma: PrismaService, userId: string): 
     update: { roleId: role.id },
     create: { userId, roleId: role.id },
   });
+}
+
+/** Grants a platform-admin role with only the listed permissions. */
+export async function makeRestrictedAdmin(prisma: PrismaService, userId: string, actions: string[]): Promise<void> {
+  const role = await prisma.platformRole.create({
+    data: { name: `restricted-${userId.slice(0, 8)}`, permissions: { create: actions.map((action) => ({ action })) } },
+  });
+  await prisma.platformAdmin.create({ data: { userId, roleId: role.id } });
 }

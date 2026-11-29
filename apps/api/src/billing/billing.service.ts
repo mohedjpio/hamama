@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { errors } from '../common/errors';
 import { PaymobService } from './paymob.service';
@@ -27,7 +28,21 @@ export class BillingService {
       throw errors.badRequest('PAYMENTS_NOT_CONFIGURED', 'Payment provider is not configured');
     }
 
-    const amount = dto.interval === 'ANNUAL' ? plan.annualPrice : plan.monthlyPrice;
+    let amount = dto.interval === 'ANNUAL' ? plan.annualPrice : plan.monthlyPrice;
+
+    // Optional coupon: validated + redeemed at checkout (D-020). The webhook's
+    // amount check compares against the discounted invoice amount, so the
+    // discount is what Paymob must actually charge.
+    let coupon: { id: string; code: string } | null = null;
+    if (dto.couponCode) {
+      coupon = await this.redeemCoupon(restaurantId, dto.couponCode);
+      const c = await this.prisma.coupon.findUniqueOrThrow({ where: { id: coupon.id } });
+      const base = Number(amount);
+      const discounted = c.percentOff != null
+        ? base * (100 - c.percentOff) / 100
+        : Math.max(0, base - Number(c.amountOff ?? 0));
+      amount = new Prisma.Decimal(discounted.toFixed(2));
+    }
     const amountCents = Math.round(Number(amount) * 100);
 
     const subscription = await this.prisma.subscription.findFirst({
@@ -72,6 +87,27 @@ export class BillingService {
       invoice: { id: invoice.id, number: invoice.number, amount: invoice.amount, currency: invoice.currency },
       transactionId: transaction.id,
     };
+  }
+
+  /**
+   * Validates a coupon and records the redemption atomically enough for MVP:
+   * active, unexpired, under maxRedemptions, not already redeemed by this
+   * restaurant (the unique constraint is the final guard). D-020: redemption
+   * happens at checkout; a failed payment does not return the redemption.
+   */
+  private async redeemCoupon(restaurantId: string, code: string): Promise<{ id: string; code: string }> {
+    const coupon = await this.prisma.coupon.findUnique({ where: { code }, include: { redemptions: true } });
+    const invalid = () => errors.badRequest('COUPON_INVALID', 'This coupon is not valid');
+    if (!coupon || !coupon.isActive) throw invalid();
+    if (coupon.expiresAt && coupon.expiresAt < new Date()) throw invalid();
+    if (coupon.maxRedemptions != null && coupon.redemptions.length >= coupon.maxRedemptions) throw invalid();
+    if (coupon.redemptions.some((r) => r.restaurantId === restaurantId)) throw invalid();
+    try {
+      await this.prisma.couponRedemption.create({ data: { couponId: coupon.id, restaurantId } });
+    } catch {
+      throw invalid(); // unique constraint: raced or repeat redemption
+    }
+    return { id: coupon.id, code: coupon.code };
   }
 
   invoices(restaurantId: string) {

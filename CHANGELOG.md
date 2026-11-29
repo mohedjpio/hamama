@@ -60,3 +60,19 @@
   tables exist for future granularity, D-018), overview, restaurant list with
   owner/subscription, suspend/unsuspend with builder-write enforcement, user
   list, audit log; every mutation audited.
+
+## [2026-11-29] Phase 6 batch: hardening, coupons, admin console UI (T-070..T-072 + extras)
+- Coupons: admin CRUD (audited, coupons.manage permission), checkout discount
+  (percentOff/amountOff, floor 0), redemption at checkout with
+  (couponId, restaurantId) uniqueness, webhook pays discounted amount (D-020).
+- Admin authorization upgraded to per-endpoint PlatformRole permissions
+  (D-021), with a restricted-role e2e proving 403 without the permission.
+- Public event ingestion rate-limited 60/min per IP (R-6 closed).
+- /health/ready readiness endpoint (db + cache backend round-trip).
+- Super Admin console UI at /admin: overview cards, restaurant search +
+  suspend/unsuspend, coupon create/list/deactivate, users, audit log (Arabic,
+  RTL). Non-admins see an explicit access error (Playwright-verified).
+- k6 load test on the cached public menu: evidence in PERFORMANCE.md (T-070).
+- Logical backup/restore scripts + executed drill (T-072, DEPLOYMENT.md).
+- GitHub Actions CI: postgres+redis services, migrate, jest, builds,
+  Playwright job (T-071 wiring; not yet executed on GitHub).

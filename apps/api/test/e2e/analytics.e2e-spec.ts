@@ -77,6 +77,16 @@ describe('Analytics: event ingestion + daily aggregates (e2e)', () => {
       .set('Authorization', `Bearer ${other.accessToken}`).expect(404); // tenant guard hides existence
   });
 
+  it('R-6: ingestion is rate-limited per IP (61st event in a minute -> 429)', async () => {
+    const { rest } = await publishedMenu();
+    let last = 0;
+    for (let i = 0; i < 61; i++) {
+      const res = await t.http.post(`/api/v1/public/menus/${rest.slug}/events`).send({ type: 'view' });
+      last = res.status;
+    }
+    expect(last).toBe(429);
+  });
+
   it('T-060: API responses carry security headers (helmet)', async () => {
     const res = await t.http.get('/api/v1/health').expect(200);
     expect(res.headers['x-content-type-options']).toBe('nosniff');

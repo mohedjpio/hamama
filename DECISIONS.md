@@ -58,3 +58,13 @@
   live counters: rollupDay() can backfill or recompute any day from the raw
   MenuEvent rows, so bugs in aggregation are repairable. visitorKey is an
   opaque daily-rotating client key, never an identity.
+
+- D-020 (2026-11-29) Coupons redeem at checkout, not at payment: the unique
+  (couponId, restaurantId) constraint makes repeat redemption impossible,
+  and the webhook amount check verifies Paymob charged the discounted
+  invoice. A failed payment does not return the redemption (MVP trade-off,
+  documented for support).
+- D-021 (2026-11-29) Admin authorization is per-endpoint permissions on the admin's
+  PlatformRole (restaurants.read/suspend, users.read, audit.read,
+  coupons.manage), enforced in PlatformAdminGuard via @AdminPermission
+  metadata. Replaces the v1 existence-only check (D-018).

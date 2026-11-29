@@ -29,6 +29,7 @@ Base URL: /api/v1. Errors: { statusCode, code, message, details? }.
 
 ## Health
 - GET /health -> { status: "ok", db: "up" }
+- GET /health/ready -> DB + cache round-trip, live cache backend name
 
 ## Menu builder (Bearer, all under /restaurants/:restaurantId, STAFF read / MANAGER write)
 - menus: GET/POST /menus, GET/PATCH/DELETE /menus/:menuId,
@@ -58,8 +59,10 @@ Base URL: /api/v1. Errors: { statusCode, code, message, details? }.
 - GET /restaurants/:restaurantId/subscription (STAFF) -> current subscription
   + plan + usage vs limits.
 - POST /restaurants/:restaurantId/subscription/checkout (OWNER)
-  {planId, interval: monthly|yearly} -> {checkoutUrl, invoiceId}; prices come
-  from the DB plan row, never the client.
+  {planId, interval: monthly|yearly, couponCode?} -> {checkoutUrl, invoice};
+  prices come from the DB plan row, never the client. A valid coupon
+  discounts the invoice (percentOff or amountOff, floored at 0) and is
+  redeemed at checkout (D-020); Paymob charges the discounted amount.
 - POST /restaurants/:restaurantId/subscription/cancel (OWNER) -> CANCELLED,
   cannot re-cancel.
 - POST /restaurants/:restaurantId/subscription/renew (OWNER) -> new checkout
@@ -76,7 +79,7 @@ team members) are blocked with 403 SUBSCRIPTION_REQUIRED unless TRIAL/ACTIVE;
 plan limits (maxMenus/maxProducts/maxTeamMembers) enforced with 403 LIMIT_EXCEEDED.
 
 ## Analytics
-- POST /public/menus/:slug/events (public, 202) {type: view|product_view|
+- POST /public/menus/:slug/events (public, 202, rate-limited 60/min/IP) {type: view|product_view|
   category_view|qr_scan, productId?, categoryId?, deviceType?, visitorKey?};
   same 404 semantics as the public menu; product/category ids must belong to
   the restaurant (cross-tenant ids get 404).
@@ -94,7 +97,11 @@ Rollup: hourly in prod; AnalyticsService.rollupDay(date) is idempotent.
   EXPIRED depending on what is still valid.
 - GET /users?query -> users with restaurant counts.
 - GET /audit-log?take=50 -> AdminAuditLog entries with admin email.
-Every admin mutation writes an AdminAuditLog row.
+- POST /coupons {code, percentOff?|amountOff?, maxRedemptions?, expiresAt?};
+  GET /coupons; POST /coupons/:id/deactivate.
+Every admin endpoint requires a matching permission on the admin's role
+(restaurants.read / restaurants.suspend / users.read / audit.read /
+coupons.manage). Every admin mutation writes an AdminAuditLog row.
 
 ## Phase 6+ (specified, not yet implemented)
 Custom domains, monitoring endpoints.

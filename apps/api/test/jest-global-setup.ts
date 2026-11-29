@@ -1,9 +1,14 @@
 // Starts a REAL Redis (redis-memory-server binary) for the test run when the
 // binary is available; sets REDIS_URL so the app exercises the Redis path.
 // With --runInBand, tests run in this same process and inherit process.env.
+// CI provides its own Redis service via REDIS_URL; then nothing is started.
 import { writeFileSync } from 'node:fs';
 
 export default async function globalSetup(): Promise<void> {
+  if (process.env.REDIS_URL) {
+    process.stdout.write(`[jest-global-setup] using provided REDIS_URL ${process.env.REDIS_URL}\n`);
+    return;
+  }
   try {
     // eslint-disable-next-line @typescript-eslint/no-var-requires
     const { RedisMemoryServer } = require('redis-memory-server');

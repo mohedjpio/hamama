@@ -98,6 +98,36 @@ export class AdminService {
     return rows.map((r) => ({ ...r, adminEmail: emailById.get(r.adminId) ?? null }));
   }
 
+  async createCoupon(adminId: string, dto: { code: string; percentOff?: number; amountOff?: number; maxRedemptions?: number; expiresAt?: string }) {
+    if (dto.percentOff == null && dto.amountOff == null) {
+      throw errors.badRequest('COUPON_NO_DISCOUNT', 'Coupon needs percentOff or amountOff');
+    }
+    const coupon = await this.prisma.coupon.create({
+      data: {
+        code: dto.code,
+        percentOff: dto.percentOff ?? null,
+        amountOff: dto.amountOff ?? null,
+        maxRedemptions: dto.maxRedemptions ?? null,
+        expiresAt: dto.expiresAt ? new Date(dto.expiresAt) : null,
+      },
+    });
+    await this.audit(adminId, 'coupons.create', 'coupon', coupon.id, { code: coupon.code });
+    return coupon;
+  }
+
+  listCoupons() {
+    return this.prisma.coupon.findMany({
+      orderBy: { code: 'asc' },
+      include: { _count: { select: { redemptions: true } } },
+    });
+  }
+
+  async deactivateCoupon(adminId: string, couponId: string) {
+    const coupon = await this.prisma.coupon.update({ where: { id: couponId }, data: { isActive: false } });
+    await this.audit(adminId, 'coupons.deactivate', 'coupon', coupon.id, { code: coupon.code });
+    return coupon;
+  }
+
   private async latestSubscription(restaurantId: string) {
     const sub = await this.prisma.subscription.findFirst({
       where: { restaurantId },

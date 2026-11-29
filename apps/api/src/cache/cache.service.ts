@@ -33,6 +33,11 @@ export class CacheService implements OnModuleDestroy {
     }
   }
 
+  /** Which backend is live; surfaced by /health/ready for monitoring. */
+  get backend(): 'redis' | 'memory' {
+    return this.redis ? 'redis' : 'memory';
+  }
+
   async onModuleDestroy(): Promise<void> {
     this.redis?.disconnect();
   }

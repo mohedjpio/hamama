@@ -6,6 +6,7 @@ import { AnalyticsService } from './analytics.service';
 import { IngestEventDto } from './dto/events.dto';
 import { RestaurantGuard } from '../common/guards/restaurant.guard';
 import { CurrentMembership, MembershipInfo, Public, RestaurantRoles } from '../common/decorators';
+import { PublicEventRateLimitGuard } from '../common/rate-limit/public-event-rate-limit.guard';
 
 @Controller()
 export class AnalyticsController {
@@ -14,6 +15,7 @@ export class AnalyticsController {
   /** Public event ingestion; same 404 semantics as the public menu itself. */
   @Public()
   @Post('public/menus/:slug/events')
+  @UseGuards(PublicEventRateLimitGuard)
   @HttpCode(202)
   ingest(@Param('slug') slug: string, @Body() dto: IngestEventDto) {
     return this.analytics.ingest(slug, dto);

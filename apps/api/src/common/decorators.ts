@@ -30,3 +30,7 @@ export const CurrentMembership = createParamDecorator(
     return ctx.switchToHttp().getRequest().membership;
   },
 );
+
+export const ADMIN_PERMISSION_KEY = 'adminPermission';
+/** Requires the platform admin's role to hold this permission action. */
+export const AdminPermission = (action: string) => SetMetadata(ADMIN_PERMISSION_KEY, action);

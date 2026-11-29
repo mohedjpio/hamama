@@ -20,6 +20,5 @@
 - New: R-5 (low) Paymob webhook handler is written and e2e-tested against a
   mock Paymob server; a live sandbox round-trip with real Paymob credentials
   remains unverified.
-- R-6 (low) Public event ingestion is unauthenticated and not rate-limited;
-  counts can be inflated by a motivated client. Acceptable for MVP analytics;
-  add a per-IP limit on /public/menus/:slug/events in Phase 6 hardening.
+- R-1b/R-6 (resolved 2026-11-29) Public event ingestion now rate-limited
+  60/min per IP (429), tested with 61 real requests in e2e.

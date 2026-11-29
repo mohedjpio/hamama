@@ -1,4 +1,4 @@
-import { IsIn, IsUUID } from 'class-validator';
+import { IsIn, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
 
 export class CheckoutDto {
   @IsUUID()
@@ -6,4 +6,9 @@ export class CheckoutDto {
 
   @IsIn(['MONTHLY', 'ANNUAL'])
   interval!: 'MONTHLY' | 'ANNUAL';
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  couponCode?: string;
 }

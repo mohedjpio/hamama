@@ -85,6 +85,16 @@ test.describe('menu journey (real browser + real API + real DB)', () => {
     await ctx.close();
   });
 
+  test('admin console: a non-admin sees the access error, not data', async ({ page, request }) => {
+    const email = `pw-admin-${Date.now()}@test.com`;
+    await request.post(`${API}/auth/register`, { data: { email, password: 'password123', name: 'PW' } });
+    const login = await request.post(`${API}/auth/login`, { data: { email, password: 'password123' } });
+    const { accessToken } = await login.json();
+    await page.addInitScript((t) => localStorage.setItem('accessToken', t), accessToken);
+    await page.goto('/admin');
+    await expect(page.getByText('ليس مدير منصة')).toBeVisible();
+  });
+
   test('public menu of unknown slug shows not-found', async ({ page }) => {
     const res = await page.goto('/m/definitely-not-a-real-slug');
     expect(res?.status()).toBe(404);
