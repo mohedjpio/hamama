@@ -1,19 +1,21 @@
 import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { RestaurantRole } from '@prisma/client';
-import { PrismaService } from '../../prisma/prisma.service';
+import { AdminPrismaService } from '../../prisma/admin-prisma.service';
 import { RESTAURANT_ROLES_KEY } from '../decorators';
 import { errors } from '../errors';
 
 /**
  * Resolves restaurantId from the route, loads the caller's membership, and
+ * uses the bypass client: this membership lookup IS the authorization
+ * decision, so it must be able to read every tenant's membership rows.
  * enforces @RestaurantRoles(). Non-members get 404 (existence is not
  * disclosed). Members with the wrong role get 403.
  */
 @Injectable()
 export class RestaurantGuard implements CanActivate {
   constructor(
-    private readonly prisma: PrismaService,
+    private readonly prisma: AdminPrismaService,
     private readonly reflector: Reflector,
   ) {}
 

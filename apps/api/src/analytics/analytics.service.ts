@@ -1,5 +1,6 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { AdminPrismaService } from '../prisma/admin-prisma.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { errors } from '../common/errors';
 import { IngestEventDto } from './dto/events.dto';
@@ -16,7 +17,10 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(AnalyticsService.name);
   private timer?: NodeJS.Timeout;
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly adminDb: AdminPrismaService,
+  ) {}
 
   onModuleInit(): void {
     // Real timer only outside tests; tests call rollupDay() explicitly.
@@ -34,8 +38,9 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
 
   /** Records one public menu event. Mirrors the public menu's 404 semantics. */
   async ingest(slug: string, dto: IngestEventDto): Promise<{ recorded: boolean }> {
-    const restaurant = await this.prisma.restaurant.findUnique({ where: { slug }, select: { id: true } });
+    const restaurant = await this.adminDb.restaurant.findUnique({ where: { slug }, select: { id: true } });
     if (!restaurant) throw errors.publicMenuNotFound();
+    return this.prisma.withTenant(restaurant.id, async () => {
     const menu = await this.prisma.menu.findFirst({
       where: { restaurantId: restaurant.id, status: 'PUBLISHED' },
       select: { id: true },
@@ -69,6 +74,7 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
       },
     });
     return { recorded: true };
+    });
   }
 
   /**

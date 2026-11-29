@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { OrderStatus, Prisma, SubscriptionStatus } from '@prisma/client';
+import { AdminPrismaService } from '../prisma/admin-prisma.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { RateLimitService } from '../common/rate-limit/rate-limit.service';
 import { errors } from '../common/errors';
@@ -30,17 +31,18 @@ export function normalizePhone(raw: string): string {
 export class PublicOrdersService {
   constructor(
     private readonly prisma: PrismaService,
+    private readonly adminDb: AdminPrismaService,
     private readonly rateLimit: RateLimitService,
     private readonly orderEvents: OrderEventsService,
   ) {}
 
   private async onlineRestaurant(slug: string) {
-    const restaurant = await this.prisma.restaurant.findUnique({
+    const restaurant = await this.adminDb.restaurant.findUnique({
       where: { slug },
       select: { id: true, currency: true },
     });
     if (!restaurant) throw errors.publicMenuNotFound();
-    const subscription = await this.prisma.subscription.findFirst({
+    const subscription = await this.adminDb.subscription.findFirst({
       where: { restaurantId: restaurant.id },
       orderBy: { createdAt: 'desc' },
       select: { status: true },
@@ -51,6 +53,7 @@ export class PublicOrdersService {
 
   async create(slug: string, dto: CreateOrderDto, ip: string) {
     const restaurant = await this.onlineRestaurant(slug);
+    return this.prisma.withTenant(restaurant.id, async () => {
 
     // Abuse limits: a global per-IP flood cap, a per-restaurant burst limit,
     // AND a per-phone cap on open orders, so one script or one prankster
@@ -174,7 +177,7 @@ export class PublicOrdersService {
 
     // Per-restaurant sequential order number, allocated under a row lock so
     // concurrent orders never collide.
-    const order = await this.prisma.$transaction(async (tx) => {
+    const order = await this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       await tx.$executeRaw`SELECT id FROM "Restaurant" WHERE id = ${restaurant.id}::uuid FOR UPDATE`;
       const last = await tx.order.findFirst({
         where: { restaurantId: restaurant.id },
@@ -227,6 +230,8 @@ export class PublicOrdersService {
       currency: order.currency,
       createdAt: order.createdAt,
     };
+  
+    });
   }
 
   /** Customer status lookup: order number + the phone it was placed with. */
@@ -235,6 +240,7 @@ export class PublicOrdersService {
     if (!allowed) throw errors.tooMany();
 
     const restaurant = await this.onlineRestaurant(slug);
+    return this.prisma.withTenant(restaurant.id, async () => {
     const phone = normalizePhone(phoneRaw);
     const order = await this.prisma.order.findFirst({
       where: { restaurantId: restaurant.id, orderNumber, customerPhone: phone },
@@ -254,5 +260,7 @@ export class PublicOrdersService {
       return { ...order, courierName: null, courierPhone: null };
     }
     return order;
+  
+    });
   }
 }

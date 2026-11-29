@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Plan, Prisma, RestaurantRole, Subscription, SubscriptionStatus } from '@prisma/client';
+import { AdminPrismaService } from '../prisma/admin-prisma.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { errors } from '../common/errors';
 
@@ -10,7 +11,10 @@ const USABLE: SubscriptionStatus[] = ['TRIAL', 'ACTIVE', 'PAST_DUE'];
 
 @Injectable()
 export class SubscriptionsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly adminDb: AdminPrismaService,
+  ) {}
 
   /** Every new restaurant starts on a 14-day trial of the starter plan. */
   async startTrial(restaurantId: string): Promise<Subscription> {

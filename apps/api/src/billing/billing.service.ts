@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
 import { Prisma } from '@prisma/client';
+import { AdminPrismaService } from '../prisma/admin-prisma.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { errors } from '../common/errors';
 import { PaymobService } from './paymob.service';
@@ -10,6 +11,7 @@ import { CheckoutDto } from './dto/billing.dto';
 export class BillingService {
   constructor(
     private readonly prisma: PrismaService,
+    private readonly adminDb: AdminPrismaService,
     private readonly paymob: PaymobService,
   ) {}
 
@@ -131,7 +133,7 @@ export class BillingService {
       throw errors.paymentFailed('WEBHOOK_HMAC_INVALID', 'Webhook signature verification failed');
     }
 
-    const seen = await this.prisma.paymentWebhookEvent.findUnique({
+    const seen = await this.adminDb.paymentWebhookEvent.findUnique({
       where: { provider_eventKey: { provider: 'paymob', eventKey } },
     });
     if (seen?.processedAt) return { status: 'duplicate' };
@@ -142,7 +144,7 @@ export class BillingService {
     if (!specialReference) {
       throw errors.paymentFailed('WEBHOOK_REFERENCE_MISSING', 'Missing special_reference');
     }
-    const invoice = await this.prisma.invoice.findUnique({ where: { id: specialReference } });
+    const invoice = await this.adminDb.invoice.findUnique({ where: { id: specialReference } });
     if (!invoice) throw errors.paymentFailed('WEBHOOK_INVOICE_UNKNOWN', 'Unknown invoice reference');
 
     const amountCents = Number(obj.amount_cents);
@@ -154,11 +156,11 @@ export class BillingService {
     const paidAt = success ? new Date() : null;
 
     const subscription = invoice.subscriptionId
-      ? await this.prisma.subscription.findUnique({
+      ? await this.adminDb.subscription.findUnique({
           where: { id: invoice.subscriptionId },
           include: { plan: true },
         })
-      : await this.prisma.subscription.findFirst({
+      : await this.adminDb.subscription.findFirst({
           where: { restaurantId: invoice.restaurantId },
           orderBy: { createdAt: 'desc' },
           include: { plan: true },
@@ -169,22 +171,22 @@ export class BillingService {
     const periodStart = success ? new Date() : undefined;
     const periodEnd = success ? new Date(Date.now() + periodMs * 24 * 3600 * 1000) : undefined;
 
-    await this.prisma.$transaction([
-      this.prisma.paymentTransaction.updateMany({
+    await this.adminDb.$transaction([
+      this.adminDb.paymentTransaction.updateMany({
         where: { invoiceId: invoice.id, provider: 'paymob' },
         data: { status: success ? 'PAID' : 'FAILED' },
       }),
-      this.prisma.invoice.update({
+      this.adminDb.invoice.update({
         where: { id: invoice.id },
         data: { status: success ? 'PAID' : 'FAILED', paidAt },
       }),
-      this.prisma.subscription.update({
+      this.adminDb.subscription.update({
         where: { id: subscription.id },
         data: success
           ? { status: 'ACTIVE', currentPeriodStart: periodStart, currentPeriodEnd: periodEnd }
           : { status: subscription.status === 'ACTIVE' ? 'PAST_DUE' : subscription.status },
       }),
-      this.prisma.paymentWebhookEvent.update({
+      this.adminDb.paymentWebhookEvent.update({
         where: { provider_eventKey: { provider: 'paymob', eventKey } },
         data: { processedAt: new Date() },
       }),
@@ -194,7 +196,7 @@ export class BillingService {
   }
 
   private async recordEvent(provider: string, eventKey: string, payload: unknown, hmacValid: boolean) {
-    await this.prisma.paymentWebhookEvent.upsert({
+    await this.adminDb.paymentWebhookEvent.upsert({
       where: { provider_eventKey: { provider, eventKey } },
       create: { provider, eventKey, payload: payload as object, hmacValid },
       update: {},

@@ -277,7 +277,7 @@ describe('Billing: plans, subscriptions, Paymob webhook (e2e, real DB + mock Pay
       data: { trialEndsAt: new Date(Date.now() - 1000) },
     });
     const { SubscriptionsService } = await import('../../src/billing/subscriptions.service');
-    const sweeper = new SubscriptionsService(t.prisma);
+    const sweeper = new SubscriptionsService(t.prisma as never, t.prisma as never);
     const result = await sweeper.sweep();
     expect(result.expired).toBeGreaterThan(0);
 

@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { SubscriptionStatus } from '@prisma/client';
+import { AdminPrismaService } from '../prisma/admin-prisma.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CacheService, PUBLIC_MENU_KEY, PUBLIC_MENU_TTL_MS } from '../cache/cache.service';
 import { errors } from '../common/errors';
@@ -16,6 +17,7 @@ const USABLE: SubscriptionStatus[] = ['TRIAL', 'ACTIVE', 'PAST_DUE'];
 export class PublicMenuService {
   constructor(
     private readonly prisma: PrismaService,
+    private readonly adminDb: AdminPrismaService,
     private readonly cache: CacheService,
   ) {}
 
@@ -24,7 +26,8 @@ export class PublicMenuService {
     const cached = await this.cache.get<unknown>(key);
     if (cached) return { ...(cached as object), cache: 'hit' };
 
-    const restaurant = await this.prisma.restaurant.findUnique({
+    // Bypass client: slug resolution happens before any tenant context exists.
+    const restaurant = await this.adminDb.restaurant.findUnique({
       where: { slug },
       select: { id: true, name: true, nameEn: true, nameFr: true, description: true, descriptionEn: true, descriptionFr: true, slug: true, currency: true, locale: true, settings: true,
         deliveryZones: { where: { isActive: true }, orderBy: [{ sortOrder: 'asc' as const }, { createdAt: 'asc' as const }], select: { id: true, name: true, fee: true, minOrder: true, etaMinutes: true } } },
@@ -34,6 +37,7 @@ export class PublicMenuService {
     // A suspended or expired restaurant is offline for customers too, not
     // only in the builder. A missing subscription row is tolerated (legacy
     // fixtures) — an explicit unusable status is not.
+    const payload = await this.prisma.withTenant(restaurant.id, async () => {
     const subscription = await this.prisma.subscription.findFirst({
       where: { restaurantId: restaurant.id },
       orderBy: { createdAt: 'desc' },
@@ -68,7 +72,7 @@ export class PublicMenuService {
     });
     if (!menu) throw errors.publicMenuNotFound();
 
-    const payload = {
+    return {
       restaurant: {
         name: restaurant.name,
         nameEn: restaurant.nameEn,
@@ -131,6 +135,7 @@ export class PublicMenuService {
         })),
       },
     };
+    });
     await this.cache.set(key, payload, PUBLIC_MENU_TTL_MS);
     return { ...payload, cache: 'miss' };
   }

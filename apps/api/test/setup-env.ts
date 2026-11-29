@@ -1,6 +1,10 @@
 process.env.NODE_ENV = process.env.NODE_ENV ?? 'test';
 process.env.DATABASE_URL =
   process.env.DATABASE_URL ?? 'postgresql://postgres:postgres@localhost:5433/menusaas';
+// The API under test connects as the RLS-constrained app role; DATABASE_URL
+// stays on the superuser for migrations, seeding and test helpers.
+process.env.APP_DATABASE_URL =
+  process.env.APP_DATABASE_URL ?? 'postgresql://menusaas_app:menusaas_app@localhost:5433/menusaas';
 process.env.JWT_ACCESS_SECRET =
   process.env.JWT_ACCESS_SECRET ?? 'test-access-secret-0123456789abcdef0123456789';
 process.env.JWT_REFRESH_SECRET =

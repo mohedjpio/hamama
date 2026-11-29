@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { RestaurantRole } from '@prisma/client';
+import { AdminPrismaService } from '../prisma/admin-prisma.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { SubscriptionsService } from '../billing/subscriptions.service';
 import { CacheService, PUBLIC_MENU_KEY } from '../cache/cache.service';
@@ -14,6 +15,7 @@ import { CreateDeliveryZoneDto, UpdateDeliveryZoneDto } from './dto/delivery-zon
 export class RestaurantsService {
   constructor(
     private readonly prisma: PrismaService,
+    private readonly adminDb: AdminPrismaService,
     private readonly subscriptions: SubscriptionsService,
     private readonly cache: CacheService,
     @Inject(STORAGE_DRIVER) private readonly storage: StorageDriver,
@@ -23,10 +25,15 @@ export class RestaurantsService {
     const slug = dto.slug ?? deriveSlug(dto.name);
     if (!isValidSlug(slug) || isReservedSlug(slug)) throw errors.slugInvalid();
 
-    const taken = await this.prisma.restaurant.findUnique({ where: { slug } });
+    // RLS hides all restaurants without a tenant context, so the slug check
+    // must use the bypass client to actually see existing rows.
+    const taken = await this.adminDb.restaurant.findUnique({ where: { slug } });
     if (taken) throw errors.slugTaken();
 
-    const restaurant = await this.prisma.restaurant.create({
+    // RLS: restaurant creation runs on the bypass client (no tenant context
+    // exists yet); membership/settings/trial rows are tenant-scoped writes,
+    // so they run inside the new restaurant's tenant context.
+    const restaurant = await this.adminDb.restaurant.create({
       data: {
         name: dto.name,
         nameEn: dto.nameEn,
@@ -38,16 +45,20 @@ export class RestaurantsService {
         currency: dto.currency ?? 'EGP',
         locale: dto.locale ?? 'ar',
         createdById: ownerId,
-        members: { create: { userId: ownerId, role: RestaurantRole.OWNER } },
-        settings: { create: {} },
       },
     });
-    await this.subscriptions.startTrial(restaurant.id);
+    await this.prisma.withTenant(restaurant.id, async () => {
+      await this.prisma.restaurantMember.create({
+        data: { restaurantId: restaurant.id, userId: ownerId, role: RestaurantRole.OWNER },
+      });
+      await this.prisma.restaurantSetting.create({ data: { restaurantId: restaurant.id } });
+      await this.subscriptions.startTrial(restaurant.id);
+    });
     return restaurant;
   }
 
   async listMine(userId: string) {
-    const memberships = await this.prisma.restaurantMember.findMany({
+    const memberships = await this.adminDb.restaurantMember.findMany({
       where: { userId },
       include: { restaurant: true },
       orderBy: { createdAt: 'asc' },
