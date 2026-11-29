@@ -36,6 +36,12 @@ export class CreateOrderDto {
   @IsEnum(OrderType)
   type!: OrderType;
 
+  // CASH (default, pay on delivery/pickup) or ONLINE (Paymob checkout; the
+  // response carries a paymentUrl and the order is PENDING until the webhook).
+  @IsOptional()
+  @IsIn(['CASH', 'ONLINE'])
+  paymentMethod?: 'CASH' | 'ONLINE';
+
   @IsString()
   @Length(2, 100)
   customerName!: string;

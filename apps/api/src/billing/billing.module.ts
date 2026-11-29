@@ -9,7 +9,7 @@ import { RestaurantGuard } from '../common/guards/restaurant.guard';
 @Module({
   controllers: [BillingController],
   providers: [BillingService, SubscriptionsService, PaymobService, RestaurantGuard],
-  exports: [SubscriptionsService],
+  exports: [SubscriptionsService, PaymobService],
 })
 export class BillingModule implements OnModuleInit {
   constructor(private readonly subscriptions: SubscriptionsService) {}

@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { OrderStatus, Prisma, SubscriptionStatus } from '@prisma/client';
+import { PaymobService } from '../billing/paymob.service';
 import { AdminPrismaService } from '../prisma/admin-prisma.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { RateLimitService } from '../common/rate-limit/rate-limit.service';
@@ -34,6 +35,7 @@ export class PublicOrdersService {
     private readonly adminDb: AdminPrismaService,
     private readonly rateLimit: RateLimitService,
     private readonly orderEvents: OrderEventsService,
+    private readonly paymob: PaymobService,
   ) {}
 
   private async onlineRestaurant(slug: string) {
@@ -200,9 +202,31 @@ export class PublicOrdersService {
           currency: restaurant.currency,
           items: { create: itemCreates },
         },
-        select: { id: true, orderNumber: true, subtotal: true, deliveryFee: true, deliveryZone: true, total: true, currency: true, createdAt: true },
+        select: { id: true, orderNumber: true, subtotal: true, deliveryFee: true, deliveryZone: true, total: true, currency: true, paymentMethod: true, paymentStatus: true, createdAt: true },
       });
     });
+
+    // Online payment (Paymob): create the intention and park the order as
+    // PENDING; only the HMAC-verified webhook marks it PAID.
+    let paymentUrl: string | null = null;
+    if ((dto.paymentMethod ?? 'CASH') === 'ONLINE') {
+      if (!this.paymob.configured) {
+        throw errors.badRequest('ONLINE_PAYMENT_UNAVAILABLE', 'Online payment is not configured for this restaurant');
+      }
+      const intention = await this.paymob.createIntention({
+        amountCents: Math.round(Number(order.total) * 100),
+        currency: order.currency,
+        reference: `order:${order.id}`,
+        itemName: `Order #${order.orderNumber}`,
+        buyerEmail: `customer-${phone}@orders.invalid`,
+        buyerName: dto.customerName.trim(),
+      });
+      await this.prisma.client.order.update({
+        where: { id: order.id },
+        data: { paymentMethod: 'ONLINE', paymentStatus: 'PENDING', paymentIntentionId: intention.id },
+      });
+      paymentUrl = intention.checkoutUrl;
+    }
 
     // Analytics hook: an order event, aggregated like views/scans.
     await this.prisma.client.menuEvent.create({
@@ -228,6 +252,9 @@ export class PublicOrdersService {
       deliveryZone: order.deliveryZone,
       total: order.total,
       currency: order.currency,
+      paymentMethod: (dto.paymentMethod ?? 'CASH') === 'ONLINE' ? 'ONLINE' : 'CASH',
+      paymentStatus: paymentUrl ? 'PENDING' : 'UNPAID',
+      paymentUrl,
       createdAt: order.createdAt,
     };
   
@@ -245,7 +272,7 @@ export class PublicOrdersService {
     const order = await this.prisma.client.order.findFirst({
       where: { restaurantId: restaurant.id, orderNumber, customerPhone: phone },
       select: {
-        orderNumber: true, status: true, type: true, total: true, currency: true, createdAt: true,
+        orderNumber: true, status: true, type: true, total: true, currency: true, paymentMethod: true, paymentStatus: true, createdAt: true,
         subtotal: true, deliveryFee: true, deliveryZone: true, courierName: true, courierPhone: true,
         items: {
           select: { productName: true, variantName: true, quantity: true, lineTotal: true, modifiers: true },

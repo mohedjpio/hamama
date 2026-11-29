@@ -22,9 +22,11 @@ import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { ApiExceptionFilter } from './common/filters/http-exception.filter';
 import { TenantInterceptor } from './common/interceptors/tenant.interceptor';
 import { LoggingInterceptor } from './common/interceptors/logging.interceptor';
+import { NotificationsModule } from './notifications/notifications.module';
 
 @Module({
   imports: [
+    NotificationsModule,
     ConfigModule,
     JwtModule.register({}),
     PrismaModule,

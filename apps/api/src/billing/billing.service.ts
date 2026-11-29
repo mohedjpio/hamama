@@ -195,6 +195,65 @@ export class BillingService {
     return { status: success ? 'paid' : 'failed' };
   }
 
+  /**
+   * Customer order payment (special_reference = order:<id>). Same trust model
+   * as subscription invoices: HMAC + amount/currency match + idempotency;
+   * the browser redirect is never trusted. Writes go through the bypass
+   * client: the webhook request has no tenant context.
+   */
+  async processOrderPaymentWebhook(obj: Record<string, unknown>, hmacValid: boolean) {
+    const eventKey = `txn-${String(obj.id)}-${String(obj.success)}`;
+
+    if (!hmacValid) {
+      await this.recordEvent('paymob', eventKey, obj, false);
+      throw errors.paymentFailed('WEBHOOK_HMAC_INVALID', 'Webhook signature verification failed');
+    }
+
+    const seen = await this.adminDb.paymentWebhookEvent.findUnique({
+      where: { provider_eventKey: { provider: 'paymob', eventKey } },
+    });
+    if (seen?.processedAt) return { status: 'duplicate' };
+
+    await this.recordEvent('paymob', eventKey, obj, true);
+
+    const orderId = String(obj.special_reference ?? '').slice('order:'.length);
+    const order = await this.adminDb.order.findUnique({ where: { id: orderId } });
+    if (!order) throw errors.paymentFailed('WEBHOOK_ORDER_UNKNOWN', 'Unknown order reference');
+
+    const amountCents = Number(obj.amount_cents);
+    if (amountCents !== Math.round(Number(order.total) * 100) || obj.currency !== order.currency) {
+      throw errors.paymentFailed('WEBHOOK_AMOUNT_MISMATCH', 'Amount or currency does not match the order');
+    }
+
+    const success = obj.success === true || obj.success === 'true';
+
+    await this.adminDb.$transaction([
+      this.adminDb.paymentTransaction.create({
+        data: {
+          restaurantId: order.restaurantId,
+          provider: 'paymob',
+          providerRef: String(obj.id ?? ''),
+          amount: order.total,
+          currency: order.currency,
+          status: success ? 'PAID' : 'FAILED',
+        },
+      }),
+      this.adminDb.order.update({
+        where: { id: order.id },
+        data: {
+          paymentStatus: success ? 'PAID' : 'FAILED',
+          paidAt: success ? new Date() : null,
+        },
+      }),
+      this.adminDb.paymentWebhookEvent.update({
+        where: { provider_eventKey: { provider: 'paymob', eventKey } },
+        data: { processedAt: new Date() },
+      }),
+    ]);
+
+    return { status: success ? 'paid' : 'failed' };
+  }
+
   private async recordEvent(provider: string, eventKey: string, payload: unknown, hmacValid: boolean) {
     await this.adminDb.paymentWebhookEvent.upsert({
       where: { provider_eventKey: { provider, eventKey } },

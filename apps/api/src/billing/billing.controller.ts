@@ -86,6 +86,10 @@ export class BillingController {
   ) {
     const obj = body?.obj ?? {};
     const valid = this.paymob.verifyWebhookHmac(obj, hmac);
+    // special_reference routes: order:<id> = customer order payment,
+    // anything else = subscription invoice.
+    const ref = String(obj.special_reference ?? '');
+    if (ref.startsWith('order:')) return this.billing.processOrderPaymentWebhook(obj, valid);
     return this.billing.processPaymobWebhook(obj, valid);
   }
 }

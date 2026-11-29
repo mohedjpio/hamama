@@ -675,3 +675,28 @@ RestaurantGuard and scoped queries kept as defense in depth.
   the role with a secret and set APP_DATABASE_URL; RLS is only enforced when the
   app actually connects as menusaas_app (APP_DATABASE_URL unset = silent
   superuser fallback, intended for tooling only).
+
+## Batch 11 — integrations (Paymob order checkout, Twilio notifications, keys checklist)
+
+- Order online payment: `paymentMethod` (CASH default / ONLINE), `paymentStatus`
+  (UNPAID/PENDING/PAID/FAILED), `paymentIntentionId`, `paidAt` on Order;
+  migration `20261129220000_order_online_payment`.
+- ONLINE orders create a Paymob intention server-side (total from server
+  pricing, reference `order:<id>`), return a checkout `paymentUrl`, and park
+  PENDING until the HMAC-verified webhook; webhook reuses the billing trust
+  model (HMAC + amount/currency/reference match + idempotent
+  paymentWebhookEvent) and records a PaymentTransaction row. The browser
+  redirect is never trusted.
+- Twilio customer notifications on order status change (WhatsApp preferred via
+  `TWILIO_WHATSAPP_FROM`, else SMS): Arabic status messages, Egyptian E.164
+  normalization, best-effort (provider failures never fail order ops), noop
+  when unconfigured.
+- Resend (mailer) and Cloudinary (media driver) already existed and are
+  covered by existing unit/e2e tests.
+- docs/KEYS.md: every env key, where to get it, and what is not verified live.
+- Tests: full jest 191/191 (30 suites; +8 order-payments e2e with mock Paymob
+  intention API + HMAC webhooks, +5 notifier unit with mock Twilio Messages
+  API); Playwright 52/52.
+- NOT verified live (needs real keys): Paymob real checkout/webhooks, Twilio
+  delivery, Resend delivery, Cloudinary delivery.
+- Not done: minimal customer UI payment-method toggle (API is ready; UI next).

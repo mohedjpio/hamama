@@ -1,5 +1,7 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { OrderStatus } from '@prisma/client';
+import { ORDER_NOTIFIER } from '../notifications/notifications.module';
+import { OrderNotifier } from '../notifications/order-notifier';
 import { PrismaService } from '../prisma/prisma.service';
 import { errors } from '../common/errors';
 
@@ -17,7 +19,12 @@ const TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
 
 @Injectable()
 export class OrdersService {
-  constructor(private readonly prisma: PrismaService) {}
+  private readonly logger = new Logger('OrdersService');
+
+  constructor(
+    private readonly prisma: PrismaService,
+    @Inject(ORDER_NOTIFIER) private readonly notifier: OrderNotifier,
+  ) {}
 
   list(restaurantId: string, status: OrderStatus | undefined, limit = 50) {
     return this.prisma.client.order.findMany({
@@ -45,11 +52,24 @@ export class OrdersService {
         `Cannot move an order from ${order.status} to ${next}`,
       );
     }
-    return this.prisma.client.order.update({
+    const updated = await this.prisma.client.order.update({
       where: { id: order.id },
       data: { status: next },
-      include: { items: true },
+      include: { items: true, restaurant: { select: { name: true } } },
     });
+
+    // Customer notification (WhatsApp/SMS) is best-effort: a provider
+    // failure must never fail the status change itself.
+    this.notifier
+      .sendOrderStatus({
+        customerPhone: order.customerPhone,
+        orderNumber: order.orderNumber,
+        status: next,
+        restaurantName: updated.restaurant.name,
+      })
+      .catch((e) => this.logger.warn(`Customer notification failed: ${(e as Error).message}`));
+
+    return updated;
   }
 
   /** Attach or update the courier on an order. Phone is stored digits-only. */
