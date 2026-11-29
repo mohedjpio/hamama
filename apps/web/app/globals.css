@@ -827,8 +827,11 @@ body::after {
   .menu-topbar { transition: none; }
 }
 
-/* wipe panel identity: restaurant logo + name centered on the accent panel */
-.blendy-wipe { display: grid; place-items: center; }
+/* wipe panel identity: restaurant logo + name centered on the accent panel
+   (centering only while the wipe runs - reduced motion keeps display:none) */
+@media (prefers-reduced-motion: no-preference) {
+  .blendy-wipe { display: grid; place-items: center; }
+}
 .blendy-wipe-id { display: flex; flex-direction: column; align-items: center; gap: 0.6rem; color: #fff; }
 .blendy-wipe-logo { width: 72px; height: 72px; border-radius: 50%; object-fit: cover; border: 3px solid rgba(255,255,255,0.85); }
 .blendy-wipe-name { font-size: 1.5rem; font-weight: 900; letter-spacing: 0.01em; text-shadow: 0 2px 14px rgba(0,0,0,0.25); }
