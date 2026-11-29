@@ -66,6 +66,38 @@ export class SubscriptionsService {
     }
   }
 
+  /** Bytes of uploaded media this restaurant has on record. */
+  async storageUsageBytes(restaurantId: string): Promise<number> {
+    const agg = await this.prisma.mediaAsset.aggregate({
+      where: { restaurantId },
+      _sum: { bytes: true },
+    });
+    return agg._sum.bytes ?? 0;
+  }
+
+  /** Storage quota in bytes for the restaurant's effective plan; null = unlimited. */
+  async storageQuotaBytes(restaurantId: string): Promise<number | null> {
+    const effective = await this.effectivePlan(restaurantId);
+    if (!effective || effective.plan.maxStorageMb === null || effective.plan.maxStorageMb === undefined) {
+      return null;
+    }
+    return effective.plan.maxStorageMb * 1024 * 1024;
+  }
+
+  /** Reject when storing `incomingBytes` would pass the plan's storage quota. */
+  async assertStorageAvailable(restaurantId: string, incomingBytes: number): Promise<void> {
+    const quota = await this.storageQuotaBytes(restaurantId);
+    if (quota === null) return;
+    const used = await this.storageUsageBytes(restaurantId);
+    if (used + incomingBytes > quota) {
+      const mb = (n: number) => Math.round((n / (1024 * 1024)) * 10) / 10;
+      throw errors.forbiddenSubscription(
+        'STORAGE_QUOTA_EXCEEDED',
+        `Your plan allows ${mb(quota)} MB of image storage and ${mb(used)} MB is used. Remove images or upgrade.`,
+      );
+    }
+  }
+
   async cancel(restaurantId: string) {
     const sub = await this.current(restaurantId);
     if (!sub) throw errors.badRequest('SUBSCRIPTION_NOT_FOUND', 'No subscription to cancel');

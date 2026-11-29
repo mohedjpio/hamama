@@ -6,8 +6,10 @@ import { ProductsService } from './products.service';
 import { ModifiersService } from './modifiers.service';
 import { ThemesService } from '../themes/themes.service';
 import { RestaurantGuard } from '../common/guards/restaurant.guard';
+import { MediaModule } from '../media/media.module';
 
 @Module({
+  imports: [MediaModule],
   controllers: [MenusController],
   providers: [
     MenusService,

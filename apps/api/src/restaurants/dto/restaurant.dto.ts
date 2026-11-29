@@ -39,3 +39,21 @@ export class UpdateRestaurantDto {
   @IsIn(['ar', 'en'])
   locale?: string;
 }
+
+export class UpdateSettingsDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  phone?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  address?: string;
+
+  /** Pass null to remove the logo. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  logoUrl?: string | null;
+}

@@ -1,8 +1,14 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CacheService, PUBLIC_MENU_KEY } from '../cache/cache.service';
 import { SubscriptionsService } from '../billing/subscriptions.service';
+import { STORAGE_DRIVER, StorageDriver } from '../media/storage.driver';
+import { releaseAsset } from '../media/assets.util';
 import { errors } from '../common/errors';
+
+/** Photos per product by plan code. Keeps free menus light and paid ones rich. */
+const IMAGE_CAP_BY_PLAN: Record<string, number> = { starter: 3, pro: 10 };
+const IMAGE_CAP_DEFAULT = 3;
 import {
   AddProductImageDto,
   AttachModifierGroupDto,
@@ -19,6 +25,7 @@ export class ProductsService {
     private readonly prisma: PrismaService,
     private readonly cache: CacheService,
     private readonly subscriptions: SubscriptionsService,
+    @Inject(STORAGE_DRIVER) private readonly storage: StorageDriver,
   ) {}
 
   private async invalidate(restaurantId: string): Promise<void> {
@@ -130,6 +137,17 @@ export class ProductsService {
 
   async addImage(restaurantId: string, productId: string, dto: AddProductImageDto) {
     await this.assertProduct(restaurantId, productId);
+    const effective = await this.subscriptions.effectivePlan(restaurantId);
+    const cap = effective
+      ? (IMAGE_CAP_BY_PLAN[effective.plan.code] ?? IMAGE_CAP_DEFAULT)
+      : IMAGE_CAP_DEFAULT;
+    const count = await this.prisma.productImage.count({ where: { restaurantId, productId } });
+    if (count >= cap) {
+      throw errors.forbiddenSubscription(
+        'PRODUCT_IMAGE_LIMIT',
+        `Your plan allows at most ${cap} photos per product. Remove one or upgrade.`,
+      );
+    }
     const max = await this.prisma.productImage.aggregate({
       where: { restaurantId, productId },
       _max: { sortOrder: true },
@@ -148,10 +166,13 @@ export class ProductsService {
   }
 
   async removeImage(restaurantId: string, imageId: string) {
-    const deleted = await this.prisma.productImage.deleteMany({
+    const image = await this.prisma.productImage.findFirst({
       where: { id: imageId, restaurantId },
     });
-    if (deleted.count === 0) throw errors.productNotFound();
+    if (!image) throw errors.productNotFound();
+    await this.prisma.productImage.delete({ where: { id: image.id } });
+    // Free the plan quota (best effort; no-op for URLs we did not store).
+    await releaseAsset(this.prisma, this.storage, restaurantId, image.url);
     await this.invalidate(restaurantId);
   }
 

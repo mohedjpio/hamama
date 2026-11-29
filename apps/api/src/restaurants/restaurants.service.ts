@@ -1,16 +1,21 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { RestaurantRole } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { SubscriptionsService } from '../billing/subscriptions.service';
+import { CacheService, PUBLIC_MENU_KEY } from '../cache/cache.service';
+import { STORAGE_DRIVER, StorageDriver } from '../media/storage.driver';
+import { releaseAsset } from '../media/assets.util';
 import { errors } from '../common/errors';
 import { deriveSlug, isReservedSlug, isValidSlug } from './slug.util';
-import { CreateRestaurantDto, UpdateRestaurantDto } from './dto/restaurant.dto';
+import { CreateRestaurantDto, UpdateRestaurantDto, UpdateSettingsDto } from './dto/restaurant.dto';
 
 @Injectable()
 export class RestaurantsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly subscriptions: SubscriptionsService,
+    private readonly cache: CacheService,
+    @Inject(STORAGE_DRIVER) private readonly storage: StorageDriver,
   ) {}
 
   async create(ownerId: string, dto: CreateRestaurantDto) {
@@ -51,6 +56,35 @@ export class RestaurantsService {
     });
     if (!restaurant) throw errors.restaurantNotFound();
     return restaurant;
+  }
+
+  async updateSettings(restaurantId: string, dto: UpdateSettingsDto) {
+    const restaurant = await this.prisma.restaurant.findUnique({
+      where: { id: restaurantId },
+      include: { settings: true },
+    });
+    if (!restaurant) throw errors.restaurantNotFound();
+    const previousLogo = restaurant.settings?.logoUrl ?? null;
+    const settings = await this.prisma.restaurantSetting.upsert({
+      where: { restaurantId },
+      create: {
+        restaurantId,
+        phone: dto.phone,
+        address: dto.address,
+        logoUrl: dto.logoUrl,
+      },
+      update: {
+        ...(dto.phone !== undefined ? { phone: dto.phone } : {}),
+        ...(dto.address !== undefined ? { address: dto.address } : {}),
+        ...(dto.logoUrl !== undefined ? { logoUrl: dto.logoUrl } : {}),
+      },
+    });
+    // A replaced/removed logo frees its quota and its stored file.
+    if (dto.logoUrl !== undefined && previousLogo && previousLogo !== dto.logoUrl) {
+      await releaseAsset(this.prisma, this.storage, restaurantId, previousLogo);
+    }
+    await this.cache.invalidate(PUBLIC_MENU_KEY(restaurant.slug));
+    return settings;
   }
 
   async update(restaurantId: string, dto: UpdateRestaurantDto) {

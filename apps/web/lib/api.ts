@@ -1,5 +1,14 @@
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api/v1';
 
+/** Origin of the API, where locally stored uploads are served in dev. */
+export const API_ORIGIN = API_URL.replace(/\/api\/v1\/?$/, '');
+
+/** Uploaded media come back as relative /uploads/... paths in dev. */
+export function mediaUrl(url: string | null | undefined): string | null {
+  if (!url) return null;
+  return url.startsWith('http') ? url : `${API_ORIGIN}${url}`;
+}
+
 export interface ApiError {
   statusCode: number;
   code: string;

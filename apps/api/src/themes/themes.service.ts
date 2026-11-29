@@ -4,6 +4,34 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CacheService, PUBLIC_MENU_KEY } from '../cache/cache.service';
 import { errors } from '../common/errors';
+import { checkMenuContrast, HEX_COLOR } from './contrast';
+import { isTemplateId, TEMPLATE_IDS } from './templates';
+
+const COLOR_KEYS = ['primaryColor', 'backgroundColor', 'textColor', 'cardColor', 'accentColor'] as const;
+
+/** Validated settings + readability warnings to surface to the owner. */
+function validateSettings(settings: Record<string, unknown>): string[] {
+  if (settings.template !== undefined && !isTemplateId(settings.template)) {
+    throw errors.badRequest(
+      'THEME_TEMPLATE_INVALID',
+      `Unknown template. Choose one of: ${TEMPLATE_IDS.join(', ')}`,
+    );
+  }
+  for (const key of COLOR_KEYS) {
+    const value = settings[key];
+    if (value !== undefined && (typeof value !== 'string' || !HEX_COLOR.test(value))) {
+      throw errors.badRequest('THEME_COLOR_INVALID', `${key} must be a hex color like #1a2b3c`);
+    }
+  }
+  const check = checkMenuContrast(settings as Record<(typeof COLOR_KEYS)[number], string>);
+  if (check.blocked) {
+    throw errors.badRequest(
+      'THEME_CONTRAST_BLOCKED',
+      'These colors make the menu text unreadable. Pick a text color with more contrast against the background.',
+    );
+  }
+  return check.warnings;
+}
 
 export class CreateThemeDto {
   @IsString() @MinLength(1) @MaxLength(80)
@@ -60,11 +88,12 @@ export class ThemesService {
   }
 
   async create(restaurantId: string, dto: CreateThemeDto) {
+    const warnings = validateSettings(dto.settings);
     const theme = await this.prisma.menuTheme.create({
       data: { restaurantId, name: dto.name, settings: dto.settings as Prisma.InputJsonValue },
     });
     await this.invalidate(restaurantId);
-    return theme;
+    return { ...theme, warnings };
   }
 
   async update(restaurantId: string, themeId: string, dto: UpdateThemeDto) {
@@ -72,6 +101,11 @@ export class ThemesService {
       where: { id: themeId, restaurantId },
     });
     if (!existing) throw errors.themeNotFound();
+    const merged =
+      dto.settings !== undefined
+        ? { ...(existing.settings as Record<string, unknown>), ...dto.settings }
+        : undefined;
+    const warnings = merged ? validateSettings(merged) : [];
     const updated = await this.prisma.menuTheme.update({
       where: { id: themeId },
       data: {
@@ -82,7 +116,7 @@ export class ThemesService {
       },
     });
     await this.invalidate(restaurantId);
-    return updated;
+    return { ...updated, warnings };
   }
 
   async remove(restaurantId: string, themeId: string) {

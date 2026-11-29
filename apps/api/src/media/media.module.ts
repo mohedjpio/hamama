@@ -16,5 +16,6 @@ function buildDriver(): StorageDriver {
 @Module({
   controllers: [MediaController],
   providers: [RestaurantGuard, { provide: STORAGE_DRIVER, useFactory: buildDriver }],
+  exports: [STORAGE_DRIVER],
 })
 export class MediaModule {}

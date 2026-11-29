@@ -130,6 +130,22 @@ model Restaurant {
   paymentTransactions PaymentTransaction[]
   menuEvents MenuEvent[]
   dailyAnalytics DailyAnalytics[]
+  mediaAssets MediaAsset[]
+}
+
+/// Tracks every uploaded file's byte size per restaurant so plan storage
+/// quotas (Plan.maxStorageMb) can be enforced at upload time.
+model MediaAsset {
+  id           String   @id @default(uuid()) @db.Uuid
+  restaurantId String   @db.Uuid
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  kind         String   // product, logo, other
+  url          String
+  bytes        Int
+  mimeType     String
+  createdAt    DateTime @default(now()) @db.Timestamptz
+
+  @@index([restaurantId])
 }
 
 model RestaurantMember {

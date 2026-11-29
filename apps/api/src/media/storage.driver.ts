@@ -7,6 +7,8 @@ export interface StoredFile {
 export interface StorageDriver {
   readonly name: string;
   store(input: { buffer: Buffer; mimeType: string; originalName: string }): Promise<StoredFile>;
+  /** Best-effort delete of a previously stored file. Optional. */
+  remove?(url: string): Promise<void>;
 }
 
 export const STORAGE_DRIVER = 'STORAGE_DRIVER';

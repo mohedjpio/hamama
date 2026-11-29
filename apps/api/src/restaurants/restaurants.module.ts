@@ -5,8 +5,10 @@ import { MembershipsController } from '../memberships/memberships.controller';
 import { MembershipsService } from '../memberships/memberships.service';
 import { RestaurantGuard } from '../common/guards/restaurant.guard';
 import { PlatformAdminGuard } from '../common/guards/platform-admin.guard';
+import { MediaModule } from '../media/media.module';
 
 @Module({
+  imports: [MediaModule],
   controllers: [RestaurantsController, MembershipsController],
   providers: [RestaurantsService, MembershipsService, RestaurantGuard, PlatformAdminGuard],
 })

@@ -1,0 +1,337 @@
+import { formatPrice } from '../../lib/format';
+import { mediaUrl } from '../../lib/api';
+import type { MenuTemplate } from '../../lib/templates';
+
+export interface PublicMenuData {
+  restaurant: { name: string; slug: string; currency: string; locale: string; logoUrl: string | null };
+  menu: {
+    name: string;
+    categories: Array<{
+      id: string; name: string; nameEn: string | null;
+      products: Array<{
+        id: string; name: string; nameEn: string | null;
+        description: string | null; descriptionEn: string | null;
+        basePrice: string; isAvailable: boolean;
+        images: Array<{ url: string; altText: string | null }>;
+        variants: Array<{ id: string; name: string; nameEn: string | null; price: string }>;
+        modifierGroups: Array<{
+          id: string; name: string; minSelections: number; maxSelections: number;
+          options: Array<{ id: string; name: string; priceAdjustment: string }>;
+        }>;
+      }>;
+    }>;
+  };
+}
+
+type Product = PublicMenuData['menu']['categories'][number]['products'][number];
+type Category = PublicMenuData['menu']['categories'][number];
+
+interface Ctx {
+  tpl: MenuTemplate;
+  isRtl: boolean;
+  currency: string;
+  locale: string;
+  colors: { bg: string; fg: string; card: string; accent: string };
+}
+
+function pName(p: Product, isRtl: boolean) { return isRtl ? p.name : p.nameEn ?? p.name; }
+function pDesc(p: Product, isRtl: boolean) { return isRtl ? p.description : p.descriptionEn ?? p.description; }
+function cName(c: Category, isRtl: boolean) { return isRtl ? c.name : c.nameEn ?? c.name; }
+
+function price(p: Product, ctx: Ctx) {
+  return formatPrice(p.basePrice, ctx.currency, ctx.locale);
+}
+
+function surfaceStyle(ctx: Ctx): React.CSSProperties {
+  const { surface, colors, radius } = { surface: ctx.tpl.surface, colors: ctx.colors, radius: ctx.tpl.radius };
+  const base: React.CSSProperties = { background: colors.card, borderRadius: radius };
+  if (surface === 'shadow') return { ...base, boxShadow: '0 1px 3px rgba(0,0,0,0.08)' };
+  if (surface === 'bordered') return { ...base, border: `1.5px solid ${ctx.colors.accent}33` };
+  if (surface === 'flat') return base;
+  return {}; // none
+}
+
+/** Placeholder tile when a photo-led layout has no photo: initial on tint. */
+function LetterTile({ name, ctx, style }: { name: string; ctx: Ctx; style?: React.CSSProperties }) {
+  return (
+    <div aria-hidden style={{
+      background: `${ctx.colors.accent}1f`, color: ctx.colors.accent,
+      display: 'flex', alignItems: 'center', justifyContent: 'center',
+      fontWeight: 800, fontSize: '1.6rem', flexShrink: 0, ...style,
+    }}>
+      {name.trim().charAt(0)}
+    </div>
+  );
+}
+
+function Thumb({ p, ctx, size }: { p: Product; ctx: Ctx; size: number }) {
+  const img = mediaUrl(p.images[0]?.url);
+  if (!img) return <LetterTile name={pName(p, ctx.isRtl)} ctx={ctx} style={{ width: size, height: size, borderRadius: Math.min(12, size / 5) }} />;
+  return (
+    <img src={img} alt={p.images[0].altText ?? pName(p, ctx.isRtl)} width={size} height={size}
+      style={{ borderRadius: Math.min(12, size / 5), objectFit: 'cover', flexShrink: 0 }} />
+  );
+}
+
+function Extras({ p, ctx }: { p: Product; ctx: Ctx }) {
+  return (
+    <>
+      {p.variants.length > 0 && (
+        <ul style={{ listStyle: 'none', marginTop: '0.5rem', fontSize: '0.88rem', display: 'grid', gap: '0.2rem' }}>
+          {p.variants.map((v) => (
+            <li key={v.id} style={{ display: 'flex', justifyContent: 'space-between', opacity: 0.9 }}>
+              <span>{ctx.isRtl ? v.name : v.nameEn ?? v.name}</span>
+              <span style={{ fontWeight: 600 }}>{formatPrice(v.price, ctx.currency, ctx.locale)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {p.modifierGroups.map((g) => (
+        <div key={g.id} style={{ marginTop: '0.45rem', fontSize: '0.84rem', opacity: 0.8 }}>
+          <span style={{ fontWeight: 700 }}>{g.name}: </span>
+          {g.options.map((o) => o.name).join(ctx.isRtl ? '، ' : ', ')}
+        </div>
+      ))}
+    </>
+  );
+}
+
+/* ---------------- Layouts ---------------- */
+
+function ListItem({ p, ctx }: { p: Product; ctx: Ctx }) {
+  return (
+    <article style={{ ...surfaceStyle(ctx), padding: '1rem', display: 'flex', gap: '0.95rem', alignItems: 'flex-start' }}>
+      <Thumb p={p} ctx={ctx} size={84} />
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.6rem', alignItems: 'baseline' }}>
+          <h3 style={{ fontSize: '1.02rem', fontWeight: ctx.tpl.nameWeight }}>{pName(p, ctx.isRtl)}</h3>
+          <strong style={{ color: ctx.colors.accent, whiteSpace: 'nowrap' }}>{price(p, ctx)}</strong>
+        </div>
+        {pDesc(p, ctx.isRtl) && <p style={{ fontSize: '0.88rem', opacity: 0.72, marginTop: '0.25rem', lineHeight: 1.6 }}>{pDesc(p, ctx.isRtl)}</p>}
+        <Extras p={p} ctx={ctx} />
+      </div>
+    </article>
+  );
+}
+
+function GridItem({ p, ctx }: { p: Product; ctx: Ctx }) {
+  const img = mediaUrl(p.images[0]?.url);
+  return (
+    <article style={{ ...surfaceStyle(ctx), overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+      {img
+        ? <img src={img} alt={p.images[0].altText ?? pName(p, ctx.isRtl)} style={{ width: '100%', aspectRatio: '4/3', objectFit: 'cover' }} />
+        : <LetterTile name={pName(p, ctx.isRtl)} ctx={ctx} style={{ width: '100%', aspectRatio: '4/3' }} />}
+      <div style={{ padding: '0.8rem' }}>
+        <h3 style={{ fontSize: '0.95rem', fontWeight: ctx.tpl.nameWeight }}>{pName(p, ctx.isRtl)}</h3>
+        {pDesc(p, ctx.isRtl) && <p style={{ fontSize: '0.8rem', opacity: 0.7, marginTop: '0.2rem', lineHeight: 1.55, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{pDesc(p, ctx.isRtl)}</p>}
+        <strong style={{ color: ctx.colors.accent, display: 'block', marginTop: '0.45rem' }}>{price(p, ctx)}</strong>
+      </div>
+    </article>
+  );
+}
+
+function CompactItem({ p, ctx }: { p: Product; ctx: Ctx }) {
+  return (
+    <article style={{ padding: '0.55rem 0' }}>
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.5rem' }}>
+        <h3 style={{ fontSize: '0.98rem', fontWeight: ctx.tpl.nameWeight }}>{pName(p, ctx.isRtl)}</h3>
+        <span aria-hidden style={{ flex: 1, borderBottom: `2px dotted ${ctx.colors.fg}44`, transform: 'translateY(-3px)' }} />
+        <strong style={{ color: ctx.colors.accent, whiteSpace: 'nowrap' }}>{price(p, ctx)}</strong>
+      </div>
+      {pDesc(p, ctx.isRtl) && <p style={{ fontSize: '0.82rem', opacity: 0.68, marginTop: '0.15rem', lineHeight: 1.55 }}>{pDesc(p, ctx.isRtl)}</p>}
+    </article>
+  );
+}
+
+function HeroItem({ p, ctx }: { p: Product; ctx: Ctx }) {
+  const img = mediaUrl(p.images[0]?.url);
+  return (
+    <article style={{ ...surfaceStyle(ctx), overflow: 'hidden' }}>
+      {img
+        ? <img src={img} alt={p.images[0].altText ?? pName(p, ctx.isRtl)} style={{ width: '100%', aspectRatio: '16/9', objectFit: 'cover' }} />
+        : <LetterTile name={pName(p, ctx.isRtl)} ctx={ctx} style={{ width: '100%', aspectRatio: '16/9', fontSize: '2.4rem' }} />}
+      <div style={{ padding: '1rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.6rem', alignItems: 'baseline' }}>
+          <h3 style={{ fontSize: '1.1rem', fontWeight: ctx.tpl.nameWeight }}>{pName(p, ctx.isRtl)}</h3>
+          <strong style={{ color: ctx.colors.accent, whiteSpace: 'nowrap', fontSize: '1.05rem' }}>{price(p, ctx)}</strong>
+        </div>
+        {pDesc(p, ctx.isRtl) && <p style={{ fontSize: '0.88rem', opacity: 0.72, marginTop: '0.3rem', lineHeight: 1.6 }}>{pDesc(p, ctx.isRtl)}</p>}
+        <Extras p={p} ctx={ctx} />
+      </div>
+    </article>
+  );
+}
+
+function ElegantItem({ p, ctx }: { p: Product; ctx: Ctx }) {
+  return (
+    <article style={{ textAlign: 'center', padding: '0.9rem 0' }}>
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.6rem' }}>
+        <h3 style={{ fontSize: '1.02rem', fontWeight: ctx.tpl.nameWeight }}>{pName(p, ctx.isRtl)}</h3>
+        <span aria-hidden style={{ flex: 1, borderBottom: `1px dotted ${ctx.colors.accent}88`, transform: 'translateY(-4px)' }} />
+        <strong style={{ color: ctx.colors.accent, whiteSpace: 'nowrap' }}>{price(p, ctx)}</strong>
+      </div>
+      {pDesc(p, ctx.isRtl) && <p style={{ fontSize: '0.84rem', opacity: 0.7, marginTop: '0.2rem', lineHeight: 1.6, maxWidth: 420, marginInline: 'auto' }}>{pDesc(p, ctx.isRtl)}</p>}
+    </article>
+  );
+}
+
+function BoardItem({ p, ctx }: { p: Product; ctx: Ctx }) {
+  return (
+    <article style={{ ...surfaceStyle(ctx), padding: '0.9rem 1rem', borderStyle: 'dashed' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.6rem', alignItems: 'baseline' }}>
+        <h3 style={{ fontSize: '1rem', fontWeight: ctx.tpl.nameWeight }}>{pName(p, ctx.isRtl)}</h3>
+        <strong style={{ color: ctx.colors.accent, whiteSpace: 'nowrap' }}>{price(p, ctx)}</strong>
+      </div>
+      {pDesc(p, ctx.isRtl) && <p style={{ fontSize: '0.84rem', opacity: 0.75, marginTop: '0.2rem', lineHeight: 1.55 }}>{pDesc(p, ctx.isRtl)}</p>}
+    </article>
+  );
+}
+
+function MagazineItem({ p, ctx, flip }: { p: Product; ctx: Ctx; flip: boolean }) {
+  const img = mediaUrl(p.images[0]?.url);
+  const visual = img
+    ? <img src={img} alt={p.images[0].altText ?? pName(p, ctx.isRtl)} width={104} height={104} style={{ borderRadius: ctx.tpl.radius, objectFit: 'cover', flexShrink: 0 }} />
+    : <LetterTile name={pName(p, ctx.isRtl)} ctx={ctx} style={{ width: 104, height: 104, borderRadius: ctx.tpl.radius }} />;
+  return (
+    <article style={{ ...surfaceStyle(ctx), padding: '0.9rem', display: 'flex', gap: '0.9rem', flexDirection: flip ? 'row-reverse' : 'row' }}>
+      {visual}
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <h3 style={{ fontSize: '1rem', fontWeight: ctx.tpl.nameWeight }}>{pName(p, ctx.isRtl)}</h3>
+        {pDesc(p, ctx.isRtl) && <p style={{ fontSize: '0.84rem', opacity: 0.72, marginTop: '0.2rem', lineHeight: 1.55 }}>{pDesc(p, ctx.isRtl)}</p>}
+        <strong style={{ color: ctx.colors.accent, display: 'block', marginTop: '0.35rem' }}>{price(p, ctx)}</strong>
+      </div>
+    </article>
+  );
+}
+
+function BistroItem({ p, ctx }: { p: Product; ctx: Ctx }) {
+  return (
+    <article style={{ padding: '0.7rem 0', borderBottom: `1px solid ${ctx.colors.fg}18` }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.6rem', alignItems: 'baseline' }}>
+        <h3 style={{ fontSize: '0.98rem', fontWeight: ctx.tpl.nameWeight }}>{pName(p, ctx.isRtl)}</h3>
+        <strong style={{ color: ctx.colors.accent, whiteSpace: 'nowrap' }}>{price(p, ctx)}</strong>
+      </div>
+      {pDesc(p, ctx.isRtl) && <p style={{ fontSize: '0.82rem', opacity: 0.68, marginTop: '0.15rem', lineHeight: 1.5 }}>{pDesc(p, ctx.isRtl)}</p>}
+    </article>
+  );
+}
+
+function MinimalItem({ p, ctx }: { p: Product; ctx: Ctx }) {
+  return (
+    <article style={{ padding: '1rem 0', borderBottom: `1px solid ${ctx.colors.fg}14`, display: 'flex', gap: '0.8rem', alignItems: 'center' }}>
+      <Thumb p={p} ctx={ctx} size={56} />
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.6rem', alignItems: 'baseline' }}>
+          <h3 style={{ fontSize: '0.98rem', fontWeight: ctx.tpl.nameWeight }}>{pName(p, ctx.isRtl)}</h3>
+          <strong style={{ color: ctx.colors.accent, whiteSpace: 'nowrap' }}>{price(p, ctx)}</strong>
+        </div>
+        {pDesc(p, ctx.isRtl) && <p style={{ fontSize: '0.82rem', opacity: 0.66, marginTop: '0.1rem', lineHeight: 1.5 }}>{pDesc(p, ctx.isRtl)}</p>}
+      </div>
+    </article>
+  );
+}
+
+/* ---------------- Sections ---------------- */
+
+function CategoryHeader({ c, ctx }: { c: Category; ctx: Ctx }) {
+  const name = cName(c, ctx.isRtl);
+  if (ctx.tpl.header === 'ornate') {
+    return (
+      <h2 style={{ textAlign: 'center', fontSize: '1.25rem', fontWeight: 700, margin: '2.4rem 0 1rem', color: ctx.colors.accent }}>
+        <span aria-hidden style={{ marginInlineEnd: '0.6rem' }}>◆</span>
+        {name}
+        <span aria-hidden style={{ marginInlineStart: '0.6rem' }}>◆</span>
+      </h2>
+    );
+  }
+  if (ctx.tpl.header === 'minimal') {
+    return <h2 style={{ fontSize: '0.85rem', fontWeight: 700, letterSpacing: ctx.isRtl ? 0 : '0.08em', textTransform: ctx.isRtl ? 'none' : 'uppercase', opacity: 0.6, margin: '1.8rem 0 0.4rem' }}>{name}</h2>;
+  }
+  if (ctx.tpl.header === 'banner') {
+    return (
+      <h2 style={{
+        background: ctx.colors.accent, color: ctx.colors.bg, fontSize: '1.05rem', fontWeight: 700,
+        padding: '0.5rem 1rem', borderRadius: ctx.tpl.radius, margin: '1.8rem 0 0.9rem',
+      }}>{name}</h2>
+    );
+  }
+  return (
+    <h2 style={{ fontSize: '1.15rem', fontWeight: 800, margin: '2rem 0 0.9rem', display: 'flex', alignItems: 'center', gap: '0.7rem' }}>
+      <span style={{ width: 26, height: 3, background: ctx.colors.accent, borderRadius: 2, display: 'inline-block' }} />
+      {name}
+    </h2>
+  );
+}
+
+function Items({ c, ctx }: { c: Category; ctx: Ctx }) {
+  const layout = ctx.tpl.layout;
+  if (layout === 'grid') {
+    return (
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '0.8rem' }}>
+        {c.products.map((p) => <GridItem key={p.id} p={p} ctx={ctx} />)}
+      </div>
+    );
+  }
+  return (
+    <div style={{ display: 'grid', gap: layout === 'compact' || layout === 'bistro' || layout === 'minimal' || layout === 'elegant' ? 0 : '0.85rem' }}>
+      {c.products.map((p, i) => {
+        switch (layout) {
+          case 'compact': return <CompactItem key={p.id} p={p} ctx={ctx} />;
+          case 'hero': return <HeroItem key={p.id} p={p} ctx={ctx} />;
+          case 'elegant': return <ElegantItem key={p.id} p={p} ctx={ctx} />;
+          case 'board': return <BoardItem key={p.id} p={p} ctx={ctx} />;
+          case 'magazine': return <MagazineItem key={p.id} p={p} ctx={ctx} flip={i % 2 === 1} />;
+          case 'bistro': return <BistroItem key={p.id} p={p} ctx={ctx} />;
+          case 'minimal': return <MinimalItem key={p.id} p={p} ctx={ctx} />;
+          default: return <ListItem key={p.id} p={p} ctx={ctx} />;
+        }
+      })}
+    </div>
+  );
+}
+
+/* ---------------- Page ---------------- */
+
+export function MenuRenderer({ data, tpl, colors }: {
+  data: PublicMenuData;
+  tpl: MenuTemplate;
+  colors: { bg: string; fg: string; card: string; accent: string };
+}) {
+  const { restaurant, menu } = data;
+  const isRtl = restaurant.locale === 'ar';
+  const ctx: Ctx = { tpl, isRtl, currency: restaurant.currency, locale: restaurant.locale, colors };
+  const logo = mediaUrl(restaurant.logoUrl);
+  const ornate = tpl.header === 'ornate';
+
+  return (
+    <div dir={isRtl ? 'rtl' : 'ltr'} lang={restaurant.locale} style={{
+      background: colors.bg, color: colors.fg, minHeight: '100vh',
+    }}>
+      <div style={{ maxWidth: 640, margin: '0 auto', padding: '2rem 1rem 4rem' }}>
+        <header style={{ textAlign: 'center', marginBottom: '1.5rem' }}>
+          {logo && (
+            <img src={logo} alt={restaurant.name} width={76} height={76}
+              style={{
+                borderRadius: ornate ? tpl.radius : '50%', objectFit: 'cover',
+                border: `3px solid ${colors.card === colors.bg ? colors.accent + '55' : colors.card}`,
+                boxShadow: tpl.surface === 'shadow' ? '0 2px 10px rgba(0,0,0,0.12)' : undefined,
+              }} />
+          )}
+          <h1 style={{ fontSize: '1.7rem', fontWeight: 800, marginTop: logo ? '0.6rem' : 0 }}>{restaurant.name}</h1>
+          <p style={{ color: colors.accent, fontWeight: 700, marginTop: '0.15rem' }}>{menu.name}</p>
+        </header>
+
+        {menu.categories.map((c) => (
+          <section key={c.id}>
+            <CategoryHeader c={c} ctx={ctx} />
+            <Items c={c} ctx={ctx} />
+          </section>
+        ))}
+
+        <footer style={{ textAlign: 'center', fontSize: '0.78rem', opacity: 0.55, marginTop: '2.5rem' }}>
+          Powered by MenuSaaS
+        </footer>
+      </div>
+    </div>
+  );
+}

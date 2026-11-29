@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { errors } from '../common/errors';
 import { extensionFor, MAX_UPLOAD_BYTES, StorageDriver, StoredFile } from './storage.driver';
@@ -47,5 +47,13 @@ export class LocalStorageDriver implements StorageDriver {
     }
     await writeFile(fullPath, input.buffer);
     return { url: `/uploads/${filename}`, bytes: input.buffer.length, mimeType: input.mimeType };
+  }
+
+  async remove(url: string): Promise<void> {
+    // Accept only the flat /uploads/<uuid>.<ext> shape this driver produces.
+    const filename = path.basename(url);
+    const fullPath = path.join(this.dir, filename);
+    if (!path.resolve(fullPath).startsWith(path.resolve(this.dir))) return;
+    await unlink(fullPath).catch(() => undefined);
   }
 }

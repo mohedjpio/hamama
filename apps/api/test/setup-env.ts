@@ -12,3 +12,4 @@ process.env.PAYMOB_API_KEY = 'test-paymob-api-key';
 process.env.PAYMOB_PUBLIC_KEY = 'test-paymob-public-key';
 process.env.PAYMOB_HMAC_SECRET = 'test-paymob-hmac-secret';
 process.env.PAYMOB_INTEGRATION_ID = '12345';
+process.env.UPLOAD_DIR = process.env.UPLOAD_DIR ?? `${process.env.TMPDIR ?? '/tmp'}/menusaas-test-uploads`;
