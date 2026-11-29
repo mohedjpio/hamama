@@ -49,3 +49,13 @@ best-effort: Twilio outages never fail order operations.
   an approved sender; the sandbox only reaches opted-in numbers.
 - Resend: API call shape is unit-tested; real delivery needs the verified domain.
 - Cloudinary: upload/delete driver tested locally; real delivery needs an account.
+
+## Infrastructure (compose)
+- `DB_OWNER_PASSWORD` — password for the Postgres owner role (compose db service)
+- `TRUST_PROXY` — proxy hop count (1 behind a single load balancer); lets rate
+  limits and auth audit logs see real client IPs
+- `NEXT_PUBLIC_API_URL` / `NEXT_PUBLIC_API_ORIGIN` — baked into the web bundle
+  at build time; changing them means rebuilding the web image
+
+## Verify after deploy
+`BASE_URL=https://<api-host> node scripts/smoke.mjs` — full checklist in docs/DEPLOY.md.

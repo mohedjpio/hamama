@@ -80,9 +80,9 @@ await step('POST menu publish', async () => {
 let productId;
 await step('GET public menu by slug', async () => {
   const r = await req('GET', `/public/menus/${restaurant.slug}`);
-  productId = r.categories?.[0]?.products?.[0]?.id;
+  productId = r.menu?.categories?.[0]?.products?.[0]?.id;
   if (!productId) throw new Error('no product visible on the public menu');
-  return `slug=${r.slug}`;
+  return `slug=${r.restaurant?.slug}`;
 });
 
 await step('POST public order', async () => {

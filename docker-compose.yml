@@ -1,0 +1,89 @@
+# Reference production stack: Postgres + migrations + API + web.
+# Copy .env.example to .env, fill every value marked REQUIRED-IN-PROD, then:
+#   docker compose up --build -d
+# NOT verified live in the build sandbox (no docker binary): scripts/smoke.mjs
+# against a production-mode boot is the verified equivalent of this flow.
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: menusaas
+      POSTGRES_USER: menusaas_owner
+      POSTGRES_PASSWORD: ${DB_OWNER_PASSWORD:?set in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U menusaas_owner -d menusaas"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # One-off: applies migrations (incl. the RLS role), rotates the app-role
+  # password, seeds plan rows. Re-run on every deploy that adds migrations.
+  migrate:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://menusaas_owner:${DB_OWNER_PASSWORD:?}@db:5432/menusaas
+      APP_ROLE_PASSWORD: ${APP_ROLE_PASSWORD:?}
+    command: >
+      sh -c "npx prisma migrate deploy --schema apps/api/prisma/schema.prisma
+      && node scripts/set-app-role-password.mjs
+      && npm run db:seed --workspace apps/api"
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      NODE_ENV: production
+      API_PORT: "3001"
+      DATABASE_URL: postgresql://menusaas_owner:${DB_OWNER_PASSWORD:?}@db:5432/menusaas
+      APP_DATABASE_URL: postgresql://menusaas_app:${APP_ROLE_PASSWORD:?}@db:5432/menusaas
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?}
+      CORS_ORIGINS: ${CORS_ORIGINS:?}
+      WEB_BASE_URL: ${WEB_BASE_URL:?}
+      TRUST_PROXY: ${TRUST_PROXY:-1}
+      REDIS_URL: ${REDIS_URL:-}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME:-}
+      CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY:-}
+      CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET:-}
+      PAYMOB_API_KEY: ${PAYMOB_API_KEY:-}
+      PAYMOB_PUBLIC_KEY: ${PAYMOB_PUBLIC_KEY:-}
+      PAYMOB_HMAC_SECRET: ${PAYMOB_HMAC_SECRET:-}
+      PAYMOB_INTEGRATION_ID: ${PAYMOB_INTEGRATION_ID:-}
+      TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}
+      TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-}
+      TWILIO_WHATSAPP_FROM: ${TWILIO_WHATSAPP_FROM:-}
+      TWILIO_SMS_FROM: ${TWILIO_SMS_FROM:-}
+    ports:
+      - "3001:3001"
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:?}
+        NEXT_PUBLIC_API_ORIGIN: ${NEXT_PUBLIC_API_ORIGIN:?}
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_started
+    ports:
+      - "3000:3000"
+
+volumes:
+  pgdata:

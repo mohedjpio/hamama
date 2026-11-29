@@ -17,7 +17,13 @@ BEGIN
 END
 $$;
 
-GRANT CONNECT ON DATABASE menusaas TO menusaas_app;
+-- Database name is resolved at apply time, not hardcoded, so the migration
+-- works on any database (prod name need not be "menusaas").
+DO $$
+BEGIN
+  EXECUTE format('GRANT CONNECT ON DATABASE %I TO menusaas_app', current_database());
+END
+$$;
 GRANT USAGE ON SCHEMA public TO menusaas_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO menusaas_app;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO menusaas_app;
