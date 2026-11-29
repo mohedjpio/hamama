@@ -19,7 +19,7 @@ export default function Page() {
       <Nav />
       <main className="container">
         <h1>المميزات</h1>
-        <p className="lead">كل ما يحتاجه مطعمك لمنيو رقمي يشتغل من أول يوم.</p>
+        <p className="lead">كل ما يحتاجه مطعمك لمنيو رقمي يشتغل من أول يوم</p>
         <div className="grid-3" style={{ marginTop: '2.5rem' }}>
           {items.map((f) => (
             <div className="card" key={f.t}>

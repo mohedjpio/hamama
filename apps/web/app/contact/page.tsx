@@ -7,7 +7,7 @@ export default function Page() {
       <Nav />
       <main className="container" style={{ maxWidth: 640 }}>
         <h1>تواصل معنا</h1>
-        <p className="lead">نسرد عادة خلال يوم عمل واحد.</p>
+        <p className="lead">نسرد عادة خلال يوم عمل واحد</p>
         <div className="card" style={{ marginTop: '2rem', display: 'grid', gap: '1rem' }}>
           <div>
             <h3>البريد الإلكتروني</h3>
