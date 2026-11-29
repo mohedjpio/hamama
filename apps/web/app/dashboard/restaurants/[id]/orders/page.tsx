@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Nav from '../../../../../components/Nav';
-import { apiFetch } from '../../../../../lib/api';
+import { API_URL, apiFetch } from '../../../../../lib/api';
 import { formatPrice } from '../../../../../lib/format';
 import { useI18n } from '../../../../../components/I18n';
 
@@ -51,6 +51,8 @@ export default function OrdersPage() {
   const [filter, setFilter] = useState<Status | 'ALL'>('ALL');
   const [error, setError] = useState('');
   const [busyId, setBusyId] = useState('');
+  const [live, setLive] = useState(false);
+  const [toast, setToast] = useState('');
 
   const load = useCallback(async () => {
     try {
@@ -66,6 +68,68 @@ export default function OrdersPage() {
   }, [filter, restaurantId, router]);
 
   useEffect(() => { void load(); }, [load]);
+  // Live order push: SSE stream (fetch reader, since EventSource cannot send
+  // the Authorization header). On a new order: chime, toast, reload. The 20s
+  // poll below stays as the fallback if the stream drops.
+  useEffect(() => {
+    const ctrl = new AbortController();
+    let toastTimer: ReturnType<typeof setTimeout> | undefined;
+    const chime = () => {
+      try {
+        const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+        if (!Ctx) return;
+        const ctx = new Ctx();
+        const notes = [880, 1174.66];
+        notes.forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine'; osc.frequency.value = freq;
+          gain.gain.setValueAtTime(0.0001, ctx.currentTime + i * 0.18);
+          gain.gain.exponentialRampToValueAtTime(0.25, ctx.currentTime + i * 0.18 + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + i * 0.18 + 0.5);
+          osc.connect(gain).connect(ctx.destination);
+          osc.start(ctx.currentTime + i * 0.18); osc.stop(ctx.currentTime + i * 0.18 + 0.55);
+        });
+        setTimeout(() => void ctx.close(), 1500);
+      } catch { /* audio blocked until a user gesture - toast still shows */ }
+    };
+    (async () => {
+      try {
+        const res = await fetch(`${API_URL}/restaurants/${restaurantId}/orders/stream`, {
+          headers: { authorization: `Bearer ${token()}` }, signal: ctrl.signal,
+        });
+        if (!res.ok || !res.body) return;
+        setLive(true);
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buf = '';
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buf += decoder.decode(value, { stream: true });
+          let sep: number;
+          while ((sep = buf.indexOf('\n\n')) >= 0) {
+            const chunk = buf.slice(0, sep); buf = buf.slice(sep + 2);
+            const dataLine = chunk.split('\n').find((l) => l.startsWith('data:'));
+            if (!dataLine || !chunk.includes('event: new-order')) continue;
+            try {
+              const evt = JSON.parse(dataLine.slice(5).trim()) as { orderNumber?: number; customerName?: string };
+              if (!evt.orderNumber) continue;
+              chime();
+              setToast(`${t('orders.newOrderFrom')} ${evt.customerName ?? ''} · #${evt.orderNumber}`.trim());
+              clearTimeout(toastTimer);
+              toastTimer = setTimeout(() => setToast(''), 8000);
+              void load();
+            } catch { /* malformed event - ignore */ }
+          }
+        }
+      } catch { /* aborted on unmount, or stream failed - polling covers us */ }
+      finally { setLive(false); }
+    })();
+    return () => { ctrl.abort(); clearTimeout(toastTimer); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [restaurantId]);
+
   // Poll for new orders every 20s; paused when the tab is hidden.
   useEffect(() => {
     const id = setInterval(() => { if (!document.hidden) void load(); }, 20000);
@@ -94,6 +158,11 @@ export default function OrdersPage() {
   return (
     <>
       <Nav />
+      {toast && (
+        <div role="status" style={{ position: 'fixed', top: '4rem', insetInline: 0, marginInline: 'auto', width: 'fit-content', maxWidth: '92vw', background: '#15803d', color: '#fff', padding: '0.6rem 1.1rem', borderRadius: 12, fontWeight: 700, boxShadow: '0 8px 24px rgba(0,0,0,0.18)', zIndex: 60 }}>
+          {toast}
+        </div>
+      )}
       <main style={{ maxWidth: 760, margin: '0 auto', padding: '1.2rem 1rem 4rem' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.8rem', flexWrap: 'wrap' }}>
           <h1 style={{ fontSize: '1.4rem', fontWeight: 800 }}>
@@ -104,7 +173,13 @@ export default function OrdersPage() {
               </span>
             )}
           </h1>
-          <div style={{ display: 'flex', gap: '0.5rem' }}>
+          <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+            {live && (
+              <span title={t('orders.live')} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.78rem', color: '#15803d', fontWeight: 700 }}>
+                <span style={{ width: 8, height: 8, borderRadius: 999, background: '#16a34a', display: 'inline-block' }} />
+                {t('orders.live')}
+              </span>
+            )}
             <button type="button" onClick={() => void load()} style={ghostBtn}>{t('orders.refresh')}</button>
             <a href={`/dashboard/restaurants/${restaurantId}`} style={{ ...ghostBtn, textDecoration: 'none' }}>{t('orders.backToBuilder')}</a>
           </div>

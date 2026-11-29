@@ -1,6 +1,7 @@
 import {
-  Body, Controller, Get, Param, ParseIntPipe, ParseUUIDPipe, Patch, Post, Query, UseGuards,
+  Body, Controller, Get, MessageEvent, Param, ParseIntPipe, ParseUUIDPipe, Patch, Post, Query, Sse, UseGuards,
 } from '@nestjs/common';
+import { Observable } from 'rxjs';
 import { RestaurantRole } from '@prisma/client';
 import { OrdersService } from './orders.service';
 import { PublicOrdersService } from './public-orders.service';
@@ -8,13 +9,40 @@ import {
   CreateOrderDto, ListOrdersQueryDto, UpdateOrderStatusDto,
 } from './dto/orders.dto';
 import { RestaurantGuard } from '../common/guards/restaurant.guard';
+import { OrderEventsService } from './order-events.service';
 import { CurrentMembership, MembershipInfo, Public, RestaurantRoles } from '../common/decorators';
 import { Ip } from '@nestjs/common';
 
 @Controller('restaurants/:restaurantId/orders')
 @UseGuards(RestaurantGuard)
 export class OrdersController {
-  constructor(private readonly orders: OrdersService) {}
+  constructor(
+    private readonly orders: OrdersService,
+    private readonly orderEvents: OrderEventsService,
+  ) {}
+
+  /**
+   * Server-sent events: pushes `new-order` (data = NewOrderEvent) the moment a
+   * customer order commits, plus a `ping` every 25s so proxies keep the line
+   * open. STAFF and up. The dashboard reads it with fetch + Authorization,
+   * since EventSource cannot send headers.
+   */
+  @Sse('stream')
+  @RestaurantRoles(RestaurantRole.STAFF)
+  stream(@CurrentMembership() m: MembershipInfo): Observable<MessageEvent> {
+    return new Observable<MessageEvent>((subscriber) => {
+      const unsubscribe = this.orderEvents.subscribe(m.restaurantId, (event) => {
+        subscriber.next({ type: 'new-order', data: event } as MessageEvent);
+      });
+      const heartbeat = setInterval(() => {
+        subscriber.next({ type: 'ping', data: { ts: Date.now() } } as MessageEvent);
+      }, 25000);
+      return () => {
+        unsubscribe();
+        clearInterval(heartbeat);
+      };
+    });
+  }
 
   @Get()
   @RestaurantRoles(RestaurantRole.STAFF)

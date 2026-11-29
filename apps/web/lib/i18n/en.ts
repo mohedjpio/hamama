@@ -186,6 +186,7 @@ export default {
     confirm: 'Confirm', prepare: 'Start preparing', ready: 'Ready', complete: 'Delivered', cancel: 'Cancel',
     notes: 'Customer notes', items: 'Items', minutesAgo: 'min', hoursAgo: 'h', now: 'now',
     newBadge: 'new', call: 'Call', total: 'Total',
+    newOrder: 'New order', live: 'Live', newOrderFrom: 'New order from',
   },
   menu: {
     poweredBy: 'Powered by MenuSaaS', menuOf: 'Menu',

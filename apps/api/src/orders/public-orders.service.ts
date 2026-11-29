@@ -4,6 +4,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { RateLimitService } from '../common/rate-limit/rate-limit.service';
 import { errors } from '../common/errors';
 import { CreateOrderDto } from './dto/orders.dto';
+import { OrderEventsService } from './order-events.service';
 
 /** Same rule as billing/public-menu: only these keep a restaurant online. */
 const USABLE: SubscriptionStatus[] = ['TRIAL', 'ACTIVE', 'PAST_DUE'];
@@ -30,6 +31,7 @@ export class PublicOrdersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly rateLimit: RateLimitService,
+    private readonly orderEvents: OrderEventsService,
   ) {}
 
   private async onlineRestaurant(slug: string) {
@@ -175,6 +177,17 @@ export class PublicOrdersService {
     // Analytics hook: an order event, aggregated like views/scans.
     await this.prisma.menuEvent.create({
       data: { restaurantId: restaurant.id, type: 'order' },
+    });
+
+    // Live push to any dashboard listening on the orders stream.
+    this.orderEvents.publishNewOrder({
+      restaurantId: restaurant.id,
+      orderNumber: order.orderNumber,
+      total: String(order.total),
+      currency: order.currency,
+      customerName: dto.customerName.trim(),
+      type: dto.type,
+      createdAt: order.createdAt.toISOString(),
     });
 
     return {

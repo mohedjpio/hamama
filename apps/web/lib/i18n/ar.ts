@@ -186,6 +186,7 @@ export default {
     confirm: 'تأكيد', prepare: 'بدء التحضير', ready: 'جاهز', complete: 'تم التسليم', cancel: 'إلغاء',
     notes: 'ملاحظات العميل', items: 'الطلبات', minutesAgo: 'دقيقة', hoursAgo: 'ساعة', now: 'دلوقتي',
     newBadge: 'جديد', call: 'اتصل', total: 'الإجمالي',
+    newOrder: 'طلب جديد', live: 'مباشر', newOrderFrom: 'طلب جديد من',
   },
   menu: {
     poweredBy: 'Powered by MenuSaaS', menuOf: 'المنيو',
