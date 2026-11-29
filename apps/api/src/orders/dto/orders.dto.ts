@@ -62,11 +62,24 @@ export class CreateOrderDto {
   deliveryZoneId?: string;
 }
 
-const ORDER_STATUSES: OrderStatus[] = ['NEW', 'CONFIRMED', 'PREPARING', 'READY', 'COMPLETED', 'CANCELLED'];
+const ORDER_STATUSES: OrderStatus[] = ['NEW', 'CONFIRMED', 'PREPARING', 'READY', 'OUT_FOR_DELIVERY', 'COMPLETED', 'CANCELLED'];
 
 export class UpdateOrderStatusDto {
   @IsIn(ORDER_STATUSES)
   status!: OrderStatus;
+}
+
+export class UpdateCourierDto {
+  @IsOptional()
+  @IsString()
+  @Length(2, 60)
+  name?: string;
+
+  // Loose shape; digits are counted after normalization in the service.
+  @IsOptional()
+  @IsString()
+  @Matches(/^\+?[0-9][0-9\s()-]{6,22}$/)
+  phone?: string;
 }
 
 export class ListOrdersQueryDto {

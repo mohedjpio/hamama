@@ -240,6 +240,7 @@ export class PublicOrdersService {
       where: { restaurantId: restaurant.id, orderNumber, customerPhone: phone },
       select: {
         orderNumber: true, status: true, type: true, total: true, currency: true, createdAt: true,
+        subtotal: true, deliveryFee: true, deliveryZone: true, courierName: true, courierPhone: true,
         items: {
           select: { productName: true, variantName: true, quantity: true, lineTotal: true, modifiers: true },
         },
@@ -247,6 +248,11 @@ export class PublicOrdersService {
     });
     // Same response whether the number is wrong or the phone is: no oracle.
     if (!order) throw errors.orderNotFound();
+    // Courier contact is exposed only while the order is out for delivery;
+    // before and after that the customer has no reason to see it.
+    if (order.status !== 'OUT_FOR_DELIVERY') {
+      return { ...order, courierName: null, courierPhone: null };
+    }
     return order;
   }
 }

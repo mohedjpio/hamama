@@ -604,32 +604,103 @@ function primaryBtn(colors: Props['colors']): React.CSSProperties {
 
 const STATUS_KEYS = ['NEW', 'CONFIRMED', 'PREPARING', 'READY', 'COMPLETED', 'CANCELLED'] as const;
 
+interface OrderLookup {
+  status: string; type: 'DELIVERY' | 'PICKUP';
+  courierName: string | null; courierPhone: string | null;
+}
+
 export function OrderStatus({ slug, orderNumber, phone, lang, colors }: {
   slug: string; orderNumber: number; phone: string; lang: string; colors: Props['colors'];
 }) {
-  const [status, setStatus] = useState<string | null>(null);
+  const [order, setOrder] = useState<OrderLookup | null>(null);
   const [loading, setLoading] = useState(false);
 
   const refresh = async () => {
     setLoading(true);
     try {
       const res = await fetch(`${API_URL}/public/menus/${slug}/orders/${orderNumber}?phone=${encodeURIComponent(phone)}`);
-      if (res.ok) setStatus((await res.json()).status);
+      if (res.ok) setOrder(await res.json());
     } finally {
       setLoading(false);
     }
   };
   useEffect(() => { void refresh(); /* eslint-disable-line react-hooks/exhaustive-deps */ }, [orderNumber]);
 
+  // Live follow: poll while the order is still moving.
+  const done = order?.status === 'COMPLETED' || order?.status === 'CANCELLED';
+  useEffect(() => {
+    if (done) return;
+    const id = setInterval(() => { void refresh(); }, 15000);
+    return () => clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [done, orderNumber]);
+
+  const status = order?.status ?? null;
+  const steps = order?.type === 'PICKUP'
+    ? ['NEW', 'CONFIRMED', 'PREPARING', 'READY', 'COMPLETED']
+    : ['NEW', 'CONFIRMED', 'PREPARING', 'READY', 'OUT_FOR_DELIVERY', 'COMPLETED'];
+  const current = status ? steps.indexOf(status) : -1;
+
   return (
     <div style={{ marginTop: '0.9rem' }}>
-      {status && (
+      {status === 'CANCELLED' && (
         <span style={{
-          display: 'inline-block', background: `${colors.accent}1c`, color: colors.accent,
+          display: 'inline-block', background: '#c0392b1c', color: '#c0392b',
           borderRadius: 999, padding: '0.35rem 1rem', fontWeight: 800, fontSize: '0.9rem',
         }}>
-          {t(lang, `order.status.${status}`)}
+          {t(lang, 'order.status.CANCELLED')}
         </span>
+      )}
+      {status && status !== 'CANCELLED' && (
+        <ol aria-label={t(lang, 'order.tracking')} style={{
+          listStyle: 'none', margin: '0.4rem 0 0', padding: 0, display: 'flex', flexDirection: 'column', gap: '0.15rem',
+        }}>
+          {steps.map((step, i) => {
+            const reached = i <= current;
+            const isCurrent = i === current;
+            return (
+              <li key={step} style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', padding: '0.18rem 0' }}>
+                <span aria-hidden style={{
+                  width: 14, height: 14, borderRadius: '50%', flexShrink: 0,
+                  background: reached ? colors.accent : 'transparent',
+                  border: `2px solid ${reached ? colors.accent : colors.fg + '44'}`,
+                  boxShadow: isCurrent ? `0 0 0 4px ${colors.accent}26` : 'none',
+                  transition: 'background 240ms, border-color 240ms, box-shadow 240ms',
+                }} />
+                <span style={{
+                  fontSize: '0.88rem', fontWeight: isCurrent ? 800 : reached ? 600 : 400,
+                  opacity: reached ? 1 : 0.55,
+                }}>
+                  {t(lang, `order.status.${step}`)}
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+      {status === 'OUT_FOR_DELIVERY' && order?.courierPhone && (
+        <div style={{
+          marginTop: '0.7rem', padding: '0.7rem 0.9rem', borderRadius: 12,
+          background: `${colors.accent}12`, border: `1.5px solid ${colors.accent}44`,
+        }}>
+          <p style={{ margin: 0, fontWeight: 800, fontSize: '0.9rem' }}>
+            🛵 {t(lang, 'order.courierTitle')}{order.courierName ? ` · ${order.courierName}` : ''}
+          </p>
+          <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.5rem' }}>
+            <a href={`tel:${order.courierPhone}`} dir="ltr" style={{
+              flex: 1, textAlign: 'center', background: colors.accent, color: colors.bg,
+              borderRadius: 9, padding: '0.45rem', fontWeight: 700, textDecoration: 'none', fontSize: '0.88rem',
+            }}>
+              {t(lang, 'order.callCourier')}
+            </a>
+            <a href={`https://wa.me/${order.courierPhone.replace(/[^0-9]/g, '')}`} target="_blank" rel="noreferrer" dir="ltr" style={{
+              flex: 1, textAlign: 'center', border: `1.5px solid ${colors.accent}`, color: colors.accent,
+              borderRadius: 9, padding: '0.45rem', fontWeight: 700, textDecoration: 'none', fontSize: '0.88rem',
+            }}>
+              {t(lang, 'order.whatsappCourier')}
+            </a>
+          </div>
+        </div>
       )}
       <button type="button" onClick={refresh} disabled={loading} style={{
         display: 'block', margin: '0.6rem auto 0', background: 'none', border: `1.5px solid ${colors.accent}`,

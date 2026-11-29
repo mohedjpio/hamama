@@ -8,7 +8,9 @@ const TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
   NEW: ['CONFIRMED', 'CANCELLED'],
   CONFIRMED: ['PREPARING', 'CANCELLED'],
   PREPARING: ['READY', 'CANCELLED'],
-  READY: ['COMPLETED', 'CANCELLED'],
+  // Out for delivery is optional: a pickup order completes straight from READY.
+  READY: ['OUT_FOR_DELIVERY', 'COMPLETED', 'CANCELLED'],
+  OUT_FOR_DELIVERY: ['COMPLETED', 'CANCELLED'],
   COMPLETED: [],
   CANCELLED: [],
 };
@@ -46,6 +48,23 @@ export class OrdersService {
     return this.prisma.order.update({
       where: { id: order.id },
       data: { status: next },
+      include: { items: true },
+    });
+  }
+
+  /** Attach or update the courier on an order. Phone is stored digits-only. */
+  async updateCourier(restaurantId: string, orderId: string, name: string | null, phone: string | null) {
+    const order = await this.get(restaurantId, orderId);
+    const digits = phone ? phone.replace(/[^0-9]/g, '') : null;
+    if (digits && (digits.length < 8 || digits.length > 15)) {
+      throw errors.badRequest('COURIER_PHONE_INVALID', 'Courier phone must be 8-15 digits');
+    }
+    return this.prisma.order.update({
+      where: { id: order.id },
+      data: {
+        courierName: name?.trim() || null,
+        courierPhone: digits,
+      },
       include: { items: true },
     });
   }

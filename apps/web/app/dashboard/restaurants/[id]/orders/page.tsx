@@ -6,13 +6,14 @@ import { API_URL, apiFetch } from '../../../../../lib/api';
 import { formatPrice } from '../../../../../lib/format';
 import { useI18n } from '../../../../../components/I18n';
 
-type Status = 'NEW' | 'CONFIRMED' | 'PREPARING' | 'READY' | 'COMPLETED' | 'CANCELLED';
+type Status = 'NEW' | 'CONFIRMED' | 'PREPARING' | 'READY' | 'OUT_FOR_DELIVERY' | 'COMPLETED' | 'CANCELLED';
 const STATUSES: Status[] = ['NEW', 'CONFIRMED', 'PREPARING', 'READY', 'COMPLETED', 'CANCELLED'];
 const NEXT_ACTIONS: Record<Status, { to: Status; labelKey: string }[]> = {
   NEW: [{ to: 'CONFIRMED', labelKey: 'orders.confirm' }, { to: 'CANCELLED', labelKey: 'orders.cancel' }],
   CONFIRMED: [{ to: 'PREPARING', labelKey: 'orders.prepare' }, { to: 'CANCELLED', labelKey: 'orders.cancel' }],
   PREPARING: [{ to: 'READY', labelKey: 'orders.ready' }, { to: 'CANCELLED', labelKey: 'orders.cancel' }],
-  READY: [{ to: 'COMPLETED', labelKey: 'orders.complete' }, { to: 'CANCELLED', labelKey: 'orders.cancel' }],
+  READY: [{ to: 'OUT_FOR_DELIVERY', labelKey: 'orders.outForDelivery' }, { to: 'COMPLETED', labelKey: 'orders.complete' }, { to: 'CANCELLED', labelKey: 'orders.cancel' }],
+  OUT_FOR_DELIVERY: [{ to: 'COMPLETED', labelKey: 'orders.complete' }, { to: 'CANCELLED', labelKey: 'orders.cancel' }],
   COMPLETED: [],
   CANCELLED: [],
 };
@@ -26,13 +27,53 @@ interface Order {
   id: string; orderNumber: number; status: Status; type: 'DELIVERY' | 'PICKUP';
   customerName: string; customerPhone: string; customerAddress: string | null; customerNotes: string | null;
   subtotal: string; deliveryFee: string; deliveryZone: string | null;
+  courierName: string | null; courierPhone: string | null;
   total: string; currency: string; createdAt: string; items: OrderItem[];
 }
 
 const STATUS_COLORS: Record<Status, string> = {
   NEW: '#c14e1d', CONFIRMED: '#2563eb', PREPARING: '#b45309',
-  READY: '#15803d', COMPLETED: '#4b5563', CANCELLED: '#9ca3af',
+  READY: '#15803d', OUT_FOR_DELIVERY: '#7c3aed', COMPLETED: '#4b5563', CANCELLED: '#9ca3af',
 };
+
+function CourierEditor({ restaurantId, order, token, onSaved }: {
+  restaurantId: string; order: Order; token: () => string; onSaved: () => Promise<void>;
+}) {
+  const { t } = useI18n();
+  const [name, setName] = useState(order.courierName ?? '');
+  const [phone, setPhone] = useState(order.courierPhone ?? '');
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const save = async () => {
+    const digits = phone.replace(/[^0-9]/g, '');
+    if (digits && (digits.length < 8 || digits.length > 15)) { setMsg(t('orders.courierPhoneInvalid')); return; }
+    setBusy(true);
+    setMsg('');
+    try {
+      await apiFetch(`/restaurants/${restaurantId}/orders/${order.id}/courier`, {
+        method: 'PATCH', token: token(),
+        body: JSON.stringify({ name: name.trim() || undefined, phone: phone.trim() || undefined }),
+      });
+      setMsg(t('orders.courierSaved'));
+      await onSaved();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center', flexWrap: 'wrap', marginTop: '0.6rem', padding: '0.5rem 0.6rem', background: '#7c3aed10', borderRadius: 10 }}>
+      <span style={{ fontSize: '0.82rem', fontWeight: 700 }}>🛵 {t('orders.courier')}</span>
+      <input value={name} onChange={(e) => setName(e.target.value)} placeholder={t('orders.courierName')} className="input" style={{ maxWidth: 150, padding: '0.3rem 0.55rem', fontSize: '0.85rem' }} />
+      <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder={t('orders.courierPhone')} dir="ltr" inputMode="tel" className="input" style={{ maxWidth: 150, padding: '0.3rem 0.55rem', fontSize: '0.85rem' }} />
+      <button type="button" disabled={busy} onClick={() => void save()} className="btn btn-ghost" style={{ padding: '0.3rem 0.75rem', fontSize: '0.82rem' }}>
+        {t('orders.courierSave')}
+      </button>
+      {msg && <span className="muted small">{msg}</span>}
+    </div>
+  );
+}
 
 function ago(iso: string, t: (k: string) => string): string {
   const mins = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60000));
@@ -247,6 +288,10 @@ export default function OrdersPage() {
                   </li>
                 ))}
               </ul>
+
+              {o.type === 'DELIVERY' && o.status !== 'COMPLETED' && o.status !== 'CANCELLED' && (
+                <CourierEditor restaurantId={restaurantId} order={o} token={token} onSaved={load} />
+              )}
 
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.7rem', gap: '0.6rem', flexWrap: 'wrap' }}>
                 <div>

@@ -6,7 +6,7 @@ import { RestaurantRole } from '@prisma/client';
 import { OrdersService } from './orders.service';
 import { PublicOrdersService } from './public-orders.service';
 import {
-  CreateOrderDto, ListOrdersQueryDto, UpdateOrderStatusDto,
+  CreateOrderDto, ListOrdersQueryDto, UpdateCourierDto, UpdateOrderStatusDto,
 } from './dto/orders.dto';
 import { RestaurantGuard } from '../common/guards/restaurant.guard';
 import { OrderEventsService } from './order-events.service';
@@ -64,6 +64,16 @@ export class OrdersController {
     @Body() dto: UpdateOrderStatusDto,
   ) {
     return this.orders.updateStatus(m.restaurantId, orderId, dto.status);
+  }
+
+  @Patch(':orderId/courier')
+  @RestaurantRoles(RestaurantRole.STAFF)
+  updateCourier(
+    @CurrentMembership() m: MembershipInfo,
+    @Param('orderId', ParseUUIDPipe) orderId: string,
+    @Body() dto: UpdateCourierDto,
+  ) {
+    return this.orders.updateCourier(m.restaurantId, orderId, dto.name ?? null, dto.phone ?? null);
   }
 }
 
