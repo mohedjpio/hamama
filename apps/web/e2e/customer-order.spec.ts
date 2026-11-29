@@ -64,7 +64,10 @@ test.describe('customer ordering (real browser + real API + real DB)', () => {
     const modal = page.getByRole('dialog');
     await modal.getByText('كبير').click();
     await modal.getByText('جبنة زيادة').click();
+    // live unit price on the confirm button: 120 + 20 = 140 exactly
+    await expect(modal.locator('button', { hasText: 'أضف للطلب' })).toContainText('١٤٠ ج.م.');
     await modal.locator('button', { hasText: '+' }).last().click(); // qty stepper up
+    await expect(modal.locator('button', { hasText: 'أضف للطلب' })).toContainText('٢٨٠ ج.م.');
     await modal.locator('button', { hasText: 'أضف للطلب' }).click();
 
     // cart: 3 items, total 60 + 2*(120+20) = 340
