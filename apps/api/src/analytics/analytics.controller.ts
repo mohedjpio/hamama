@@ -31,6 +31,16 @@ export class AnalyticsController {
     return this.analytics.overview(m.restaurantId, Math.min(days, 365));
   }
 
+  @Get('restaurants/:restaurantId/analytics/orders')
+  @UseGuards(RestaurantGuard)
+  @RestaurantRoles(RestaurantRole.STAFF)
+  ordersStats(
+    @CurrentMembership() m: MembershipInfo,
+    @Query('days', new DefaultValuePipe(30), ParseIntPipe) days: number,
+  ) {
+    return this.analytics.ordersStats(m.restaurantId, Math.min(days, 365));
+  }
+
   @Get('restaurants/:restaurantId/analytics/popular-products')
   @UseGuards(RestaurantGuard)
   @RestaurantRoles(RestaurantRole.STAFF)

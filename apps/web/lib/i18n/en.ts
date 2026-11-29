@@ -134,6 +134,7 @@ export default {
     analytics: 'Analytics',
   },
   analytics: {
+    orders: 'Orders', revenue: 'Revenue', avgOrder: 'Avg order', cancelled: 'Cancelled', ordersPerDay: 'Orders & revenue per day', statusBreakdown: 'Order statuses', peakHours: 'Peak hours (UTC)', topByOrders: 'Most ordered', ordersCount: 'orders',
     title: 'Analytics', last7: '7 days', last30: '30 days',
     menuViews: 'Menu views', qrScans: 'QR scans', visitors: 'Visitors',
     popularProducts: 'Most tapped dishes', popularCategories: 'Most viewed categories',
@@ -154,6 +155,7 @@ export default {
     auditLog: 'Audit log', createCoupon: 'Create coupon', code: 'Code',
     percentOff: '% off', action: 'Action', actor: 'Actor', time: 'Time',
     analytics: 'Analytics', totalSignups: 'Signups', totalRestaurants: 'New restaurants',
+    totalOrders: 'Orders', totalRevenue: 'Revenue', ordersRevenuePerDay: 'Orders & revenue per day', topRestaurants: 'Top restaurants by orders', orders: 'orders', noData: 'No data yet', restaurant: 'Restaurant',
     totalMenuViews: 'Menu views', totalQrScans: 'QR scans', views: 'views', signups: 'signups',
     admins: 'Platform admins', adminEmailPlaceholder: 'User email', pickRole: 'Pick a role',
     grantAdmin: 'Grant admin', role: 'Role', revoke: 'Revoke',

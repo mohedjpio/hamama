@@ -65,7 +65,7 @@ test.describe('admin console (real browser + real API + real DB)', () => {
     await expect(page.locator('section:has(h2:text("مديرو المنصة")) tr', { hasText: email }).first()).toBeVisible();
     await expect(page.locator('select[aria-label="تغيير الخطة"]').first()).toBeVisible();
     // analytics bars present (14 buckets)
-    await expect(page.locator('section:has(h2:text("التحليلات")) [role="img"] > div')).toHaveCount(14);
+    await expect(page.locator('section:has(h2:text("التحليلات")) [role="img"]').first().locator('> div')).toHaveCount(14);
   });
 
   test('suspend from the UI takes the public menu offline; unsuspend restores it', async ({ page }) => {

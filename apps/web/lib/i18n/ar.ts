@@ -134,6 +134,7 @@ export default {
     analytics: 'التحليلات',
   },
   analytics: {
+    orders: 'الطلبات', revenue: 'الإيراد', avgOrder: 'متوسط الطلب', cancelled: 'ملغي', ordersPerDay: 'الطلبات والإيراد يوميًا', statusBreakdown: 'حالات الطلبات', peakHours: 'أوقات الذروة (بتوقيت UTC)', topByOrders: 'الأكثر طلبًا', ordersCount: 'طلب',
     title: 'التحليلات', last7: '٧ أيام', last30: '٣٠ يوم',
     menuViews: 'مشاهدات المنيو', qrScans: 'مسح QR', visitors: 'زائرون',
     popularProducts: 'أكثر الأطباق تفاعلًا', popularCategories: 'أكثر الأقسام مشاهدة',
@@ -154,6 +155,7 @@ export default {
     auditLog: 'سجل الإجراءات', createCoupon: 'إنشاء كوبون', code: 'الكود',
     percentOff: 'خصم %', action: 'الإجراء', actor: 'المنفذ', time: 'الوقت',
     analytics: 'التحليلات', totalSignups: 'تسجيلات', totalRestaurants: 'مطاعم جديدة',
+    totalOrders: 'طلبات', totalRevenue: 'إيراد', ordersRevenuePerDay: 'الطلبات والإيراد يوميًا', topRestaurants: 'أكثر المطاعم طلبًا', orders: 'طلب', noData: 'لا بيانات بعد', restaurant: 'المطعم',
     totalMenuViews: 'مشاهدات المنيو', totalQrScans: 'مسح QR', views: 'مشاهدة', signups: 'تسجيل',
     admins: 'مديرو المنصة', adminEmailPlaceholder: 'بريد المستخدم', pickRole: 'اختر الدور',
     grantAdmin: 'منح صلاحية', role: 'الدور', revoke: 'سحب الصلاحية',

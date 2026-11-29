@@ -150,6 +150,83 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
     };
   }
 
+  /**
+   * Order + revenue analytics for the owner dashboard. Revenue counts every
+   * non-cancelled order at its final total (all server-side priced). Peak
+   * hours are UTC (restaurants carry no timezone yet). Item names are the
+   * order-time snapshots, so deleted products still read correctly.
+   */
+  async ordersStats(restaurantId: string, days: number) {
+    const since = new Date(Date.now() - days * 24 * 3600 * 1000);
+    const restaurant = await this.prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { currency: true } });
+    const orders = await this.prisma.order.findMany({
+      where: { restaurantId, createdAt: { gte: since } },
+      select: {
+        status: true, type: true, total: true, createdAt: true,
+        items: { select: { productName: true, quantity: true, lineTotal: true } },
+      },
+    });
+    const counted = orders.filter((o) => o.status !== 'CANCELLED');
+    const round = (n: number) => Math.round(n * 100) / 100;
+    const revenue = counted.reduce((a, o) => a + Number(o.total), 0);
+
+    const statusBreakdown: Record<string, number> = {};
+    const typeBreakdown: Record<string, number> = {};
+    const peak = new Array<number>(24).fill(0);
+    for (const o of orders) {
+      statusBreakdown[o.status] = (statusBreakdown[o.status] ?? 0) + 1;
+      typeBreakdown[o.type] = (typeBreakdown[o.type] ?? 0) + 1;
+      peak[o.createdAt.getUTCHours()]++;
+    }
+
+    const byDay = new Map<string, { orders: number; revenue: number }>();
+    for (const o of counted) {
+      const d = o.createdAt.toISOString().slice(0, 10);
+      const cur = byDay.get(d) ?? { orders: 0, revenue: 0 };
+      cur.orders++;
+      cur.revenue += Number(o.total);
+      byDay.set(d, cur);
+    }
+    const series: { date: string; orders: number; revenue: number }[] = [];
+    const today = new Date();
+    today.setUTCHours(0, 0, 0, 0);
+    for (let i = days - 1; i >= 0; i--) {
+      const d = new Date(today.getTime() - i * 86400000).toISOString().slice(0, 10);
+      const cur = byDay.get(d) ?? { orders: 0, revenue: 0 };
+      series.push({ date: d, orders: cur.orders, revenue: round(cur.revenue) });
+    }
+
+    const byProduct = new Map<string, { name: string; quantity: number; revenue: number }>();
+    for (const o of counted) {
+      for (const it of o.items) {
+        const cur = byProduct.get(it.productName) ?? { name: it.productName, quantity: 0, revenue: 0 };
+        cur.quantity += it.quantity;
+        cur.revenue += Number(it.lineTotal);
+        byProduct.set(it.productName, cur);
+      }
+    }
+    const topProducts = [...byProduct.values()]
+      .sort((a, b) => b.quantity - a.quantity)
+      .slice(0, 10)
+      .map((p) => ({ name: p.name, quantity: p.quantity, revenue: round(p.revenue) }));
+
+    return {
+      days,
+      currency: restaurant?.currency ?? 'EGP',
+      totals: {
+        orders: counted.length,
+        cancelled: orders.length - counted.length,
+        revenue: round(revenue),
+        avgOrderValue: counted.length ? round(revenue / counted.length) : 0,
+      },
+      statusBreakdown,
+      typeBreakdown,
+      peakHoursUtc: peak.map((count, hour) => ({ hour, count })),
+      series,
+      topProducts,
+    };
+  }
+
   /** Popular products over the period, resolved to current product names. */
   async popularProducts(restaurantId: string, days: number) {
     return this.popular(restaurantId, days, 'topProducts', 'product');

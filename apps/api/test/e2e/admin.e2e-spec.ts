@@ -25,6 +25,30 @@ describe('Platform admin APIs + audit log (e2e)', () => {
     await t.http.get('/api/v1/admin/overview').expect(401);
   });
 
+  it('platform-stats: totals, daily series, top restaurants; 403 for non-admin', async () => {
+    const { admin, owner, rest } = await adminAndOwner();
+    const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
+    const menu = await t.http.post(`/api/v1/restaurants/${rest.id}/menus`).set(auth(owner.accessToken)).send({ name: 'Main' }).expect(201);
+    const cat = await t.http.post(`/api/v1/restaurants/${rest.id}/menus/${menu.body.id}/categories`).set(auth(owner.accessToken)).send({ name: 'Mains' }).expect(201);
+    const prod = await t.http.post(`/api/v1/restaurants/${rest.id}/categories/${cat.body.id}/products`).set(auth(owner.accessToken)).send({ name: 'Fries', basePrice: 50 }).expect(201);
+    await t.http.post(`/api/v1/restaurants/${rest.id}/menus/${menu.body.id}/publish`).set(auth(owner.accessToken)).expect(201);
+    await t.http.post(`/api/v1/public/menus/${rest.slug}/orders`).send({
+      type: 'PICKUP', customerName: 'Al', customerPhone: '01099998888', items: [{ productId: prod.body.id, quantity: 2 }],
+    }).expect(201);
+
+    const res = await t.http.get('/api/v1/admin/platform-stats?days=7').set(auth(admin.accessToken)).expect(200);
+    expect(res.body.totals).toMatchObject({ restaurants: 1, users: 2, orders: 1, revenue: 100 });
+    expect(res.body.totals.subscriptionsByStatus).toEqual({ TRIAL: 1 });
+    expect(res.body.topRestaurants[0]).toMatchObject({ id: rest.id, slug: rest.slug, orders: 1, revenue: 100 });
+    expect(res.body.series).toHaveLength(7);
+    const today = new Date().toISOString().slice(0, 10);
+    expect(res.body.series.find((r: { date: string }) => r.date === today))
+      .toMatchObject({ orders: 1, revenue: 100, newRestaurants: 1, newUsers: 2 });
+
+    await t.http.get('/api/v1/admin/platform-stats').set(auth(owner.accessToken)).expect(403);
+    await t.http.get('/api/v1/admin/platform-stats').expect(401);
+  });
+
   it('admin lists restaurants with owner + subscription, filters by query', async () => {
     const { admin, rest } = await adminAndOwner();
     const res = await t.http.get('/api/v1/admin/restaurants?query=admin%20bistro')

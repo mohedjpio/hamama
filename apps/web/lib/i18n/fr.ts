@@ -134,6 +134,7 @@ export default {
     analytics: 'Statistiques',
   },
   analytics: {
+    orders: 'Commandes', revenue: 'Revenu', avgOrder: 'Panier moyen', cancelled: 'Annulées', ordersPerDay: 'Commandes et revenus par jour', statusBreakdown: 'Statuts des commandes', peakHours: 'Heures de pointe (UTC)', topByOrders: 'Les plus commandés', ordersCount: 'commandes',
     title: 'Statistiques', last7: '7 jours', last30: '30 jours',
     menuViews: 'Vues du menu', qrScans: 'Scans QR', visitors: 'Visiteurs',
     popularProducts: 'Plats les plus touchés', popularCategories: 'Catégories les plus vues',
@@ -154,6 +155,7 @@ export default {
     auditLog: 'Journal d’audit', createCoupon: 'Créer un coupon', code: 'Code',
     percentOff: '% de remise', action: 'Action', actor: 'Auteur', time: 'Date',
     analytics: 'Statistiques', totalSignups: 'Inscriptions', totalRestaurants: 'Nouveaux restaurants',
+    totalOrders: 'Commandes', totalRevenue: 'Revenu', ordersRevenuePerDay: 'Commandes et revenus par jour', topRestaurants: 'Meilleurs restaurants par commandes', orders: 'commandes', noData: 'Pas encore de données', restaurant: 'Restaurant',
     totalMenuViews: 'Vues des menus', totalQrScans: 'Scans QR', views: 'vues', signups: 'inscriptions',
     admins: 'Admins de la plateforme', adminEmailPlaceholder: 'E-mail utilisateur', pickRole: 'Choisir un rôle',
     grantAdmin: 'Accorder', role: 'Rôle', revoke: 'Révoquer',

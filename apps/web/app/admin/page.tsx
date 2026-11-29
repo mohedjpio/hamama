@@ -58,6 +58,15 @@ interface AnalyticsData {
   daily: Array<{ date: string; signups: number; restaurants: number; menuViews: number; qrScans: number }>;
   totals: { signups: number; restaurants: number; menuViews: number; qrScans: number };
 }
+interface PlatformStats {
+  days: number;
+  totals: {
+    restaurants: number; users: number; orders: number; revenue: number;
+    menuViews: number; qrScans: number; subscriptionsByStatus: Record<string, number>;
+  };
+  series: Array<{ date: string; orders: number; revenue: number; newRestaurants: number; newUsers: number; menuViews: number; qrScans: number }>;
+  topRestaurants: Array<{ id: string; name: string; slug: string; orders: number; revenue: number }>;
+}
 
 const subStatusKeys: Record<string, string> = {
   TRIAL: 'admin.sub_TRIAL', ACTIVE: 'admin.sub_ACTIVE', PAST_DUE: 'admin.sub_PAST_DUE',
@@ -76,6 +85,7 @@ export default function AdminPage() {
   const [couponForm, setCouponForm] = useState({ code: '', percentOff: '' });
   const [error, setError] = useState('');
   const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
+  const [platform, setPlatform] = useState<PlatformStats | null>(null);
   const [admins, setAdmins] = useState<PlatformAdminRow[]>([]);
   const [roles, setRoles] = useState<RoleRow[]>([]);
   const [plans, setPlans] = useState<PlanRow[]>([]);
@@ -89,7 +99,7 @@ export default function AdminPage() {
 
   const load = useCallback(async (q = '') => {
     try {
-      const [o, r, u, a, c, an, ad, ro, pl] = await Promise.all([
+      const [o, r, u, a, c, an, ad, ro, pl, ps] = await Promise.all([
         apiFetch<Overview>('/admin/overview', { token: token() }),
         apiFetch<AdminRestaurant[]>(`/admin/restaurants${q ? `?query=${encodeURIComponent(q)}` : ''}`, { token: token() }),
         apiFetch<AdminUser[]>('/admin/users', { token: token() }),
@@ -99,9 +109,10 @@ export default function AdminPage() {
         apiFetch<PlatformAdminRow[]>('/admin/admins', { token: token() }),
         apiFetch<RoleRow[]>('/admin/roles', { token: token() }),
         apiFetch<PlanRow[]>('/admin/plans', { token: token() }),
+        apiFetch<PlatformStats>('/admin/platform-stats?days=14', { token: token() }),
       ]);
       setOverview(o); setRestaurants(r); setUsers(u); setAudit(a); setCoupons(c);
-      setAnalytics(an); setAdmins(ad); setRoles(ro); setPlans(pl);
+      setAnalytics(an); setAdmins(ad); setRoles(ro); setPlans(pl); setPlatform(ps);
       const me = u.find((x) => ad.some((y) => y.email === x.email) && x.email);
       const stored = localStorage.getItem('userEmail');
       if (stored) setMyUserId(ad.find((y) => y.email === stored)?.userId ?? '');
@@ -319,6 +330,44 @@ export default function AdminPage() {
               <div style={{ display: 'flex', justifyContent: 'space-between' }} className="muted small">
                 <span>{analytics.daily[0]?.date}</span><span>{analytics.daily[analytics.daily.length - 1]?.date}</span>
               </div>
+            </>
+          )}
+          {platform && (
+            <>
+              <div style={{ display: 'flex', gap: '1.5rem', flexWrap: 'wrap', margin: '1.2rem 0 0.8rem' }}>
+                <div><span className="muted small">{t('admin.totalOrders')}</span><div style={{ fontSize: '1.4rem', fontWeight: 800 }}>{platform.totals.orders}</div></div>
+                <div><span className="muted small">{t('admin.totalRevenue')}</span><div style={{ fontSize: '1.4rem', fontWeight: 800 }}>{formatPrice(platform.totals.revenue, 'EGP', locale)}</div></div>
+                {Object.entries(platform.totals.subscriptionsByStatus).map(([k, n]) => (
+                  <div key={k}><span className="muted small">{t(subStatusKeys[k] ?? k)}</span><div style={{ fontSize: '1.4rem', fontWeight: 800 }}>{n}</div></div>
+                ))}
+              </div>
+              <h3 style={{ fontSize: '0.95rem', margin: '0.6rem 0' }}>{t('admin.ordersRevenuePerDay')}</h3>
+              <div style={{ display: 'flex', alignItems: 'flex-end', gap: 3, height: 90 }} role="img" aria-label={t('admin.ordersRevenuePerDay')}>
+                {platform.series.map((d) => {
+                  const maxO = Math.max(1, ...platform.series.map((x) => x.orders));
+                  const maxR = Math.max(1, ...platform.series.map((x) => x.revenue));
+                  return (
+                    <div key={d.date} title={`${d.date}: ${d.orders} ${t('admin.orders')}, ${formatPrice(d.revenue, 'EGP', locale)}`}
+                      style={{ flex: 1, height: '100%', display: 'flex', alignItems: 'flex-end', gap: 1 }}>
+                      <div style={{ flex: 1, height: Math.max(d.orders ? 5 : 2, Math.round((d.orders / maxO) * 80)), background: 'var(--accent)', borderRadius: '3px 3px 0 0', opacity: 0.9 }} />
+                      <div style={{ flex: 1, height: Math.max(d.revenue ? 5 : 2, Math.round((d.revenue / maxR) * 80)), background: '#15803d', borderRadius: '3px 3px 0 0', opacity: 0.75 }} />
+                    </div>
+                  );
+                })}
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between' }} className="muted small">
+                <span>{platform.series[0]?.date}</span><span>{platform.series[platform.series.length - 1]?.date}</span>
+              </div>
+              <h3 style={{ fontSize: '0.95rem', margin: '0.9rem 0 0.4rem' }}>{t('admin.topRestaurants')}</h3>
+              <table className="table">
+                <thead><tr><th>{t('admin.restaurant')}</th><th>{t('admin.orders')}</th><th>{t('admin.totalRevenue')}</th></tr></thead>
+                <tbody>
+                  {platform.topRestaurants.map((r) => (
+                    <tr key={r.id}><td>{r.name} <span className="muted small">/{r.slug}</span></td><td>{r.orders}</td><td>{formatPrice(r.revenue, 'EGP', locale)}</td></tr>
+                  ))}
+                  {platform.topRestaurants.length === 0 && <tr><td colSpan={3} className="muted small">{t('admin.noData')}</td></tr>}
+                </tbody>
+              </table>
             </>
           )}
         </section>

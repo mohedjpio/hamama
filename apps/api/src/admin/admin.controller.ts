@@ -21,6 +21,12 @@ export class AdminController {
     return this.admin.overview();
   }
 
+  @Get('platform-stats')
+  @AdminPermission('restaurants.read')
+  platformStats(@Query('days', new DefaultValuePipe(30), ParseIntPipe) days: number) {
+    return this.admin.platformStats(Math.min(days, 365));
+  }
+
   @Get('restaurants')
   @AdminPermission('restaurants.read')
   restaurants(@Query('query') query?: string, @Query('status') status?: SubscriptionStatus) {

@@ -25,6 +25,109 @@ export class AdminService {
     };
   }
 
+  /**
+   * Platform-wide dashboard for the superadmin: all-time totals, a daily
+   * series (new restaurants/users, orders, revenue, menu traffic) over the
+   * window, and the top restaurants by orders. Revenue counts non-cancelled
+   * orders at their final totals; traffic comes from the analytics rollup.
+   */
+  async platformStats(days: number) {
+    const since = new Date(Date.now() - days * 24 * 3600 * 1000);
+    const round = (n: number) => Math.round(n * 100) / 100;
+
+    const [restaurants, users, ordersAll, revenueAll, subscriptions, trafficAll] = await Promise.all([
+      this.prisma.restaurant.count(),
+      this.prisma.user.count(),
+      this.prisma.order.count(),
+      this.prisma.order.aggregate({ _sum: { total: true }, where: { status: { not: 'CANCELLED' } } }),
+      this.prisma.subscription.groupBy({ by: ['status'], _count: true }),
+      this.prisma.dailyAnalytics.aggregate({ _sum: { menuViews: true, qrScans: true } }),
+    ]);
+
+    const [orders, newRestaurants, newUsers, analytics] = await Promise.all([
+      this.prisma.order.findMany({
+        where: { createdAt: { gte: since } },
+        select: { restaurantId: true, status: true, total: true, createdAt: true },
+      }),
+      this.prisma.restaurant.findMany({ where: { createdAt: { gte: since } }, select: { createdAt: true } }),
+      this.prisma.user.findMany({ where: { createdAt: { gte: since } }, select: { createdAt: true } }),
+      this.prisma.dailyAnalytics.findMany({
+        where: { date: { gte: since } },
+        select: { date: true, menuViews: true, qrScans: true },
+      }),
+    ]);
+
+    interface DayBucket { orders: number; revenue: number; newRestaurants: number; newUsers: number; menuViews: number; qrScans: number }
+    const byDay = new Map<string, DayBucket>();
+    const bucket = (d: string): DayBucket => {
+      const cur = byDay.get(d) ?? { orders: 0, revenue: 0, newRestaurants: 0, newUsers: 0, menuViews: 0, qrScans: 0 };
+      byDay.set(d, cur);
+      return cur;
+    };
+    const day = (d: Date) => d.toISOString().slice(0, 10);
+
+    const perRestaurant = new Map<string, { orders: number; revenue: number }>();
+    for (const o of orders) {
+      if (o.status !== 'CANCELLED') {
+        const b = bucket(day(o.createdAt));
+        b.orders++;
+        b.revenue += Number(o.total);
+        const r = perRestaurant.get(o.restaurantId) ?? { orders: 0, revenue: 0 };
+        r.orders++;
+        r.revenue += Number(o.total);
+        perRestaurant.set(o.restaurantId, r);
+      }
+    }
+    for (const r of newRestaurants) bucket(day(r.createdAt)).newRestaurants++;
+    for (const u of newUsers) bucket(day(u.createdAt)).newUsers++;
+    for (const a of analytics) {
+      const b = bucket(day(a.date));
+      b.menuViews += a.menuViews;
+      b.qrScans += a.qrScans;
+    }
+
+    const series: ({ date: string } & DayBucket)[] = [];
+    const today = new Date();
+    today.setUTCHours(0, 0, 0, 0);
+    for (let i = days - 1; i >= 0; i--) {
+      const d = new Date(today.getTime() - i * 86400000).toISOString().slice(0, 10);
+      const b = byDay.get(d) ?? { orders: 0, revenue: 0, newRestaurants: 0, newUsers: 0, menuViews: 0, qrScans: 0 };
+      series.push({ date: d, ...b, revenue: round(b.revenue) });
+    }
+
+    const topIds = [...perRestaurant.entries()].sort((a, b) => b[1].orders - a[1].orders).slice(0, 10);
+    const names = new Map<string, { name: string; slug: string }>();
+    if (topIds.length) {
+      const rows = await this.prisma.restaurant.findMany({
+        where: { id: { in: topIds.map(([id]) => id) } },
+        select: { id: true, name: true, slug: true },
+      });
+      for (const r of rows) names.set(r.id, { name: r.name, slug: r.slug });
+    }
+    const topRestaurants = topIds.map(([id, s]) => ({
+      id,
+      name: names.get(id)?.name ?? '(deleted)',
+      slug: names.get(id)?.slug ?? '',
+      orders: s.orders,
+      revenue: round(s.revenue),
+    }));
+
+    return {
+      days,
+      totals: {
+        restaurants,
+        users,
+        orders: ordersAll,
+        revenue: round(Number(revenueAll._sum.total ?? 0)),
+        menuViews: trafficAll._sum.menuViews ?? 0,
+        qrScans: trafficAll._sum.qrScans ?? 0,
+        subscriptionsByStatus: Object.fromEntries(subscriptions.map((s) => [s.status, s._count])),
+      },
+      series,
+      topRestaurants,
+    };
+  }
+
   async listRestaurants(query?: string, status?: SubscriptionStatus) {
     const where: Prisma.RestaurantWhereInput = {
       ...(query ? { OR: [{ name: { contains: query, mode: 'insensitive' } }, { slug: { contains: query, mode: 'insensitive' } }] } : {}),

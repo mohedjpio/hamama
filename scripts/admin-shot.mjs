@@ -1,0 +1,11 @@
+import { chromium } from 'playwright';
+const b = await chromium.launch(); const page = await b.newPage({ viewport: { width: 1280, height: 1100 } });
+await page.goto('http://localhost:3100/login');
+await page.fill('input[type=email]', 'admin@menusaas.local'); await page.fill('input[type=password]', 'password123');
+await page.click('button:has-text("دخول")'); await page.waitForURL(/dashboard|admin/, { timeout: 15000 });
+await page.goto('http://localhost:3100/admin');
+await page.waitForTimeout(2500);
+await page.locator('text=أكثر المطاعم طلبًا').scrollIntoViewIfNeeded();
+await page.waitForTimeout(400);
+await page.screenshot({ path: '/downloads/dash-2-admin-platform.png' });
+await b.close(); console.log('saved');
