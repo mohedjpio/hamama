@@ -32,6 +32,8 @@ async function sendWebhook(request: APIRequestContext, orderId: string, amountCe
   expect(res.ok()).toBe(true);
 }
 
+test.use({ video: { mode: 'on' } });
+
 test.describe('online payment flow (real browser + real API + mock Paymob)', () => {
   const email = `pw-pay-${Date.now()}@test.com`;
   let slug = '';
@@ -95,13 +97,27 @@ test.describe('online payment flow (real browser + real API + mock Paymob)', () 
 
     // Return page: still pending until the webhook lands
     await page.waitForURL(new RegExp(`/m/${slug}/order`));
-    await expect(page.getByRole('status')).toContainText('في انتظار الدفع');
+    await expect(page.getByText('في انتظار الدفع', { exact: true })).toBeVisible();
 
     // Paymob webhook arrives -> page polls and flips to Paid
     const id = await orderIdOf(request, 1);
     await sendWebhook(request, id, 10000, true);
-    await expect(page.getByRole('status')).toContainText('تم الدفع', { timeout: 15000 });
+    await expect(page.getByText('تم الدفع', { exact: true })).toBeVisible({ timeout: 15000 });
+    await page.waitForTimeout(1300); // let the check-draw celebration finish
     await page.screenshot({ path: '/downloads/pay-3-paid.png' });
+
+    // mobile viewport: same page must read well on a phone
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: '/downloads/pay-3b-paid-mobile.png', fullPage: true });
+    await page.setViewportSize({ width: 1280, height: 720 });
+  });
+
+  test('bad or suspended slug gets the styled not-found page', async ({ page }) => {
+    await page.goto('/m/no-such-restaurant-zzz');
+    await expect(page.getByText('الصفحة دي مش موجودة')).toBeVisible();
+    await page.waitForTimeout(800);
+    await page.screenshot({ path: '/downloads/pay-6-notfound.png' });
   });
 
   test('failed payment shows retry, retry issues a fresh checkout', async ({ page, request }) => {
@@ -117,7 +133,8 @@ test.describe('online payment flow (real browser + real API + mock Paymob)', () 
 
     const retryBtn = page.getByRole('button', { name: 'حاول الدفع تاني' });
     await expect(retryBtn).toBeVisible({ timeout: 15000 });
-    await expect(page.getByRole('status')).toContainText('فشل الدفع');
+    await expect(page.getByText('فشل الدفع', { exact: true }).first()).toBeVisible();
+    await page.waitForTimeout(900); // let the entrance animation settle for the shot
     await page.screenshot({ path: '/downloads/pay-4-failed-retry.png' });
 
     // Retry -> fresh intention -> browser back at the checkout
@@ -126,7 +143,8 @@ test.describe('online payment flow (real browser + real API + mock Paymob)', () 
     await page.getByRole('link', { name: 'Complete payment' }).click();
     await page.waitForURL(new RegExp(`/m/${slug}/order`));
     await sendWebhook(request, id, 10000, true);
-    await expect(page.getByRole('status')).toContainText('تم الدفع', { timeout: 15000 });
+    await expect(page.getByText('تم الدفع', { exact: true })).toBeVisible({ timeout: 15000 });
+    await page.waitForTimeout(1200); // check-draw + pop settle
     await page.screenshot({ path: '/downloads/pay-5-retry-paid.png' });
   });
 });
