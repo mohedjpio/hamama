@@ -208,3 +208,47 @@ per DEPLOYMENT.md; brand asset upload (logo/photos) as future polish.
   preview follows the restaurant default language, not the dashboard language.
   Resend emails only verified through the dev-log transport (unit-tested copy),
   not a real send. Admin and billing screens not screenshotted.
+
+## Premium + typing + i18n-completion batch (2026-11-29, all commands executed here)
+
+### What changed
+- i18n completion (API): Restaurant gains nameEn/nameFr/description(Ar)/descriptionEn/descriptionFr;
+  Menu gains nameEn/nameFr; ProductVariant, ModifierGroup, ModifierOption gain nameFr
+  (migration `20261129121708_i18n_restaurant_menu_variants`). DTOs, services and the public
+  payload carry every field. PATCH /restaurants/:id now invalidates the public-menu cache.
+- Public menu picks translated restaurant name + description, menu name, variant/group/option
+  names. Rule: NAMES fall back fr -> en -> ar (a name must render to order); DESCRIPTIONS never
+  fall back to Arabic inside en/fr (en shows descriptionEn only, fr shows descriptionFr then
+  descriptionEn, else nothing) - this fixes Arabic text leaking into non-Arabic menus.
+- Builder: "restaurant info" card edits trilingual name + description; current menu's name
+  translations editable; live preview iframe now passes &lang=<dashboard locale>.
+- Premium pass (unslop bar, no glow/gradient slop): layered shadows, hover/focus/press feedback
+  on buttons, pills and cards, table row hover, one quiet page entrance, skeletons, spinner,
+  empty states (dashboard, builder products), refined button shadow on primary.
+- Typing/motion: TypingText (hero, cycles phrases per language, grapheme-cluster safe via
+  Intl.Segmenter, blinking caret, height locked to avoid layout shift), DishTyper (dish name
+  types into the home menu mock with matching price), CountUp (pricing prices, locale digits,
+  on-scroll). All respect prefers-reduced-motion (static content, no caret, final values).
+
+### Test evidence (all executed in this session)
+- `npm run build --workspace apps/api` (tsc): PASS. `npm run build --workspace apps/web` (next build): PASS.
+- API unit, each suite run individually with NODE_OPTIONS=--experimental-vm-modules + --forceExit:
+  10/10 suites, 57/57 tests PASS.
+- API e2e (real PostgreSQL), individually: 13/13 suites, 85/85 tests PASS - includes 2 NEW tests
+  proving restaurant/menu/variant/modifier translations round-trip to the public payload and that
+  PATCH translations invalidate the public cache.
+- `npx playwright test` (real compiled API + next start + real PG): 15/15 PASS - 5 NEW typing
+  tests: hero cycles with caret; Arabic samples are always grapheme-clean prefixes; dish typing
+  rotates; reduced-motion is static with no caret; pricing count-up settles (and is instant under
+  reduced motion).
+- Visual: trilingual public menu screenshots (ar/en/fr), home/pricing/dashboard/builder shots,
+  typing frame strips in 3 languages, hero typing GIF - all captured from the running app.
+
+### Honest gaps
+- Variants/modifiers have NO builder UI yet (API + public rendering only) - editing them needs
+  API calls. Next batch should build that UI.
+- Descriptions intentionally show NOTHING in en/fr when untranslated (per the leak fix); owners
+  see no warning in the builder about missing translations.
+- Redis must be flushed (or keys expired) if a restaurant with a reused slug was deleted; the
+  public cache survives DB truncation (observed once during testing).
+- CountUp numbers are hardcoded 199/499 in the pricing page, paired with the catalog strings.

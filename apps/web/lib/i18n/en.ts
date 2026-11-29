@@ -29,6 +29,8 @@ export default {
   home: {
     eyebrow: 'For restaurants and cafés in Egypt',
     title: 'Digital menus for your restaurant or café',
+    titlePrefix: 'Digital menus',
+    typingPhrases: 'for your restaurant or café|for your restaurant|for your café|for your food truck',
     lead: 'Build a professional menu, customize its design, and publish it with a QR code. Your customers browse without installing anything. Arabic, English and French, mobile first.',
     ctaStart: 'Start free', ctaPricing: 'See pricing',
     mockRestaurant: 'El Sharq Restaurant', mockMenu: 'Main menu',
@@ -101,6 +103,7 @@ export default {
     title: 'My restaurants', lead: 'Pick a restaurant to manage its menu, or create a new one.',
     newRestaurant: 'New restaurant name', createBtn: 'Create',
     roleOwner: 'Owner', roleManager: 'Manager', roleStaff: 'Staff',
+    empty: 'No restaurants yet. Create your first one below and start your menu.',
   },
   builder: {
     title: 'Menu builder', menus: 'Menus', newMenu: 'New menu',
@@ -116,7 +119,11 @@ export default {
     textColor: 'Text', cardColor: 'Cards', saveDesign: 'Save design',
     designSaved: 'Design saved.', livePreview: 'Live preview',
     fieldAr: 'Arabic', fieldEn: 'English', fieldFr: 'French',
+    info: 'Restaurant info', restaurantName: 'Restaurant name', saveInfo: 'Save info',
+    infoSaved: 'Info saved.', menuName: 'Menu name',
+    menuNameTranslations: 'Translate current menu name', menuNamesSaved: 'Translation saved.',
     description: 'Description', translations: 'Translations',
+    emptyProducts: 'No products in this category yet. Add the first one with the form below.',
   },
   admin: {
     notAdmin: 'This account is not a platform admin.', loadFailed: 'Could not load admin data.',

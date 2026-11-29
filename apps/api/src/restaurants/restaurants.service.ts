@@ -28,6 +28,11 @@ export class RestaurantsService {
     const restaurant = await this.prisma.restaurant.create({
       data: {
         name: dto.name,
+        nameEn: dto.nameEn,
+        nameFr: dto.nameFr,
+        description: dto.description,
+        descriptionEn: dto.descriptionEn,
+        descriptionFr: dto.descriptionFr,
         slug,
         currency: dto.currency ?? 'EGP',
         locale: dto.locale ?? 'ar',
@@ -88,14 +93,21 @@ export class RestaurantsService {
   }
 
   async update(restaurantId: string, dto: UpdateRestaurantDto) {
-    await this.getById(restaurantId);
-    return this.prisma.restaurant.update({
+    const existing = await this.getById(restaurantId);
+    const updated = await this.prisma.restaurant.update({
       where: { id: restaurantId },
       data: {
         ...(dto.name !== undefined ? { name: dto.name } : {}),
+        ...(dto.nameEn !== undefined ? { nameEn: dto.nameEn } : {}),
+        ...(dto.nameFr !== undefined ? { nameFr: dto.nameFr } : {}),
+        ...(dto.description !== undefined ? { description: dto.description } : {}),
+        ...(dto.descriptionEn !== undefined ? { descriptionEn: dto.descriptionEn } : {}),
+        ...(dto.descriptionFr !== undefined ? { descriptionFr: dto.descriptionFr } : {}),
         ...(dto.currency !== undefined ? { currency: dto.currency } : {}),
         ...(dto.locale !== undefined ? { locale: dto.locale } : {}),
       },
     });
+    await this.cache.invalidate(PUBLIC_MENU_KEY(existing.slug));
+    return updated;
   }
 }

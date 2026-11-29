@@ -194,6 +194,7 @@ export class ProductsService {
         productId,
         name: dto.name,
         nameEn: dto.nameEn,
+        nameFr: dto.nameFr,
         price: dto.price,
         sortOrder: (max._max.sortOrder ?? -1) + 1,
       },
@@ -212,6 +213,7 @@ export class ProductsService {
       data: {
         ...(dto.name !== undefined ? { name: dto.name } : {}),
         ...(dto.nameEn !== undefined ? { nameEn: dto.nameEn } : {}),
+        ...(dto.nameFr !== undefined ? { nameFr: dto.nameFr } : {}),
         ...(dto.price !== undefined ? { price: dto.price } : {}),
         ...(dto.isAvailable !== undefined ? { isAvailable: dto.isAvailable } : {}),
       },

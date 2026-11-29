@@ -8,6 +8,31 @@ export class CreateRestaurantDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(120)
+  nameEn?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  nameFr?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  description?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  descriptionEn?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  descriptionFr?: string;
+
+  @IsOptional()
+  @IsString()
   @Matches(/^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$/, {
     message: 'slug must be 3-64 chars of a-z, 0-9 and dashes, not starting or ending with a dash',
   })
@@ -29,6 +54,31 @@ export class UpdateRestaurantDto {
   @MinLength(2)
   @MaxLength(120)
   name?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  nameEn?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  nameFr?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  description?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  descriptionEn?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  descriptionFr?: string;
 
   @IsOptional()
   @IsString()

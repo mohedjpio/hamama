@@ -29,6 +29,8 @@ export default {
   home: {
     eyebrow: 'للمطاعم والكافيهات في مصر',
     title: 'قوائم طعام رقمية لمطعمك أو كافيهك',
+    titlePrefix: 'قوائم طعام رقمية',
+    typingPhrases: 'لمطعمك أو كافيهك|لمطعمك|لكافيهك|لفرعك الجديد',
     lead: 'أنشئ منيو احترافي، خصّص تصميمه، وانشره برمز QR. عملاؤك يتصفحون بدون تحميل أي تطبيق. عربي وإنجليزي وفرنسي، من الموبايل أولاً.',
     ctaStart: 'ابدأ مجانًا', ctaPricing: 'شاهد الأسعار',
     mockRestaurant: 'مطعم الشرق', mockMenu: 'المنيو الرئيسي',
@@ -101,6 +103,7 @@ export default {
     title: 'مطاعمي', lead: 'اختر مطعمًا لإدارة منيوه، أو أنشئ مطعمًا جديدًا.',
     newRestaurant: 'اسم مطعم جديد', createBtn: 'إنشاء',
     roleOwner: 'مالك', roleManager: 'مدير', roleStaff: 'موظف',
+    empty: 'لسه مفيش مطاعم. أنشئ أول مطعم من تحت وابدأ منيوك.',
   },
   builder: {
     title: 'محرر المنيو', menus: 'المنيوهات', newMenu: 'منيو جديد',
@@ -116,7 +119,11 @@ export default {
     textColor: 'النص', cardColor: 'البطاقات', saveDesign: 'حفظ التصميم',
     designSaved: 'اتحفظ التصميم.', livePreview: 'معاينة حية',
     fieldAr: 'العربية', fieldEn: 'الإنجليزية', fieldFr: 'الفرنسية',
+    info: 'بيانات المطعم', restaurantName: 'اسم المطعم', saveInfo: 'حفظ البيانات',
+    infoSaved: 'اتحفظت البيانات.', menuName: 'اسم المنيو',
+    menuNameTranslations: 'ترجمة اسم المنيو الحالي', menuNamesSaved: 'اتحفظت الترجمة.',
     description: 'الوصف', translations: 'الترجمات',
+    emptyProducts: 'مفيش منتجات في القسم ده بعد. أضف أول منتج من الفورم تحت.',
   },
   admin: {
     notAdmin: 'هذا الحساب ليس مدير منصة.', loadFailed: 'تعذر تحميل بيانات الإدارة.',

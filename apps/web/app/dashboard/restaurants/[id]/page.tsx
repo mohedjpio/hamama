@@ -7,12 +7,16 @@ import { formatPrice } from '../../../../lib/format';
 import { MENU_TEMPLATES, getTemplate } from '../../../../lib/templates';
 import { useI18n } from '../../../../components/I18n';
 
-interface Menu { id: string; name: string; status: string; }
+interface Menu { id: string; name: string; nameEn?: string | null; nameFr?: string | null; status: string; }
 interface MenuDetail extends Menu { themeId: string | null; theme: { id: string; settings: Record<string, string> } | null; }
 interface Category { id: string; name: string; nameEn?: string | null; nameFr?: string | null; sortOrder: number; isActive: boolean; }
 interface ProductImage { id: string; url: string; }
 interface Product { id: string; name: string; nameEn?: string | null; nameFr?: string | null; basePrice: string; isAvailable: boolean; images: ProductImage[]; }
-interface Restaurant { id: string; name: string; slug: string; currency?: string; settings: { logoUrl: string | null } | null; }
+interface Restaurant {
+  id: string; name: string; nameEn?: string | null; nameFr?: string | null;
+  description?: string | null; descriptionEn?: string | null; descriptionFr?: string | null;
+  slug: string; currency?: string; settings: { logoUrl: string | null } | null;
+}
 interface Usage { usedBytes: number; quotaBytes: number | null; }
 
 export default function MenuBuilderPage() {
@@ -29,6 +33,10 @@ export default function MenuBuilderPage() {
   const [categoryId, setCategoryId] = useState('');
   const [products, setProducts] = useState<Product[]>([]);
   const [newMenu, setNewMenu] = useState('');
+  const [info, setInfo] = useState({ name: '', nameEn: '', nameFr: '', description: '', descriptionEn: '', descriptionFr: '' });
+  const [infoMsg, setInfoMsg] = useState('');
+  const [menuNames, setMenuNames] = useState({ nameEn: '', nameFr: '' });
+  const [menuNamesMsg, setMenuNamesMsg] = useState('');
   const [newCategory, setNewCategory] = useState({ ar: '', en: '', fr: '' });
   const emptyProduct = { name: '', nameEn: '', nameFr: '', description: '', descriptionEn: '', descriptionFr: '', price: '' };
   const [newProduct, setNewProduct] = useState(emptyProduct);
@@ -40,7 +48,12 @@ export default function MenuBuilderPage() {
   const fileInputs = useRef<Record<string, HTMLInputElement | null>>({});
 
   const loadRestaurant = useCallback(async () => {
-    setRestaurant(await apiFetch<Restaurant>(`/restaurants/${restaurantId}`, { token: token() }));
+    const r = await apiFetch<Restaurant>(`/restaurants/${restaurantId}`, { token: token() });
+    setRestaurant(r);
+    setInfo({
+      name: r.name ?? '', nameEn: r.nameEn ?? '', nameFr: r.nameFr ?? '',
+      description: r.description ?? '', descriptionEn: r.descriptionEn ?? '', descriptionFr: r.descriptionFr ?? '',
+    });
   }, [restaurantId]);
 
   const loadUsage = useCallback(async () => {
@@ -57,6 +70,7 @@ export default function MenuBuilderPage() {
     if (!menuId) return;
     const detail = await apiFetch<MenuDetail>(`/restaurants/${restaurantId}/menus/${menuId}`, { token: token() });
     setMenuDetail(detail);
+    setMenuNames({ nameEn: detail.nameEn ?? '', nameFr: detail.nameFr ?? '' });
     const s = detail.theme?.settings ?? {};
     setDesign((d) => ({
       template: s.template ?? d.template,
@@ -222,6 +236,45 @@ export default function MenuBuilderPage() {
     }
   }
 
+  async function saveInfo(e: React.FormEvent) {
+    e.preventDefault();
+    setInfoMsg('');
+    try {
+      await apiFetch(`/restaurants/${restaurantId}`, {
+        method: 'PATCH', token: token(),
+        body: JSON.stringify({
+          name: info.name,
+          nameEn: info.nameEn || undefined,
+          nameFr: info.nameFr || undefined,
+          description: info.description || undefined,
+          descriptionEn: info.descriptionEn || undefined,
+          descriptionFr: info.descriptionFr || undefined,
+        }),
+      });
+      setInfoMsg(t('builder.infoSaved'));
+      await loadRestaurant();
+    } catch (err) {
+      const code = (err as { code?: string }).code;
+      setInfoMsg(t(`errors.${code ?? 'GENERIC'}`));
+    }
+  }
+
+  async function saveMenuNames(e: React.FormEvent) {
+    e.preventDefault();
+    setMenuNamesMsg('');
+    try {
+      await apiFetch(`/restaurants/${restaurantId}/menus/${menuId}`, {
+        method: 'PATCH', token: token(),
+        body: JSON.stringify({ nameEn: menuNames.nameEn || undefined, nameFr: menuNames.nameFr || undefined }),
+      });
+      setMenuNamesMsg(t('builder.menuNamesSaved'));
+      await loadMenus();
+    } catch (err) {
+      const code = (err as { code?: string }).code;
+      setMenuNamesMsg(t(`errors.${code ?? 'GENERIC'}`));
+    }
+  }
+
   async function loadQr() {
     const res = await fetch(`${API_URL}/restaurants/${restaurantId}/qr`, {
       headers: { authorization: `Bearer ${token()}` },
@@ -239,9 +292,10 @@ export default function MenuBuilderPage() {
       backgroundColor: design.backgroundColor,
       textColor: design.textColor,
       cardColor: design.cardColor,
+      lang: locale, // live preview follows the dashboard language
     });
     return `/m/${restaurant.slug}?${q.toString()}`;
-  }, [restaurant, design]);
+  }, [restaurant, design, locale]);
 
   const logoUrl = mediaUrl(restaurant?.settings?.logoUrl);
   const mb = (n: number) => (n / (1024 * 1024)).toFixed(1);
@@ -251,6 +305,31 @@ export default function MenuBuilderPage() {
       <Nav />
       <main className="container">
         <h1>{t('builder.title')}</h1>
+        {!restaurant && (
+          <p className="muted" style={{ marginTop: '1.25rem' }}>
+            <span className="spinner" aria-hidden="true" /> {t('common.loading')}
+          </p>
+        )}
+
+        <section className="card" style={{ marginTop: "1.25rem" }}>
+          <h2 style={{ fontSize: '1.1rem', marginBottom: '0.75rem' }}>{t('builder.info')}</h2>
+          <form onSubmit={saveInfo} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '0.5rem' }}>
+            <input value={info.name} onChange={(e) => setInfo({ ...info, name: e.target.value })}
+              placeholder={`${t('builder.restaurantName')} · AR`} required />
+            <input value={info.nameEn} onChange={(e) => setInfo({ ...info, nameEn: e.target.value })}
+              placeholder={`${t('builder.restaurantName')} · EN`} dir="ltr" />
+            <input value={info.nameFr} onChange={(e) => setInfo({ ...info, nameFr: e.target.value })}
+              placeholder={`${t('builder.restaurantName')} · FR`} dir="ltr" />
+            <input value={info.description} onChange={(e) => setInfo({ ...info, description: e.target.value })}
+              placeholder={`${t('builder.description')} · AR`} />
+            <input value={info.descriptionEn} onChange={(e) => setInfo({ ...info, descriptionEn: e.target.value })}
+              placeholder={`${t('builder.description')} · EN`} dir="ltr" />
+            <input value={info.descriptionFr} onChange={(e) => setInfo({ ...info, descriptionFr: e.target.value })}
+              placeholder={`${t('builder.description')} · FR`} dir="ltr" />
+            <button className="btn btn-primary" style={{ padding: '0.45rem 0.9rem', justifySelf: 'start' }}>{t('builder.saveInfo')}</button>
+          </form>
+          {infoMsg && <p className="small" style={{ marginTop: '0.6rem', color: 'var(--accent, #c14e1d)' }}>{infoMsg}</p>}
+        </section>
 
         <section className="card" style={{ marginTop: "1.25rem" }}>
           <h2 style={{ fontSize: '1.1rem', marginBottom: '0.75rem' }}>{t('builder.menus')}</h2>
@@ -278,6 +357,17 @@ export default function MenuBuilderPage() {
             </div>
           )}
           {qrUrl && <img src={qrUrl} alt="QR" width={160} style={{ marginTop: '0.75rem', background: '#fff', borderRadius: 8 }} />}
+          {currentMenu && (
+            <form onSubmit={saveMenuNames} style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginTop: '0.9rem', alignItems: 'center' }}>
+              <span className="muted small">{t('builder.menuNameTranslations')}:</span>
+              <input value={menuNames.nameEn} onChange={(e) => setMenuNames({ ...menuNames, nameEn: e.target.value })}
+                placeholder={`${t('builder.menuName')} · EN`} dir="ltr" style={{ width: 180 }} />
+              <input value={menuNames.nameFr} onChange={(e) => setMenuNames({ ...menuNames, nameFr: e.target.value })}
+                placeholder={`${t('builder.menuName')} · FR`} dir="ltr" style={{ width: 180 }} />
+              <button className="btn btn-ghost" style={{ padding: '0.45rem 0.9rem' }}>{t('common.save')}</button>
+              {menuNamesMsg && <span className="small" style={{ color: 'var(--accent, #c14e1d)' }}>{menuNamesMsg}</span>}
+            </form>
+          )}
         </section>
 
         {menuId && (
@@ -305,6 +395,9 @@ export default function MenuBuilderPage() {
         {categoryId && (
           <section className="card" style={{ marginTop: "1.25rem" }}>
             <h2 style={{ fontSize: '1.1rem', marginBottom: '0.75rem' }}>{t('builder.products')}</h2>
+            {products.length === 0 && (
+              <div className="empty" style={{ marginTop: '0.5rem' }}>{t('builder.emptyProducts')}</div>
+            )}
             <ul style={{ listStyle: 'none' }}>
               {products.map((p) => (
                 <li key={p.id} style={{ padding: '0.6rem 0', borderBottom: '1px solid var(--border)' }}>

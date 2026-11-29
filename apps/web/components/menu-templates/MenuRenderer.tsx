@@ -5,9 +5,13 @@ import { translate } from '../../lib/i18n';
 import MenuLanguageToggle from '../MenuLanguageToggle';
 
 export interface PublicMenuData {
-  restaurant: { name: string; slug: string; currency: string; locale: string; logoUrl: string | null };
+  restaurant: {
+    name: string; nameEn?: string | null; nameFr?: string | null;
+    description?: string | null; descriptionEn?: string | null; descriptionFr?: string | null;
+    slug: string; currency: string; locale: string; logoUrl: string | null;
+  };
   menu: {
-    name: string;
+    name: string; nameEn?: string | null; nameFr?: string | null;
     categories: Array<{
       id: string; name: string; nameEn: string | null; nameFr: string | null;
       products: Array<{
@@ -15,10 +19,10 @@ export interface PublicMenuData {
         description: string | null; descriptionEn: string | null; descriptionFr: string | null;
         basePrice: string; isAvailable: boolean;
         images: Array<{ url: string; altText: string | null }>;
-        variants: Array<{ id: string; name: string; nameEn: string | null; price: string }>;
+        variants: Array<{ id: string; name: string; nameEn: string | null; nameFr?: string | null; price: string }>;
         modifierGroups: Array<{
-          id: string; name: string; minSelections: number; maxSelections: number;
-          options: Array<{ id: string; name: string; priceAdjustment: string }>;
+          id: string; name: string; nameEn?: string | null; nameFr?: string | null; minSelections: number; maxSelections: number;
+          options: Array<{ id: string; name: string; nameEn?: string | null; nameFr?: string | null; priceAdjustment: string }>;
         }>;
       }>;
     }>;
@@ -37,18 +41,43 @@ interface Ctx {
   colors: { bg: string; fg: string; card: string; accent: string };
 }
 
-// Missing translations fall back: requested language -> English -> Arabic base.
+// Names must render (they are how the customer orders), so a missing
+// translation falls back: requested language -> English -> Arabic base.
+// Descriptions are optional context: in English/French a missing translation
+// shows NOTHING instead of injecting Arabic into a non-Arabic menu.
 function pName(p: Product, lang: string) {
   if (lang === 'fr') return p.nameFr ?? p.nameEn ?? p.name;
   return lang === 'ar' ? p.name : p.nameEn ?? p.name;
 }
-function pDesc(p: Product, lang: string) {
-  if (lang === 'fr') return p.descriptionFr ?? p.descriptionEn ?? p.description;
-  return lang === 'ar' ? p.description : p.descriptionEn ?? p.description;
+function pDesc(p: Product, lang: string): string | null {
+  if (lang === 'fr') return p.descriptionFr ?? p.descriptionEn ?? null;
+  if (lang === 'ar') return p.description;
+  return p.descriptionEn ?? null;
 }
 function cName(c: Category, lang: string) {
   if (lang === 'fr') return c.nameFr ?? c.nameEn ?? c.name;
   return lang === 'ar' ? c.name : c.nameEn ?? c.name;
+}
+function vName(v: { name: string; nameEn: string | null; nameFr?: string | null }, lang: string) {
+  if (lang === 'fr') return v.nameFr ?? v.nameEn ?? v.name;
+  return lang === 'ar' ? v.name : v.nameEn ?? v.name;
+}
+function gName(g: { name: string; nameEn?: string | null; nameFr?: string | null }, lang: string) {
+  if (lang === 'fr') return g.nameFr ?? g.nameEn ?? g.name;
+  return lang === 'ar' ? g.name : g.nameEn ?? g.name;
+}
+function oName(o: { name: string; nameEn?: string | null; nameFr?: string | null }, lang: string) {
+  if (lang === 'fr') return o.nameFr ?? o.nameEn ?? o.name;
+  return lang === 'ar' ? o.name : o.nameEn ?? o.name;
+}
+function pickName(base: string, en: string | null | undefined, fr: string | null | undefined, lang: string) {
+  if (lang === 'fr') return fr ?? en ?? base;
+  return lang === 'ar' ? base : en ?? base;
+}
+function pickDesc(base: string | null | undefined, en: string | null | undefined, fr: string | null | undefined, lang: string): string | null {
+  if (lang === 'fr') return fr ?? en ?? null;
+  if (lang === 'ar') return base ?? null;
+  return en ?? null;
 }
 
 function price(p: Product, ctx: Ctx) {
@@ -93,7 +122,7 @@ function Extras({ p, ctx }: { p: Product; ctx: Ctx }) {
         <ul style={{ listStyle: 'none', marginTop: '0.5rem', fontSize: '0.88rem', display: 'grid', gap: '0.2rem' }}>
           {p.variants.map((v) => (
             <li key={v.id} style={{ display: 'flex', justifyContent: 'space-between', opacity: 0.9 }}>
-              <span>{ctx.lang === 'ar' ? v.name : v.nameEn ?? v.name}</span>
+              <span>{vName(v, ctx.lang)}</span>
               <span style={{ fontWeight: 600 }}>{formatPrice(v.price, ctx.currency, ctx.locale)}</span>
             </li>
           ))}
@@ -101,8 +130,8 @@ function Extras({ p, ctx }: { p: Product; ctx: Ctx }) {
       )}
       {p.modifierGroups.map((g) => (
         <div key={g.id} style={{ marginTop: '0.45rem', fontSize: '0.84rem', opacity: 0.8 }}>
-          <span style={{ fontWeight: 700 }}>{g.name}: </span>
-          {g.options.map((o) => o.name).join(ctx.isRtl ? '، ' : ', ')}
+          <span style={{ fontWeight: 700 }}>{gName(g, ctx.lang)}: </span>
+          {g.options.map((o) => oName(o, ctx.lang)).join(ctx.isRtl ? '، ' : ', ')}
         </div>
       ))}
     </>
@@ -326,15 +355,24 @@ export function MenuRenderer({ data, tpl, colors, lang }: {
       <div style={{ maxWidth: 640, margin: '0 auto', padding: '2rem 1rem 4rem' }}>
         <header style={{ textAlign: 'center', marginBottom: '1.5rem' }}>
           {logo && (
-            <img src={logo} alt={restaurant.name} width={76} height={76}
+            <img src={logo} alt={pickName(restaurant.name, restaurant.nameEn, restaurant.nameFr, effectiveLang)} width={76} height={76}
               style={{
                 borderRadius: ornate ? tpl.radius : '50%', objectFit: 'cover',
                 border: `3px solid ${colors.card === colors.bg ? colors.accent + '55' : colors.card}`,
                 boxShadow: tpl.surface === 'shadow' ? '0 2px 10px rgba(0,0,0,0.12)' : undefined,
               }} />
           )}
-          <h1 style={{ fontSize: '1.7rem', fontWeight: 800, marginTop: logo ? '0.6rem' : 0 }}>{restaurant.name}</h1>
-          <p style={{ color: colors.accent, fontWeight: 700, marginTop: '0.15rem' }}>{menu.name}</p>
+          <h1 style={{ fontSize: '1.7rem', fontWeight: 800, marginTop: logo ? '0.6rem' : 0 }}>
+            {pickName(restaurant.name, restaurant.nameEn, restaurant.nameFr, effectiveLang)}
+          </h1>
+          {pickDesc(restaurant.description, restaurant.descriptionEn, restaurant.descriptionFr, effectiveLang) && (
+            <p style={{ fontSize: '0.9rem', opacity: 0.7, marginTop: '0.25rem', lineHeight: 1.6, maxWidth: 380, marginInline: 'auto' }}>
+              {pickDesc(restaurant.description, restaurant.descriptionEn, restaurant.descriptionFr, effectiveLang)}
+            </p>
+          )}
+          <p style={{ color: colors.accent, fontWeight: 700, marginTop: '0.35rem' }}>
+            {pickName(menu.name, menu.nameEn, menu.nameFr, effectiveLang)}
+          </p>
           <div style={{ marginTop: '0.7rem' }}>
             <MenuLanguageToggle current={effectiveLang} />
           </div>

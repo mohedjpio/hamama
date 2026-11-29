@@ -22,7 +22,7 @@ export class PublicMenuService {
 
     const restaurant = await this.prisma.restaurant.findUnique({
       where: { slug },
-      select: { id: true, name: true, slug: true, currency: true, locale: true, settings: true },
+      select: { id: true, name: true, nameEn: true, nameFr: true, description: true, descriptionEn: true, descriptionFr: true, slug: true, currency: true, locale: true, settings: true },
     });
     if (!restaurant) throw errors.publicMenuNotFound();
 
@@ -56,6 +56,11 @@ export class PublicMenuService {
     const payload = {
       restaurant: {
         name: restaurant.name,
+        nameEn: restaurant.nameEn,
+        nameFr: restaurant.nameFr,
+        description: restaurant.description,
+        descriptionEn: restaurant.descriptionEn,
+        descriptionFr: restaurant.descriptionFr,
         slug: restaurant.slug,
         currency: restaurant.currency,
         locale: restaurant.locale,
@@ -65,6 +70,8 @@ export class PublicMenuService {
       menu: {
         id: menu.id,
         name: menu.name,
+        nameEn: menu.nameEn,
+        nameFr: menu.nameFr,
         publishedAt: menu.publishedAt,
         theme: menu.theme?.settings ?? null,
         categories: menu.categories.map((c) => ({
@@ -84,16 +91,17 @@ export class PublicMenuService {
             isAvailable: p.isAvailable,
             images: p.images.map((i) => ({ url: i.url, altText: i.altText })),
             variants: p.variants.map((v) => ({
-              id: v.id, name: v.name, nameEn: v.nameEn, price: v.price,
+              id: v.id, name: v.name, nameEn: v.nameEn, nameFr: v.nameFr, price: v.price,
             })),
             modifierGroups: p.modifierGroups.map((link) => ({
               id: link.group.id,
               name: link.group.name,
               nameEn: link.group.nameEn,
+              nameFr: link.group.nameFr,
               minSelections: link.group.minSelections,
               maxSelections: link.group.maxSelections,
               options: link.group.options.map((o) => ({
-                id: o.id, name: o.name, nameEn: o.nameEn, priceAdjustment: o.priceAdjustment,
+                id: o.id, name: o.name, nameEn: o.nameEn, nameFr: o.nameFr, priceAdjustment: o.priceAdjustment,
               })),
             })),
           })),

@@ -19,11 +19,23 @@ import {
 export class CreateMenuDto {
   @IsString() @MinLength(1) @MaxLength(120)
   name!: string;
+
+  @IsOptional() @IsString() @MaxLength(120)
+  nameEn?: string;
+
+  @IsOptional() @IsString() @MaxLength(120)
+  nameFr?: string;
 }
 
 export class UpdateMenuDto {
   @IsOptional() @IsString() @MinLength(1) @MaxLength(120)
   name?: string;
+
+  @IsOptional() @IsString() @MaxLength(120)
+  nameEn?: string;
+
+  @IsOptional() @IsString() @MaxLength(120)
+  nameFr?: string;
 
   @IsOptional() @IsUUID()
   themeId?: string | null;
@@ -118,6 +130,9 @@ export class CreateVariantDto {
   @IsOptional() @IsString() @MaxLength(120)
   nameEn?: string;
 
+  @IsOptional() @IsString() @MaxLength(120)
+  nameFr?: string;
+
   @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) @Max(100000000)
   price!: number;
 }
@@ -128,6 +143,9 @@ export class UpdateVariantDto {
 
   @IsOptional() @IsString() @MaxLength(120)
   nameEn?: string;
+
+  @IsOptional() @IsString() @MaxLength(120)
+  nameFr?: string;
 
   @IsOptional() @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) @Max(100000000)
   price?: number;
@@ -143,6 +161,9 @@ export class CreateModifierGroupDto {
   @IsOptional() @IsString() @MaxLength(120)
   nameEn?: string;
 
+  @IsOptional() @IsString() @MaxLength(120)
+  nameFr?: string;
+
   @IsInt() @Min(0) @Max(50)
   minSelections!: number;
 
@@ -156,6 +177,9 @@ export class UpdateModifierGroupDto {
 
   @IsOptional() @IsString() @MaxLength(120)
   nameEn?: string;
+
+  @IsOptional() @IsString() @MaxLength(120)
+  nameFr?: string;
 
   @IsOptional() @IsInt() @Min(0) @Max(50)
   minSelections?: number;
@@ -171,6 +195,9 @@ export class CreateModifierOptionDto {
   @IsOptional() @IsString() @MaxLength(120)
   nameEn?: string;
 
+  @IsOptional() @IsString() @MaxLength(120)
+  nameFr?: string;
+
   @IsOptional() @IsNumber({ maxDecimalPlaces: 2 }) @Min(-1000000) @Max(1000000)
   priceAdjustment?: number;
 }
@@ -181,6 +208,9 @@ export class UpdateModifierOptionDto {
 
   @IsOptional() @IsString() @MaxLength(120)
   nameEn?: string;
+
+  @IsOptional() @IsString() @MaxLength(120)
+  nameFr?: string;
 
   @IsOptional() @IsNumber({ maxDecimalPlaces: 2 }) @Min(-1000000) @Max(1000000)
   priceAdjustment?: number;

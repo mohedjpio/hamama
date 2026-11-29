@@ -65,7 +65,7 @@ export class MenusService {
   async create(restaurantId: string, dto: CreateMenuDto) {
     await this.subscriptions.assertWithinLimit(restaurantId, 'menus');
     const menu = await this.prisma.menu.create({
-      data: { restaurantId, name: dto.name },
+      data: { restaurantId, name: dto.name, nameEn: dto.nameEn, nameFr: dto.nameFr },
     });
     await this.invalidate(restaurantId);
     return menu;
@@ -87,6 +87,8 @@ export class MenusService {
       where: { id_restaurantId: { id: menuId, restaurantId } },
       data: {
         ...(dto.name !== undefined ? { name: dto.name } : {}),
+        ...(dto.nameEn !== undefined ? { nameEn: dto.nameEn } : {}),
+        ...(dto.nameFr !== undefined ? { nameFr: dto.nameFr } : {}),
         ...(dto.themeId !== undefined ? { themeId: dto.themeId } : {}),
       },
     });

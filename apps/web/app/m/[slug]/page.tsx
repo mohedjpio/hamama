@@ -22,10 +22,12 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   const data = await loadMenu(slug);
   if (!data) return { title: 'Menu unavailable' };
-  const name = data.restaurant.locale === 'ar' ? data.restaurant.name : data.restaurant.name;
+  const r = data.restaurant;
+  const name = r.locale === 'en' ? r.nameEn ?? r.name : r.locale === 'fr' ? r.nameFr ?? r.nameEn ?? r.name : r.name;
+  const menuName = r.locale === 'en' ? data.menu.nameEn ?? data.menu.name : r.locale === 'fr' ? data.menu.nameFr ?? data.menu.nameEn ?? data.menu.name : data.menu.name;
   return {
     title: `${name} - Menu`,
-    description: `${name} - ${data.menu.name}`,
+    description: `${name} - ${menuName}`,
   };
 }
 

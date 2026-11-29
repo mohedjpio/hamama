@@ -29,6 +29,8 @@ export default {
   home: {
     eyebrow: 'Pour les restaurants et cafés en Égypte',
     title: 'Des menus numériques pour votre restaurant ou café',
+    titlePrefix: 'Des menus numériques',
+    typingPhrases: 'pour votre restaurant ou café|pour votre restaurant|pour votre café|pour votre food-truck',
     lead: 'Créez un menu professionnel, personnalisez son design et publiez-le avec un QR code. Vos clients le consultent sans rien installer. Arabe, anglais et français, pensé pour le mobile.',
     ctaStart: 'Commencer', ctaPricing: 'Voir les tarifs',
     mockRestaurant: 'Restaurant El Sharq', mockMenu: 'Menu principal',
@@ -101,6 +103,7 @@ export default {
     title: 'Mes restaurants', lead: 'Choisissez un restaurant pour gérer son menu, ou créez-en un nouveau.',
     newRestaurant: 'Nom du nouveau restaurant', createBtn: 'Créer',
     roleOwner: 'Propriétaire', roleManager: 'Gérant', roleStaff: 'Employé',
+    empty: 'Pas encore de restaurant. Créez le premier ci-dessous pour commencer votre menu.',
   },
   builder: {
     title: 'Éditeur de menu', menus: 'Menus', newMenu: 'Nouveau menu',
@@ -116,7 +119,11 @@ export default {
     textColor: 'Texte', cardColor: 'Cartes', saveDesign: 'Enregistrer le design',
     designSaved: 'Design enregistré.', livePreview: 'Aperçu en direct',
     fieldAr: 'Arabe', fieldEn: 'Anglais', fieldFr: 'Français',
+    info: 'Infos du restaurant', restaurantName: 'Nom du restaurant', saveInfo: 'Enregistrer',
+    infoSaved: 'Infos enregistrées.', menuName: 'Nom du menu',
+    menuNameTranslations: 'Traduire le nom du menu actuel', menuNamesSaved: 'Traduction enregistrée.',
     description: 'Description', translations: 'Traductions',
+    emptyProducts: 'Aucun produit dans cette catégorie. Ajoutez le premier avec le formulaire ci-dessous.',
   },
   admin: {
     notAdmin: 'Ce compte n’est pas administrateur de la plateforme.', loadFailed: 'Impossible de charger les données d’administration.',

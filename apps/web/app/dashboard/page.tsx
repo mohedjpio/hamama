@@ -15,7 +15,7 @@ const roleKeys: Record<string, string> = { OWNER: 'dashboard.roleOwner', MANAGER
 export default function DashboardPage() {
   const router = useRouter();
   const { t } = useI18n();
-  const [memberships, setMemberships] = useState<Membership[]>([]);
+  const [memberships, setMemberships] = useState<Membership[] | null>(null);
   const [name, setName] = useState('');
   const [error, setError] = useState('');
 
@@ -49,7 +49,17 @@ export default function DashboardPage() {
         <p className="lead">{t('dashboard.lead')}</p>
 
         <div className="grid-3" style={{ marginTop: '2rem' }}>
-          {memberships.map((m) => (
+          {memberships === null && [0, 1, 2].map((i) => (
+            <div className="card" key={i} aria-hidden="true">
+              <div className="skeleton" style={{ width: '55%', height: 18 }} />
+              <div className="skeleton" style={{ width: '40%', height: 12, marginTop: 12 }} />
+              <div className="skeleton" style={{ width: 72, height: 22, marginTop: 16 }} />
+            </div>
+          ))}
+          {memberships !== null && memberships.length === 0 && (
+            <div className="empty" style={{ gridColumn: '1 / -1' }}>{t('dashboard.empty')}</div>
+          )}
+          {(memberships ?? []).map((m) => (
             <a key={m.restaurant.id} href={`/dashboard/restaurants/${m.restaurant.id}`}
               className="card" style={{ textDecoration: 'none', color: 'inherit', display: 'block' }}>
               <h3>{m.restaurant.name}</h3>

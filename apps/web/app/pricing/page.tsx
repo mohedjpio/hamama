@@ -1,5 +1,6 @@
 import Nav from '../../components/Nav';
 import Footer from '../../components/Footer';
+import CountUp from '../../components/CountUp';
 import { translate } from '../../lib/i18n';
 import { getServerLocale } from '../../lib/i18n/server';
 
@@ -8,8 +9,8 @@ export default async function Page() {
   const t = (k: string) => translate(locale, k);
 
   const plans = [
-    { name: t('pricing.starter'), price: t('pricing.starterPrice'), featured: false, features: t('pricing.starterFeatures').split('|') },
-    { name: t('pricing.pro'), price: t('pricing.proPrice'), featured: true, features: t('pricing.proFeatures').split('|') },
+    { name: t('pricing.starter'), amount: 199, featured: false, features: t('pricing.starterFeatures').split('|') },
+    { name: t('pricing.pro'), amount: 499, featured: true, features: t('pricing.proFeatures').split('|') },
   ];
 
   return (
@@ -23,7 +24,7 @@ export default async function Page() {
             <div className={`card price-card ${p.featured ? 'featured' : ''}`} key={p.name}>
               {p.featured && <span className="badge">{t('pricing.featured')}</span>}
               <h3>{p.name}</h3>
-              <div className="price-value">{p.price} <span>{t('pricing.perMonth')}</span></div>
+              <div className="price-value"><CountUp value={p.amount} locale={locale} /> <span>{t('pricing.perMonth')}</span></div>
               <ul className="check-list">
                 {p.features.map((f) => <li key={f}>{f}</li>)}
               </ul>

@@ -1,5 +1,7 @@
 import Nav from '../components/Nav';
 import Footer from '../components/Footer';
+import TypingText from '../components/TypingText';
+import DishTyper from '../components/DishTyper';
 import { translate } from '../lib/i18n';
 import { getServerLocale } from '../lib/i18n/server';
 
@@ -17,6 +19,8 @@ export default async function LandingPage() {
   const steps = [1, 2, 3].map((i) => ({ title: t(`home.s${i}t`), text: t(`home.s${i}d`) }));
   const names = t('home.mockItems').split('|');
   const prices = t('home.mockPrices').split('|');
+  const typingPhrases = t('home.typingPhrases').split('|');
+  const mockPairs = names.map((n, i) => ({ name: n, price: `${prices[i]} ${t('home.mockCurrency')}` }));
 
   return (
     <>
@@ -25,7 +29,10 @@ export default async function LandingPage() {
         <section className="hero">
           <div>
             <p className="hero-eyebrow">{t('home.eyebrow')}</p>
-            <h1>{t('home.title')}</h1>
+            <h1>
+              {t('home.titlePrefix')}{' '}
+              <TypingText phrases={typingPhrases} locale={locale} className="hero-typing" />
+            </h1>
             <p className="lead">{t('home.lead')}</p>
             <div className="hero-actions">
               <a className="btn btn-primary" href="/register">{t('home.ctaStart')}</a>
@@ -37,11 +44,14 @@ export default async function LandingPage() {
               <strong>{t('home.mockRestaurant')}</strong>
               <div className="muted small">{t('home.mockMenu')}</div>
             </div>
-            {names.map((n, i) => (
+            <div className="menu-mock-item">
+              <DishTyper items={mockPairs} priceClass="menu-mock-price" locale={locale} />
+            </div>
+            {names.slice(1).map((n, i) => (
               <div className="menu-mock-item" key={n}>
                 <span>{n}</span>
                 <span className="menu-mock-dots" />
-                <span className="menu-mock-price">{prices[i]} {t('home.mockCurrency')}</span>
+                <span className="menu-mock-price">{prices[i + 1]} {t('home.mockCurrency')}</span>
               </div>
             ))}
           </div>

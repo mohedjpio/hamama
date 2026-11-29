@@ -38,6 +38,7 @@ export class ModifiersService {
         restaurantId,
         name: dto.name,
         nameEn: dto.nameEn,
+        nameFr: dto.nameFr,
         minSelections: dto.minSelections,
         maxSelections: dto.maxSelections,
       },
@@ -62,6 +63,7 @@ export class ModifiersService {
       data: {
         ...(dto.name !== undefined ? { name: dto.name } : {}),
         ...(dto.nameEn !== undefined ? { nameEn: dto.nameEn } : {}),
+        ...(dto.nameFr !== undefined ? { nameFr: dto.nameFr } : {}),
         ...(dto.minSelections !== undefined ? { minSelections: dto.minSelections } : {}),
         ...(dto.maxSelections !== undefined ? { maxSelections: dto.maxSelections } : {}),
       },
@@ -89,6 +91,7 @@ export class ModifiersService {
         groupId,
         name: dto.name,
         nameEn: dto.nameEn,
+        nameFr: dto.nameFr,
         priceAdjustment: dto.priceAdjustment ?? 0,
       },
     });
@@ -106,6 +109,7 @@ export class ModifiersService {
       data: {
         ...(dto.name !== undefined ? { name: dto.name } : {}),
         ...(dto.nameEn !== undefined ? { nameEn: dto.nameEn } : {}),
+        ...(dto.nameFr !== undefined ? { nameFr: dto.nameFr } : {}),
         ...(dto.priceAdjustment !== undefined ? { priceAdjustment: dto.priceAdjustment } : {}),
         ...(dto.isAvailable !== undefined ? { isAvailable: dto.isAvailable } : {}),
       },
