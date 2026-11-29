@@ -1,0 +1,26 @@
+# DECISIONS LOG
+
+- D-001 (2026-11-29) Virtual team executed as structured phases by the
+  available agent(s). The spec asks for independent specialized agents; the
+  current environment provides one workspace, so roles are applied as
+  separate review passes (author pass, then security review pass, then QA
+  pass) rather than fake parallel agents. No report may claim otherwise.
+- D-002 Modular monolith, not microservices. One deployable NestJS API.
+- D-003 Shared database, shared schema multi-tenancy with restaurant_id +
+  composite FKs. Never one database per restaurant (spec section 10).
+- D-004 ORM: Prisma 5 with PostgreSQL. Migrations are versioned SQL under
+  apps/api/prisma/migrations.
+- D-005 Auth: JWT access (15m, HS256 via env secret) + rotating refresh
+  tokens (30d) stored as SHA-256 hashes, session families, reuse detection.
+  RS256 key rotation is a Phase 6 hardening item.
+- D-006 Dev/test database: embedded PostgreSQL 14 binaries (zonky) started by
+  scripts/db-start.mjs, because the build sandbox has no docker/systemd.
+  CI uses a postgres:14 service container. Production: managed PostgreSQL.
+- D-007 Password hashing: bcryptjs (pure JS, cost 10) to avoid native builds
+  in restricted environments. Argon2 evaluation is a Phase 6 item.
+- D-008 Money: NUMERIC(12,2). Currency per restaurant, default EGP.
+- D-009 IDs: UUID v4 everywhere; no sequential ids exposed.
+- D-010 Images: Cloudinary in production; a StorageDriver interface with a
+  local-disk driver keeps dev/test working without credentials (Phase 3).
+- D-011 Slugs: restaurant public slugs are unique, URL-safe, lowercased,
+  reserved-word filtered (www, api, admin, app, m, menu, support).

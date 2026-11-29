@@ -1,0 +1,39 @@
+import { Body, Controller, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
+import { RestaurantRole } from '@prisma/client';
+import { RestaurantsService } from './restaurants.service';
+import { CreateRestaurantDto, UpdateRestaurantDto } from './dto/restaurant.dto';
+import { CurrentUser, AuthUser, RestaurantRoles } from '../common/decorators';
+import { RestaurantGuard } from '../common/guards/restaurant.guard';
+import { ParseUUIDPipe } from '@nestjs/common';
+
+@Controller('restaurants')
+export class RestaurantsController {
+  constructor(private readonly restaurants: RestaurantsService) {}
+
+  @Post()
+  create(@CurrentUser() user: AuthUser, @Body() dto: CreateRestaurantDto) {
+    return this.restaurants.create(user.id, dto);
+  }
+
+  @Get()
+  listMine(@CurrentUser() user: AuthUser) {
+    return this.restaurants.listMine(user.id);
+  }
+
+  @Get(':restaurantId')
+  @UseGuards(RestaurantGuard)
+  @RestaurantRoles(RestaurantRole.STAFF)
+  getOne(@Param('restaurantId', ParseUUIDPipe) restaurantId: string) {
+    return this.restaurants.getById(restaurantId);
+  }
+
+  @Patch(':restaurantId')
+  @UseGuards(RestaurantGuard)
+  @RestaurantRoles(RestaurantRole.MANAGER)
+  update(
+    @Param('restaurantId', ParseUUIDPipe) restaurantId: string,
+    @Body() dto: UpdateRestaurantDto,
+  ) {
+    return this.restaurants.update(restaurantId, dto);
+  }
+}

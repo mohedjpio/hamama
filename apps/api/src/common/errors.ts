@@ -1,0 +1,44 @@
+import { HttpException, HttpStatus } from '@nestjs/common';
+
+export interface ApiErrorBody {
+  statusCode: number;
+  code: string;
+  message: string;
+  details?: unknown;
+}
+
+export class ApiException extends HttpException {
+  constructor(status: HttpStatus, code: string, message: string, details?: unknown) {
+    const body: ApiErrorBody = { statusCode: status, code, message, ...(details !== undefined ? { details } : {}) };
+    super(body, status);
+  }
+}
+
+export const errors = {
+  invalidCredentials: () =>
+    new ApiException(HttpStatus.UNAUTHORIZED, 'AUTH_INVALID_CREDENTIALS', 'Invalid email or password'),
+  refreshInvalid: () =>
+    new ApiException(HttpStatus.UNAUTHORIZED, 'AUTH_REFRESH_INVALID', 'Refresh token is invalid or expired'),
+  refreshReused: () =>
+    new ApiException(HttpStatus.UNAUTHORIZED, 'AUTH_REFRESH_REUSED', 'Refresh token reuse detected; session revoked'),
+  tokenInvalid: (kind: string) =>
+    new ApiException(HttpStatus.BAD_REQUEST, `${kind}_TOKEN_INVALID`, 'The token is invalid or has expired'),
+  restaurantNotFound: () =>
+    new ApiException(HttpStatus.NOT_FOUND, 'RESTAURANT_NOT_FOUND', 'Restaurant not found'),
+  forbiddenRole: () =>
+    new ApiException(HttpStatus.FORBIDDEN, 'FORBIDDEN_ROLE', 'You do not have the required role for this action'),
+  lastOwner: () =>
+    new ApiException(HttpStatus.CONFLICT, 'LAST_OWNER', 'The last owner cannot be removed or demoted'),
+  slugTaken: () =>
+    new ApiException(HttpStatus.CONFLICT, 'SLUG_TAKEN', 'This slug is already in use'),
+  slugInvalid: () =>
+    new ApiException(HttpStatus.BAD_REQUEST, 'SLUG_INVALID', 'This slug is not available'),
+  memberNotFound: () =>
+    new ApiException(HttpStatus.NOT_FOUND, 'MEMBER_NOT_FOUND', 'Membership not found'),
+  memberExists: () =>
+    new ApiException(HttpStatus.CONFLICT, 'MEMBER_EXISTS', 'This user is already a member'),
+  userNotFound: () =>
+    new ApiException(HttpStatus.NOT_FOUND, 'USER_NOT_FOUND', 'No account with that email'),
+  platformAdminRequired: () =>
+    new ApiException(HttpStatus.FORBIDDEN, 'PLATFORM_ADMIN_REQUIRED', 'Platform administrator access required'),
+};

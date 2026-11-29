@@ -1,0 +1,41 @@
+import { IsIn, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
+
+export class CreateRestaurantDto {
+  @IsString()
+  @MinLength(2)
+  @MaxLength(120)
+  name!: string;
+
+  @IsOptional()
+  @IsString()
+  @Matches(/^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$/, {
+    message: 'slug must be 3-64 chars of a-z, 0-9 and dashes, not starting or ending with a dash',
+  })
+  slug?: string;
+
+  @IsOptional()
+  @IsString()
+  @Matches(/^[A-Z]{3}$/)
+  currency?: string;
+
+  @IsOptional()
+  @IsIn(['ar', 'en'])
+  locale?: string;
+}
+
+export class UpdateRestaurantDto {
+  @IsOptional()
+  @IsString()
+  @MinLength(2)
+  @MaxLength(120)
+  name?: string;
+
+  @IsOptional()
+  @IsString()
+  @Matches(/^[A-Z]{3}$/)
+  currency?: string;
+
+  @IsOptional()
+  @IsIn(['ar', 'en'])
+  locale?: string;
+}

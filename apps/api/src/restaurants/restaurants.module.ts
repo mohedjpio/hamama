@@ -1,0 +1,13 @@
+import { Module } from '@nestjs/common';
+import { RestaurantsController } from './restaurants.controller';
+import { RestaurantsService } from './restaurants.service';
+import { MembershipsController } from '../memberships/memberships.controller';
+import { MembershipsService } from '../memberships/memberships.service';
+import { RestaurantGuard } from '../common/guards/restaurant.guard';
+import { PlatformAdminGuard } from '../common/guards/platform-admin.guard';
+
+@Module({
+  controllers: [RestaurantsController, MembershipsController],
+  providers: [RestaurantsService, MembershipsService, RestaurantGuard, PlatformAdminGuard],
+})
+export class RestaurantsModule {}

@@ -1,0 +1,44 @@
+import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
+import { RestaurantRole } from '@prisma/client';
+import { PrismaService } from '../../prisma/prisma.service';
+import { RESTAURANT_ROLES_KEY } from '../decorators';
+import { errors } from '../errors';
+
+/**
+ * Resolves restaurantId from the route, loads the caller's membership, and
+ * enforces @RestaurantRoles(). Non-members get 404 (existence is not
+ * disclosed). Members with the wrong role get 403.
+ */
+@Injectable()
+export class RestaurantGuard implements CanActivate {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly reflector: Reflector,
+  ) {}
+
+  async canActivate(ctx: ExecutionContext): Promise<boolean> {
+    const req = ctx.switchToHttp().getRequest();
+    const user = req.user as { id: string } | undefined;
+    const restaurantId = req.params?.restaurantId as string | undefined;
+    if (!user || !restaurantId) throw errors.restaurantNotFound();
+
+    const membership = await this.prisma.restaurantMember.findUnique({
+      where: { restaurantId_userId: { restaurantId, userId: user.id } },
+    });
+    if (!membership) throw errors.restaurantNotFound();
+
+    const required = this.reflector.getAllAndOverride<RestaurantRole[]>(
+      RESTAURANT_ROLES_KEY,
+      [ctx.getHandler(), ctx.getClass()],
+    );
+    if (required && required.length > 0) {
+      const rank: Record<RestaurantRole, number> = { OWNER: 3, MANAGER: 2, STAFF: 1 };
+      const ok = required.some((r) => rank[membership.role] >= rank[r]);
+      if (!ok) throw errors.forbiddenRole();
+    }
+
+    req.membership = membership;
+    return true;
+  }
+}
