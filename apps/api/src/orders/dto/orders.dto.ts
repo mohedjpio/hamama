@@ -1,0 +1,78 @@
+import { Type } from 'class-transformer';
+import {
+  ArrayMaxSize, ArrayMinSize, IsArray, IsEnum, IsIn, IsInt, IsOptional,
+  IsString, IsUUID, Length, Matches, Max, Min, ValidateNested,
+} from 'class-validator';
+import { OrderStatus, OrderType } from '@prisma/client';
+
+export class CreateOrderItemDto {
+  @IsUUID()
+  productId!: string;
+
+  @IsOptional()
+  @IsUUID()
+  variantId?: string;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @IsUUID('4', { each: true })
+  modifierOptionIds?: string[];
+
+  @IsInt()
+  @Min(1)
+  @Max(20)
+  quantity!: number;
+}
+
+export class CreateOrderDto {
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(20)
+  @ValidateNested({ each: true })
+  @Type(() => CreateOrderItemDto)
+  items!: CreateOrderItemDto[];
+
+  @IsEnum(OrderType)
+  type!: OrderType;
+
+  @IsString()
+  @Length(2, 100)
+  customerName!: string;
+
+  // Loose shape here; digits are counted after normalization in the service.
+  @IsString()
+  @Matches(/^\+?[0-9][0-9\s()-]{6,22}$/)
+  customerPhone!: string;
+
+  // Required for DELIVERY (enforced in the service), optional for PICKUP.
+  @IsOptional()
+  @IsString()
+  @Length(5, 300)
+  customerAddress?: string;
+
+  @IsOptional()
+  @IsString()
+  @Length(0, 500)
+  customerNotes?: string;
+}
+
+const ORDER_STATUSES: OrderStatus[] = ['NEW', 'CONFIRMED', 'PREPARING', 'READY', 'COMPLETED', 'CANCELLED'];
+
+export class UpdateOrderStatusDto {
+  @IsIn(ORDER_STATUSES)
+  status!: OrderStatus;
+}
+
+export class ListOrdersQueryDto {
+  @IsOptional()
+  @IsIn(ORDER_STATUSES)
+  status?: OrderStatus;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(200)
+  limit?: number;
+}

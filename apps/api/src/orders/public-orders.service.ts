@@ -1,0 +1,208 @@
+import { Injectable } from '@nestjs/common';
+import { OrderStatus, Prisma, SubscriptionStatus } from '@prisma/client';
+import { PrismaService } from '../prisma/prisma.service';
+import { RateLimitService } from '../common/rate-limit/rate-limit.service';
+import { errors } from '../common/errors';
+import { CreateOrderDto } from './dto/orders.dto';
+
+/** Same rule as billing/public-menu: only these keep a restaurant online. */
+const USABLE: SubscriptionStatus[] = ['TRIAL', 'ACTIVE', 'PAST_DUE'];
+
+/** Orders one phone can have open at a restaurant before it is capped. */
+const ACTIVE_ORDER_STATUSES: OrderStatus[] = ['NEW', 'CONFIRMED', 'PREPARING'];
+const MAX_ACTIVE_PER_PHONE = 3;
+
+/**
+ * Normalize a phone to digits only, so '+2010 111 2222' and '20101112222'
+ * match at lookup time no matter how the customer typed it.
+ */
+export function normalizePhone(raw: string): string {
+  return raw.trim().replace(/[^0-9]/g, '');
+}
+
+/**
+ * Customer-facing order placement and status lookup. Everything priced here
+ * comes from the database — the client sends only ids and quantities, so a
+ * tampered price never reaches an order.
+ */
+@Injectable()
+export class PublicOrdersService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly rateLimit: RateLimitService,
+  ) {}
+
+  private async onlineRestaurant(slug: string) {
+    const restaurant = await this.prisma.restaurant.findUnique({
+      where: { slug },
+      select: { id: true, currency: true },
+    });
+    if (!restaurant) throw errors.publicMenuNotFound();
+    const subscription = await this.prisma.subscription.findFirst({
+      where: { restaurantId: restaurant.id },
+      orderBy: { createdAt: 'desc' },
+      select: { status: true },
+    });
+    if (subscription && !USABLE.includes(subscription.status)) throw errors.publicMenuNotFound();
+    return restaurant;
+  }
+
+  async create(slug: string, dto: CreateOrderDto, ip: string) {
+    const restaurant = await this.onlineRestaurant(slug);
+
+    // Abuse limits: per-IP burst limit AND a per-phone cap on open orders,
+    // so one script or one prankster cannot bury the owner in fake orders.
+    const allowed = await this.rateLimit.allow(`order:${ip}`, 5, 10 * 60 * 1000);
+    if (!allowed) throw errors.tooMany();
+
+    const phone = normalizePhone(dto.customerPhone);
+    const digitCount = phone.replace(/\D/g, '').length;
+    if (digitCount < 8 || digitCount > 15) {
+      throw errors.badRequest('ORDER_PHONE_INVALID', 'Phone number must be 8-15 digits');
+    }
+    if (dto.type === 'DELIVERY' && !dto.customerAddress?.trim()) {
+      throw errors.badRequest('ORDER_ADDRESS_REQUIRED', 'Delivery orders need an address');
+    }
+
+    const activeForPhone = await this.prisma.order.count({
+      where: { restaurantId: restaurant.id, customerPhone: phone, status: { in: ACTIVE_ORDER_STATUSES } },
+    });
+    if (activeForPhone >= MAX_ACTIVE_PER_PHONE) throw errors.tooMany();
+
+    // Load every referenced product that is actually on the published menu,
+    // with its variants and attached modifier groups, in one query.
+    const productIds = [...new Set(dto.items.map((i) => i.productId))];
+    const products = await this.prisma.product.findMany({
+      where: {
+        id: { in: productIds },
+        restaurantId: restaurant.id,
+        isAvailable: true,
+        category: { isActive: true, menu: { status: 'PUBLISHED' } },
+      },
+      include: {
+        variants: { where: { isAvailable: true } },
+        modifierGroups: { include: { group: { include: { options: { where: { isAvailable: true } } } } } },
+      },
+    });
+    const byId = new Map(products.map((p) => [p.id, p]));
+
+    const itemCreates: Prisma.OrderItemCreateWithoutOrderInput[] = [];
+    let total = new Prisma.Decimal(0);
+
+    for (const item of dto.items) {
+      const product = byId.get(item.productId);
+      if (!product) {
+        throw errors.badRequest('ORDER_ITEM_UNAVAILABLE', 'An item is not available on this menu');
+      }
+
+      let unit = product.basePrice;
+      let variantName: string | null = null;
+      if (product.variants.length > 0) {
+        // A product with variants must be ordered through one of them.
+        const variant = product.variants.find((v) => v.id === item.variantId);
+        if (!variant) {
+          throw errors.badRequest('ORDER_VARIANT_REQUIRED', 'Choose a size/variant for each item that has them');
+        }
+        unit = variant.price;
+        variantName = variant.name;
+      } else if (item.variantId) {
+        throw errors.badRequest('ORDER_VARIANT_INVALID', 'This item has no variants');
+      }
+
+      const modifiers: { group: string; option: string; priceAdjustment: string }[] = [];
+      const requested = item.modifierOptionIds ?? [];
+      const optionIds = new Set(requested);
+      for (const link of product.modifierGroups) {
+        const group = link.group;
+        const chosen = group.options.filter((o) => optionIds.has(o.id));
+        if (chosen.length < group.minSelections || chosen.length > group.maxSelections) {
+          throw errors.badRequest(
+            'ORDER_MODIFIER_SELECTION_INVALID',
+            `Modifier group "${group.name}" needs between ${group.minSelections} and ${group.maxSelections} choices`,
+          );
+        }
+        for (const o of chosen) {
+          unit = unit.add(o.priceAdjustment);
+          modifiers.push({ group: group.name, option: o.name, priceAdjustment: o.priceAdjustment.toString() });
+        }
+      }
+      // Reject option ids that belong to no group attached to this product.
+      const knownOptionIds = new Set(product.modifierGroups.flatMap((l) => l.group.options.map((o) => o.id)));
+      if (requested.some((id) => !knownOptionIds.has(id))) {
+        throw errors.badRequest('ORDER_MODIFIER_INVALID', 'An option does not belong to this item');
+      }
+
+      const lineTotal = unit.mul(item.quantity);
+      total = total.add(lineTotal);
+      itemCreates.push({
+        productId: product.id,
+        productName: product.name,
+        variantName,
+        unitPrice: unit,
+        quantity: item.quantity,
+        modifiers,
+        lineTotal,
+      });
+    }
+
+    // Per-restaurant sequential order number, allocated under a row lock so
+    // concurrent orders never collide.
+    const order = await this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT id FROM "Restaurant" WHERE id = ${restaurant.id}::uuid FOR UPDATE`;
+      const last = await tx.order.findFirst({
+        where: { restaurantId: restaurant.id },
+        orderBy: { orderNumber: 'desc' },
+        select: { orderNumber: true },
+      });
+      return tx.order.create({
+        data: {
+          restaurantId: restaurant.id,
+          orderNumber: (last?.orderNumber ?? 0) + 1,
+          type: dto.type,
+          customerName: dto.customerName.trim(),
+          customerPhone: phone,
+          customerAddress: dto.customerAddress?.trim() ?? null,
+          customerNotes: dto.customerNotes?.trim() || null,
+          subtotal: total,
+          total,
+          currency: restaurant.currency,
+          items: { create: itemCreates },
+        },
+        select: { id: true, orderNumber: true, total: true, currency: true, createdAt: true },
+      });
+    });
+
+    // Analytics hook: an order event, aggregated like views/scans.
+    await this.prisma.menuEvent.create({
+      data: { restaurantId: restaurant.id, type: 'order' },
+    });
+
+    return {
+      orderNumber: order.orderNumber,
+      total: order.total,
+      currency: order.currency,
+      createdAt: order.createdAt,
+    };
+  }
+
+  /** Customer status lookup: order number + the phone it was placed with. */
+  async lookup(slug: string, orderNumber: number, phoneRaw: string, ip: string) {
+    const allowed = await this.rateLimit.allow(`order-lookup:${ip}`, 30, 60 * 1000);
+    if (!allowed) throw errors.tooMany();
+
+    const restaurant = await this.onlineRestaurant(slug);
+    const phone = normalizePhone(phoneRaw);
+    const order = await this.prisma.order.findFirst({
+      where: { restaurantId: restaurant.id, orderNumber, customerPhone: phone },
+      select: {
+        orderNumber: true, status: true, type: true, total: true, currency: true, createdAt: true,
+        items: {
+          select: { productName: true, variantName: true, quantity: true, lineTotal: true, modifiers: true },
+        },
+      },
+    });
+    // Same response whether the number is wrong or the phone is: no oracle.
+    if (!order) throw errors.orderNotFound();
+    return order;
+  }
+}

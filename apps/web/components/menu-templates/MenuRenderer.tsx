@@ -1,8 +1,10 @@
+'use client';
 import { formatPrice } from '../../lib/format';
 import { mediaUrl } from '../../lib/api';
 import type { MenuTemplate } from '../../lib/templates';
 import { translate } from '../../lib/i18n';
 import MenuLanguageToggle from '../MenuLanguageToggle';
+import { AddButton, OrderingLayer } from './ordering';
 import ZoomableImage from './ZoomableImage';
 
 export interface PublicMenuData {
@@ -34,6 +36,7 @@ type Product = PublicMenuData['menu']['categories'][number]['products'][number];
 type Category = PublicMenuData['menu']['categories'][number];
 
 interface Ctx {
+  onAdd?: (p: Product) => void;
   tpl: MenuTemplate;
   isRtl: boolean;
   lang: string;
@@ -149,6 +152,7 @@ function ListItem({ p, ctx }: { p: Product; ctx: Ctx }) {
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.6rem', alignItems: 'baseline' }}>
           <h3 style={{ fontSize: '1.02rem', fontWeight: ctx.tpl.nameWeight }}>{pName(p, ctx.lang)}</h3>
           <strong style={{ color: ctx.colors.accent, whiteSpace: 'nowrap' }}>{price(p, ctx)}</strong>
+          {ctx.onAdd && <AddButton p={p} ctx={ctx} onAdd={ctx.onAdd} />}
         </div>
         {pDesc(p, ctx.lang) && <p style={{ fontSize: '0.88rem', opacity: 0.72, marginTop: '0.25rem', lineHeight: 1.6 }}>{pDesc(p, ctx.lang)}</p>}
         <Extras p={p} ctx={ctx} />
@@ -168,6 +172,7 @@ function GridItem({ p, ctx }: { p: Product; ctx: Ctx }) {
         <h3 style={{ fontSize: '0.95rem', fontWeight: ctx.tpl.nameWeight }}>{pName(p, ctx.lang)}</h3>
         {pDesc(p, ctx.lang) && <p style={{ fontSize: '0.8rem', opacity: 0.7, marginTop: '0.2rem', lineHeight: 1.55, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{pDesc(p, ctx.lang)}</p>}
         <strong style={{ color: ctx.colors.accent, display: 'block', marginTop: '0.45rem' }}>{price(p, ctx)}</strong>
+          {ctx.onAdd && <AddButton p={p} ctx={ctx} onAdd={ctx.onAdd} />}
       </div>
     </article>
   );
@@ -180,6 +185,7 @@ function CompactItem({ p, ctx }: { p: Product; ctx: Ctx }) {
         <h3 style={{ fontSize: '0.98rem', fontWeight: ctx.tpl.nameWeight }}>{pName(p, ctx.lang)}</h3>
         <span aria-hidden style={{ flex: 1, borderBottom: `2px dotted ${ctx.colors.fg}44`, transform: 'translateY(-3px)' }} />
         <strong style={{ color: ctx.colors.accent, whiteSpace: 'nowrap' }}>{price(p, ctx)}</strong>
+          {ctx.onAdd && <AddButton p={p} ctx={ctx} onAdd={ctx.onAdd} />}
       </div>
       {pDesc(p, ctx.lang) && <p style={{ fontSize: '0.82rem', opacity: 0.68, marginTop: '0.15rem', lineHeight: 1.55 }}>{pDesc(p, ctx.lang)}</p>}
     </article>
@@ -197,6 +203,7 @@ function HeroItem({ p, ctx }: { p: Product; ctx: Ctx }) {
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.6rem', alignItems: 'baseline' }}>
           <h3 style={{ fontSize: '1.1rem', fontWeight: ctx.tpl.nameWeight }}>{pName(p, ctx.lang)}</h3>
           <strong style={{ color: ctx.colors.accent, whiteSpace: 'nowrap', fontSize: '1.05rem' }}>{price(p, ctx)}</strong>
+          {ctx.onAdd && <AddButton p={p} ctx={ctx} onAdd={ctx.onAdd} />}
         </div>
         {pDesc(p, ctx.lang) && <p style={{ fontSize: '0.88rem', opacity: 0.72, marginTop: '0.3rem', lineHeight: 1.6 }}>{pDesc(p, ctx.lang)}</p>}
         <Extras p={p} ctx={ctx} />
@@ -212,6 +219,7 @@ function ElegantItem({ p, ctx }: { p: Product; ctx: Ctx }) {
         <h3 style={{ fontSize: '1.02rem', fontWeight: ctx.tpl.nameWeight }}>{pName(p, ctx.lang)}</h3>
         <span aria-hidden style={{ flex: 1, borderBottom: `1px dotted ${ctx.colors.accent}88`, transform: 'translateY(-4px)' }} />
         <strong style={{ color: ctx.colors.accent, whiteSpace: 'nowrap' }}>{price(p, ctx)}</strong>
+          {ctx.onAdd && <AddButton p={p} ctx={ctx} onAdd={ctx.onAdd} />}
       </div>
       {pDesc(p, ctx.lang) && <p style={{ fontSize: '0.84rem', opacity: 0.7, marginTop: '0.2rem', lineHeight: 1.6, maxWidth: 420, marginInline: 'auto' }}>{pDesc(p, ctx.lang)}</p>}
     </article>
@@ -224,6 +232,7 @@ function BoardItem({ p, ctx }: { p: Product; ctx: Ctx }) {
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.6rem', alignItems: 'baseline' }}>
         <h3 style={{ fontSize: '1rem', fontWeight: ctx.tpl.nameWeight }}>{pName(p, ctx.lang)}</h3>
         <strong style={{ color: ctx.colors.accent, whiteSpace: 'nowrap' }}>{price(p, ctx)}</strong>
+          {ctx.onAdd && <AddButton p={p} ctx={ctx} onAdd={ctx.onAdd} />}
       </div>
       {pDesc(p, ctx.lang) && <p style={{ fontSize: '0.84rem', opacity: 0.75, marginTop: '0.2rem', lineHeight: 1.55 }}>{pDesc(p, ctx.lang)}</p>}
     </article>
@@ -242,6 +251,7 @@ function MagazineItem({ p, ctx, flip }: { p: Product; ctx: Ctx; flip: boolean })
         <h3 style={{ fontSize: '1rem', fontWeight: ctx.tpl.nameWeight }}>{pName(p, ctx.lang)}</h3>
         {pDesc(p, ctx.lang) && <p style={{ fontSize: '0.84rem', opacity: 0.72, marginTop: '0.2rem', lineHeight: 1.55 }}>{pDesc(p, ctx.lang)}</p>}
         <strong style={{ color: ctx.colors.accent, display: 'block', marginTop: '0.35rem' }}>{price(p, ctx)}</strong>
+          {ctx.onAdd && <AddButton p={p} ctx={ctx} onAdd={ctx.onAdd} />}
       </div>
     </article>
   );
@@ -253,6 +263,7 @@ function BistroItem({ p, ctx }: { p: Product; ctx: Ctx }) {
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.6rem', alignItems: 'baseline' }}>
         <h3 style={{ fontSize: '0.98rem', fontWeight: ctx.tpl.nameWeight }}>{pName(p, ctx.lang)}</h3>
         <strong style={{ color: ctx.colors.accent, whiteSpace: 'nowrap' }}>{price(p, ctx)}</strong>
+          {ctx.onAdd && <AddButton p={p} ctx={ctx} onAdd={ctx.onAdd} />}
       </div>
       {pDesc(p, ctx.lang) && <p style={{ fontSize: '0.82rem', opacity: 0.68, marginTop: '0.15rem', lineHeight: 1.5 }}>{pDesc(p, ctx.lang)}</p>}
     </article>
@@ -267,6 +278,7 @@ function MinimalItem({ p, ctx }: { p: Product; ctx: Ctx }) {
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.6rem', alignItems: 'baseline' }}>
           <h3 style={{ fontSize: '0.98rem', fontWeight: ctx.tpl.nameWeight }}>{pName(p, ctx.lang)}</h3>
           <strong style={{ color: ctx.colors.accent, whiteSpace: 'nowrap' }}>{price(p, ctx)}</strong>
+          {ctx.onAdd && <AddButton p={p} ctx={ctx} onAdd={ctx.onAdd} />}
         </div>
         {pDesc(p, ctx.lang) && <p style={{ fontSize: '0.82rem', opacity: 0.66, marginTop: '0.1rem', lineHeight: 1.5 }}>{pDesc(p, ctx.lang)}</p>}
       </div>
@@ -347,11 +359,15 @@ export function MenuRenderer({ data, tpl, colors, lang }: {
   const { restaurant, menu } = data;
   const effectiveLang = lang === 'en' || lang === 'fr' ? lang : lang === 'ar' ? 'ar' : restaurant.locale;
   const isRtl = effectiveLang === 'ar';
-  const ctx: Ctx = { tpl, isRtl, lang: effectiveLang, currency: restaurant.currency, locale: effectiveLang, colors };
+  const baseCtx: Ctx = { tpl, isRtl, lang: effectiveLang, currency: restaurant.currency, locale: effectiveLang, colors };
   const logo = mediaUrl(restaurant.logoUrl);
   const ornate = tpl.header === 'ornate';
 
   return (
+    <OrderingLayer slug={restaurant.slug} lang={effectiveLang} currency={restaurant.currency} isRtl={isRtl} colors={colors}>
+      {(openFor) => {
+        const ctx: Ctx = { ...baseCtx, onAdd: openFor };
+        return (
     <div dir={isRtl ? 'rtl' : 'ltr'} lang={effectiveLang} className={`menu-motif menu-soul ${MOTIF[tpl.id] ?? ''}`} style={{
       background: colors.bg, color: colors.fg, minHeight: '100vh',
     }}>
@@ -419,5 +435,8 @@ export function MenuRenderer({ data, tpl, colors, lang }: {
         </footer>
       </div>
     </div>
+        );
+      }}
+    </OrderingLayer>
   );
 }

@@ -22,16 +22,19 @@ export class CacheService implements OnModuleDestroy {
 
   constructor() {
     const url = process.env.REDIS_URL;
-    this.redis = url
-      ? new Redis(url, { lazyConnect: true, maxRetriesPerRequest: 1 })
-      : null;
-    if (this.redis) {
-      const client = this.redis;
-      client.connect().catch((err) => {
-        this.logger.warn(`Redis unavailable, using in-memory cache: ${(err as Error).message}`);
-        client.disconnect();
-        this.redis = null;
-      });
+    // Start on memory; promote to Redis only once the connection actually
+    // succeeds. A dead Redis must never hang requests behind a pending
+    // connection (commands queued on a connecting client can outlive the
+    // caller's timeout).
+    this.redis = null;
+    if (url) {
+      const client = new Redis(url, { lazyConnect: true, maxRetriesPerRequest: 1 });
+      client.connect()
+        .then(() => { this.redis = client; })
+        .catch((err) => {
+          this.logger.warn(`Redis unavailable, using in-memory cache: ${(err as Error).message}`);
+          client.disconnect();
+        });
     }
   }
 

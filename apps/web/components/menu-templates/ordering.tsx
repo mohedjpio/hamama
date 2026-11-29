@@ -1,0 +1,543 @@
+'use client';
+import { useEffect, useMemo, useState } from 'react';
+import { API_URL } from '../../lib/api';
+import { formatPrice } from '../../lib/format';
+import { translate } from '../../lib/i18n';
+import type { PublicMenuData } from './MenuRenderer';
+
+type Product = PublicMenuData['menu']['categories'][number]['products'][number];
+
+export interface CartLine {
+  key: string;
+  productId: string;
+  name: string;
+  variantId?: string;
+  variantName?: string;
+  modifierOptionIds: string[];
+  modifiersSummary: string[];
+  unitPrice: number;
+  quantity: number;
+}
+
+interface Props {
+  slug: string;
+  lang: string;
+  currency: string;
+  isRtl: boolean;
+  colors: { bg: string; fg: string; card: string; accent: string };
+}
+
+export interface OrderingCtx {
+  openFor: (p: Product) => void;
+  colors: Props['colors'];
+}
+
+const CART_KEY = (slug: string) => `menusaas-cart:${slug}`;
+const LAST_ORDER_KEY = (slug: string) => `menusaas-last-order:${slug}`;
+
+function t(lang: string, key: string): string {
+  return translate(lang === 'fr' ? 'fr' : lang === 'en' ? 'en' : 'ar', key);
+}
+
+/** Small "+" affordance rendered inside each template's item layout. */
+export function AddButton({ p, ctx, onAdd }: { p: Product; ctx: { colors: Props['colors'] }; onAdd: (p: Product) => void }) {
+  const needsConfig = p.variants.length > 0 || p.modifierGroups.length > 0;
+  return (
+    <button
+      type="button"
+      aria-label={needsConfig ? 'customize and add' : 'add to cart'}
+      onClick={(e) => { e.stopPropagation(); onAdd(p); }}
+      style={{
+        background: ctx.colors.accent, color: ctx.colors.bg, border: 'none', borderRadius: 999,
+        minWidth: 34, height: 34, fontSize: '1.15rem', fontWeight: 800, cursor: 'pointer',
+        display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: '0 0.6rem',
+        flexShrink: 0,
+      }}
+    >
+      {needsConfig ? '＋・' : '＋'}
+    </button>
+  );
+}
+
+function linePrice(l: CartLine) { return l.unitPrice * l.quantity; }
+
+export function OrderingLayer({ slug, lang, currency, isRtl, colors, children }: Props & { children: (openFor: (p: Product) => void) => React.ReactNode }) {
+  const [cart, setCart] = useState<CartLine[]>([]);
+  const [configuring, setConfiguring] = useState<Product | null>(null);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [hydrated, setHydrated] = useState(false);
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(CART_KEY(slug));
+      if (raw) setCart(JSON.parse(raw));
+    } catch { /* corrupted cart: start empty */ }
+    setHydrated(true);
+  }, [slug]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    try { localStorage.setItem(CART_KEY(slug), JSON.stringify(cart)); } catch { /* full storage: cart still works in memory */ }
+  }, [cart, hydrated, slug]);
+
+  const openFor = (p: Product) => {
+    if (p.variants.length > 0 || p.modifierGroups.length > 0) {
+      setConfiguring(p);
+      return;
+    }
+    addLines([{
+      key: `${p.id}`, productId: p.id, name: p.name,
+      modifierOptionIds: [], modifiersSummary: [],
+      unitPrice: Number(p.basePrice), quantity: 1,
+    }]);
+    setDrawerOpen(true);
+  };
+
+  const addLines = (lines: CartLine[]) => {
+    setCart((prev) => {
+      const next = [...prev];
+      for (const line of lines) {
+        const found = next.find((l) => l.key === line.key);
+        if (found) found.quantity = Math.min(20, found.quantity + line.quantity);
+        else next.push(line);
+      }
+      return next;
+    });
+  };
+
+  const count = cart.reduce((n, l) => n + l.quantity, 0);
+  const total = cart.reduce((n, l) => n + linePrice(l), 0);
+
+  return (
+    <>
+      {children(openFor)}
+      {configuring && (
+        <OptionsModal
+          p={configuring} lang={lang} currency={currency} colors={colors}
+          onClose={() => setConfiguring(null)}
+          onAdd={(line) => { addLines([line]); setConfiguring(null); setDrawerOpen(true); }}
+        />
+      )}
+      {count > 0 && !drawerOpen && (
+        <button
+          type="button"
+          onClick={() => setDrawerOpen(true)}
+          style={{
+            position: 'fixed', bottom: '1.1rem', insetInline: '1rem', margin: '0 auto', maxWidth: 480,
+            background: colors.accent, color: colors.bg, border: 'none', borderRadius: 14,
+            padding: '0.85rem 1.2rem', fontSize: '1rem', fontWeight: 800, cursor: 'pointer',
+            display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+            boxShadow: '0 6px 24px rgba(0,0,0,0.25)', zIndex: 40,
+          }}
+        >
+          <span>{t(lang, 'order.viewCart')} ({count})</span>
+          <span>{formatPrice(total, currency, lang)}</span>
+        </button>
+      )}
+      {drawerOpen && (
+        <CartDrawer
+          slug={slug} cart={cart} setCart={setCart} lang={lang} currency={currency}
+          isRtl={isRtl} colors={colors} onClose={() => setDrawerOpen(false)}
+        />
+      )}
+      <LastOrderChip slug={slug} lang={lang} colors={colors} />
+    </>
+  );
+}
+
+/* ---------------- Item options modal ---------------- */
+
+function OptionsModal({ p, lang, currency, colors, onClose, onAdd }: {
+  p: Product; lang: string; currency: string;
+  colors: Props['colors']; onClose: () => void; onAdd: (line: CartLine) => void;
+}) {
+  const [variantId, setVariantId] = useState<string | undefined>(p.variants[0]?.id);
+  const [selected, setSelected] = useState<Record<string, string[]>>({});
+  const [qty, setQty] = useState(1);
+  const [error, setError] = useState('');
+
+  const name = (o: { name: string; nameEn?: string | null; nameFr?: string | null }) =>
+    lang === 'fr' ? o.nameFr ?? o.nameEn ?? o.name : lang === 'ar' ? o.name : o.nameEn ?? o.name;
+
+  const unit = useMemo(() => {
+    let u = p.variants.length ? Number(p.variants.find((v) => v.id === variantId)?.price ?? 0) : Number(p.basePrice);
+    for (const g of p.modifierGroups) {
+      for (const o of g.options) {
+        if ((selected[g.id] ?? []).includes(o.id)) u += Number(o.priceAdjustment);
+      }
+    }
+    return u;
+  }, [p, variantId, selected]);
+
+  const toggle = (groupId: string, optionId: string, max: number) => {
+    setSelected((prev) => {
+      const cur = prev[groupId] ?? [];
+      const next = cur.includes(optionId)
+        ? cur.filter((id) => id !== optionId)
+        : max === 1 ? [optionId] : cur.length < max ? [...cur, optionId] : cur;
+      return { ...prev, [groupId]: next };
+    });
+  };
+
+  const confirm = () => {
+    for (const g of p.modifierGroups) {
+      const n = (selected[g.id] ?? []).length;
+      if (n < g.minSelections) { setError(`${name(g)}: ${t(lang, 'order.required')}`); return; }
+    }
+    const mods = p.modifierGroups.flatMap((g) =>
+      g.options.filter((o) => (selected[g.id] ?? []).includes(o.id))
+        .map((o) => ({ id: o.id, label: `${name(g)}: ${name(o)}` })));
+    onAdd({
+      key: `${p.id}|${variantId ?? ''}|${mods.map((m) => m.id).sort().join(',')}`,
+      productId: p.id, name: name(p),
+      variantId, variantName: p.variants.find((v) => v.id === variantId)?.name,
+      modifierOptionIds: mods.map((m) => m.id), modifiersSummary: mods.map((m) => m.label),
+      unitPrice: unit, quantity: qty,
+    });
+  };
+
+  return (
+    <div role="dialog" aria-modal="true" onClick={onClose} style={{
+      position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 60,
+      display: 'flex', alignItems: 'flex-end', justifyContent: 'center',
+    }}>
+      <div onClick={(e) => e.stopPropagation()} style={{
+        background: colors.card, color: colors.fg, width: '100%', maxWidth: 480,
+        borderRadius: '18px 18px 0 0', padding: '1.2rem', maxHeight: '85vh', overflowY: 'auto',
+      }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <h3 style={{ fontSize: '1.1rem', fontWeight: 800 }}>{name(p)}</h3>
+          <button type="button" onClick={onClose} aria-label="close" style={{ background: 'none', border: 'none', fontSize: '1.3rem', cursor: 'pointer', color: colors.fg }}>✕</button>
+        </div>
+
+        {p.variants.length > 0 && (
+          <div style={{ marginTop: '0.9rem' }}>
+            {p.variants.map((v) => (
+              <label key={v.id} style={{ display: 'flex', justifyContent: 'space-between', padding: '0.5rem 0', cursor: 'pointer', borderBottom: `1px solid ${colors.fg}12` }}>
+                <span><input type="radio" name="variant" checked={variantId === v.id} onChange={() => setVariantId(v.id)} style={{ marginInlineEnd: '0.5rem' }} />{name(v)}</span>
+                <strong style={{ color: colors.accent }}>{formatPrice(v.price, currency, lang)}</strong>
+              </label>
+            ))}
+          </div>
+        )}
+
+        {p.modifierGroups.map((g) => (
+          <div key={g.id} style={{ marginTop: '0.9rem' }}>
+            <p style={{ fontWeight: 700, fontSize: '0.92rem' }}>
+              {name(g)}{' '}
+              <span style={{ fontWeight: 400, fontSize: '0.8rem', opacity: 0.65 }}>
+                {g.minSelections > 0 ? `(${t(lang, 'order.required')})` : `(${t(lang, 'order.optional')})`}
+              </span>
+            </p>
+            {g.options.map((o) => {
+              const checked = (selected[g.id] ?? []).includes(o.id);
+              return (
+                <label key={o.id} style={{ display: 'flex', justifyContent: 'space-between', padding: '0.45rem 0', cursor: 'pointer', borderBottom: `1px solid ${colors.fg}12` }}>
+                  <span>
+                    <input type={g.maxSelections === 1 ? 'radio' : 'checkbox'} checked={checked}
+                      onChange={() => toggle(g.id, o.id, g.maxSelections)} style={{ marginInlineEnd: '0.5rem' }} />
+                    {name(o)}
+                  </span>
+                  {Number(o.priceAdjustment) > 0 && <span style={{ color: colors.accent }}>+{formatPrice(o.priceAdjustment, currency, lang)}</span>}
+                </label>
+              );
+            })}
+          </div>
+        ))}
+
+        {error && <p role="alert" style={{ color: '#c0392b', fontSize: '0.85rem', marginTop: '0.6rem' }}>{error}</p>}
+
+        <div style={{ display: 'flex', gap: '0.7rem', alignItems: 'center', marginTop: '1rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', border: `1.5px solid ${colors.fg}33`, borderRadius: 10, padding: '0.3rem 0.6rem' }}>
+            <button type="button" onClick={() => setQty((q) => Math.max(1, q - 1))} style={stepBtn}>−</button>
+            <strong>{qty}</strong>
+            <button type="button" onClick={() => setQty((q) => Math.min(20, q + 1))} style={stepBtn}>+</button>
+          </div>
+          <button type="button" onClick={confirm} style={{
+            flex: 1, background: colors.accent, color: colors.bg, border: 'none', borderRadius: 10,
+            padding: '0.7rem', fontWeight: 800, fontSize: '1rem', cursor: 'pointer',
+          }}>
+            {t(lang, 'order.addToCart')} · {formatPrice(unit * qty, currency, lang)}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const stepBtn: React.CSSProperties = { background: 'none', border: 'none', fontSize: '1.1rem', fontWeight: 800, cursor: 'pointer', padding: '0 0.4rem', color: 'inherit' };
+
+/* ---------------- Cart drawer + checkout ---------------- */
+
+function CartDrawer({ slug, cart, setCart, lang, currency, isRtl, colors, onClose }: {
+  slug: string; cart: CartLine[]; setCart: (c: CartLine[]) => void;
+  lang: string; currency: string; isRtl: boolean; colors: Props['colors']; onClose: () => void;
+}) {
+  const [step, setStep] = useState<'cart' | 'checkout' | 'done'>('cart');
+  const [form, setForm] = useState({ name: '', phone: '', type: 'DELIVERY' as 'DELIVERY' | 'PICKUP', address: '', notes: '' });
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
+  const [placed, setPlaced] = useState<{ orderNumber: number; total: string } | null>(null);
+
+  const total = cart.reduce((n, l) => n + linePrice(l), 0);
+
+  const setQty = (key: string, qty: number) => {
+    if (qty <= 0) { setCart(cart.filter((l) => l.key !== key)); return; }
+    setCart(cart.map((l) => (l.key === key ? { ...l, quantity: Math.min(20, qty) } : l)));
+  };
+
+  const validate = () => {
+    const e: Record<string, string> = {};
+    if (form.name.trim().length < 2) e.name = t(lang, 'order.errName');
+    const digits = form.phone.replace(/\D/g, '');
+    if (digits.length < 8 || digits.length > 15) e.phone = t(lang, 'order.errPhone');
+    if (form.type === 'DELIVERY' && form.address.trim().length < 5) e.address = t(lang, 'order.errAddress');
+    setErrors(e);
+    return Object.keys(e).length === 0;
+  };
+
+  const submit = async () => {
+    if (!validate()) return;
+    setSubmitting(true);
+    setSubmitError('');
+    try {
+      const res = await fetch(`${API_URL}/public/menus/${slug}/orders`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          items: cart.map((l) => ({
+            productId: l.productId, variantId: l.variantId,
+            modifierOptionIds: l.modifierOptionIds, quantity: l.quantity,
+          })),
+          type: form.type,
+          customerName: form.name.trim(),
+          customerPhone: form.phone.trim(),
+          customerAddress: form.type === 'DELIVERY' ? form.address.trim() : undefined,
+          customerNotes: form.notes.trim() || undefined,
+        }),
+      });
+      if (res.status === 429) { setSubmitError(t(lang, 'order.rateLimited')); return; }
+      if (!res.ok) { setSubmitError(t(lang, 'order.failed')); return; }
+      const body = await res.json();
+      setPlaced(body);
+      try {
+        localStorage.setItem(LAST_ORDER_KEY(slug), JSON.stringify({ orderNumber: body.orderNumber, phone: form.phone.trim() }));
+      } catch { /* fine */ }
+      setCart([]);
+      setStep('done');
+    } catch {
+      setSubmitError(t(lang, 'order.failed'));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const input = (key: keyof typeof form, label: string, opts?: { textarea?: boolean; dir?: string; required?: boolean }) => (
+    <label style={{ display: 'block', marginTop: '0.7rem' }}>
+      <span style={{ fontSize: '0.85rem', fontWeight: 600 }}>
+        {label}{opts?.required ? ' *' : ''}
+      </span>
+      {opts?.textarea ? (
+        <textarea value={form[key]} onChange={(e) => setForm({ ...form, [key]: e.target.value })} rows={2} style={fieldStyle(colors, !!errors[key])} />
+      ) : (
+        <input value={form[key]} dir={opts?.dir} onChange={(e) => setForm({ ...form, [key]: e.target.value })} style={fieldStyle(colors, !!errors[key])} />
+      )}
+      {errors[key] && <span role="alert" style={{ color: '#c0392b', fontSize: '0.78rem' }}>{errors[key]}</span>}
+    </label>
+  );
+
+  return (
+    <div role="dialog" aria-modal="true" onClick={onClose} style={{
+      position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 50,
+      display: 'flex', alignItems: 'flex-end', justifyContent: 'center',
+    }}>
+      <div onClick={(e) => e.stopPropagation()} dir={isRtl ? 'rtl' : 'ltr'} style={{
+        background: colors.card, color: colors.fg, width: '100%', maxWidth: 480,
+        borderRadius: '18px 18px 0 0', padding: '1.2rem', maxHeight: '88vh', overflowY: 'auto',
+      }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <h3 style={{ fontSize: '1.1rem', fontWeight: 800 }}>
+            {step === 'done' ? t(lang, 'order.placedTitle') : step === 'checkout' ? t(lang, 'order.checkout') : t(lang, 'order.cart')}
+          </h3>
+          <button type="button" onClick={onClose} aria-label="close" style={{ background: 'none', border: 'none', fontSize: '1.3rem', cursor: 'pointer', color: colors.fg }}>✕</button>
+        </div>
+
+        {step === 'cart' && (
+          <>
+            {cart.length === 0 && <p style={{ opacity: 0.65, marginTop: '1rem' }}>{t(lang, 'order.empty')}</p>}
+            {cart.map((l) => (
+              <div key={l.key} style={{ display: 'flex', justifyContent: 'space-between', gap: '0.6rem', padding: '0.65rem 0', borderBottom: `1px solid ${colors.fg}12` }}>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <p style={{ fontWeight: 700, fontSize: '0.95rem' }}>{l.name}{l.variantName ? ` · ${l.variantName}` : ''}</p>
+                  {l.modifiersSummary.map((m) => <p key={m} style={{ fontSize: '0.78rem', opacity: 0.65 }}>{m}</p>)}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.35rem' }}>
+                    <button type="button" onClick={() => setQty(l.key, l.quantity - 1)} style={stepBtn}>−</button>
+                    <strong>{l.quantity}</strong>
+                    <button type="button" onClick={() => setQty(l.key, l.quantity + 1)} style={stepBtn}>+</button>
+                    <button type="button" onClick={() => setQty(l.key, 0)} style={{ ...stepBtn, fontSize: '0.8rem', opacity: 0.6 }}>{t(lang, 'order.remove')}</button>
+                  </div>
+                </div>
+                <strong style={{ color: colors.accent, whiteSpace: 'nowrap' }}>{formatPrice(linePrice(l), currency, lang)}</strong>
+              </div>
+            ))}
+            {cart.length > 0 && (
+              <>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, fontSize: '1.05rem', marginTop: '0.9rem' }}>
+                  <span>{t(lang, 'order.total')}</span>
+                  <span style={{ color: colors.accent }}>{formatPrice(total, currency, lang)}</span>
+                </div>
+                <button type="button" onClick={() => setStep('checkout')} style={primaryBtn(colors)}>
+                  {t(lang, 'order.checkout')}
+                </button>
+              </>
+            )}
+          </>
+        )}
+
+        {step === 'checkout' && (
+          <>
+            <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.8rem' }}>
+              {(['DELIVERY', 'PICKUP'] as const).map((kind) => (
+                <button key={kind} type="button" onClick={() => setForm({ ...form, type: kind })} style={{
+                  flex: 1, padding: '0.6rem', borderRadius: 10, cursor: 'pointer', fontWeight: 700,
+                  border: `2px solid ${form.type === kind ? colors.accent : colors.fg + '33'}`,
+                  background: form.type === kind ? `${colors.accent}14` : 'transparent', color: colors.fg,
+                }}>
+                  {t(lang, kind === 'DELIVERY' ? 'order.delivery' : 'order.pickup')}
+                </button>
+              ))}
+            </div>
+            {input('name', t(lang, 'order.name'), { required: true })}
+            {input('phone', t(lang, 'order.phone'), { required: true, dir: 'ltr' })}
+            {form.type === 'DELIVERY' && input('address', t(lang, 'order.address'), { required: true, textarea: true })}
+            {input('notes', t(lang, 'order.notes'), { textarea: true })}
+            <p style={{ fontSize: '0.8rem', opacity: 0.6, marginTop: '0.7rem' }}>{t(lang, 'order.payOnDelivery')}</p>
+            {submitError && <p role="alert" style={{ color: '#c0392b', fontSize: '0.85rem', marginTop: '0.5rem' }}>{submitError}</p>}
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, marginTop: '0.9rem' }}>
+              <span>{t(lang, 'order.total')}</span>
+              <span style={{ color: colors.accent }}>{formatPrice(total, currency, lang)}</span>
+            </div>
+            <button type="button" disabled={submitting} onClick={submit} style={{ ...primaryBtn(colors), opacity: submitting ? 0.6 : 1 }}>
+              {submitting ? t(lang, 'order.placing') : t(lang, 'order.placeOrder')}
+            </button>
+          </>
+        )}
+
+        {step === 'done' && placed && (
+          <div style={{ textAlign: 'center', padding: '1.4rem 0' }}>
+            <p style={{ fontSize: '2.2rem' }} aria-hidden>✓</p>
+            <p style={{ fontWeight: 800, fontSize: '1.15rem' }}>{t(lang, 'order.placedBody')}</p>
+            <p style={{ marginTop: '0.6rem', fontSize: '1.6rem', fontWeight: 800, color: colors.accent }}>
+              #{placed.orderNumber}
+            </p>
+            <p style={{ marginTop: '0.3rem' }}>{formatPrice(placed.total, currency, lang)}</p>
+            <p style={{ fontSize: '0.82rem', opacity: 0.65, marginTop: '0.8rem' }}>{t(lang, 'order.placedHint')}</p>
+            <OrderStatus slug={slug} orderNumber={placed.orderNumber} phone={form.phone} lang={lang} colors={colors} />
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function fieldStyle(colors: Props['colors'], invalid: boolean): React.CSSProperties {
+  return {
+    width: '100%', marginTop: '0.25rem', padding: '0.55rem 0.7rem', borderRadius: 9,
+    border: `1.5px solid ${invalid ? '#c0392b' : colors.fg + '33'}`, background: 'transparent',
+    color: colors.fg, fontSize: '0.95rem', fontFamily: 'inherit',
+  };
+}
+
+function primaryBtn(colors: Props['colors']): React.CSSProperties {
+  return {
+    width: '100%', marginTop: '0.9rem', background: colors.accent, color: colors.bg,
+    border: 'none', borderRadius: 10, padding: '0.8rem', fontWeight: 800, fontSize: '1rem', cursor: 'pointer',
+  };
+}
+
+/* ---------------- Order status (confirmation + returning customer) ---------------- */
+
+const STATUS_KEYS = ['NEW', 'CONFIRMED', 'PREPARING', 'READY', 'COMPLETED', 'CANCELLED'] as const;
+
+export function OrderStatus({ slug, orderNumber, phone, lang, colors }: {
+  slug: string; orderNumber: number; phone: string; lang: string; colors: Props['colors'];
+}) {
+  const [status, setStatus] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  const refresh = async () => {
+    setLoading(true);
+    try {
+      const res = await fetch(`${API_URL}/public/menus/${slug}/orders/${orderNumber}?phone=${encodeURIComponent(phone)}`);
+      if (res.ok) setStatus((await res.json()).status);
+    } finally {
+      setLoading(false);
+    }
+  };
+  useEffect(() => { void refresh(); /* eslint-disable-line react-hooks/exhaustive-deps */ }, [orderNumber]);
+
+  return (
+    <div style={{ marginTop: '0.9rem' }}>
+      {status && (
+        <span style={{
+          display: 'inline-block', background: `${colors.accent}1c`, color: colors.accent,
+          borderRadius: 999, padding: '0.35rem 1rem', fontWeight: 800, fontSize: '0.9rem',
+        }}>
+          {t(lang, `order.status.${status}`)}
+        </span>
+      )}
+      <button type="button" onClick={refresh} disabled={loading} style={{
+        display: 'block', margin: '0.6rem auto 0', background: 'none', border: `1.5px solid ${colors.accent}`,
+        color: colors.accent, borderRadius: 9, padding: '0.4rem 1rem', cursor: 'pointer', fontWeight: 700,
+      }}>
+        {loading ? '…' : t(lang, 'order.refreshStatus')}
+      </button>
+    </div>
+  );
+}
+
+/** Small persistent chip so a returning customer can follow their last order. */
+function LastOrderChip({ slug, lang, colors }: { slug: string; lang: string; colors: Props['colors'] }) {
+  const [last, setLast] = useState<{ orderNumber: number; phone: string } | null>(null);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(LAST_ORDER_KEY(slug));
+      if (raw) setLast(JSON.parse(raw));
+    } catch { /* no last order */ }
+    const onFocus = () => {
+      try {
+        const raw = localStorage.getItem(LAST_ORDER_KEY(slug));
+        if (raw) setLast(JSON.parse(raw));
+      } catch { /* ignore */ }
+    };
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, [slug]);
+
+  if (!last) return null;
+  return (
+    <div style={{ position: 'fixed', top: '0.8rem', insetInlineEnd: '0.8rem', zIndex: 40 }}>
+      <button type="button" onClick={() => setOpen((o) => !o)} style={{
+        background: colors.card, color: colors.accent, border: `1.5px solid ${colors.accent}55`,
+        borderRadius: 999, padding: '0.35rem 0.9rem', fontWeight: 800, fontSize: '0.82rem', cursor: 'pointer',
+        boxShadow: '0 2px 10px rgba(0,0,0,0.15)',
+      }}>
+        #{last.orderNumber}
+      </button>
+      {open && (
+        <div style={{
+          marginTop: '0.4rem', background: colors.card, color: colors.fg, borderRadius: 12,
+          padding: '0.8rem', boxShadow: '0 6px 24px rgba(0,0,0,0.2)', minWidth: 190, textAlign: 'center',
+        }}>
+          <OrderStatus slug={slug} orderNumber={last.orderNumber} phone={last.phone} lang={lang} colors={colors} />
+          <button type="button" onClick={() => { try { localStorage.removeItem(LAST_ORDER_KEY(slug)); } catch { /* ignore */ } setLast(null); }}
+            style={{ background: 'none', border: 'none', fontSize: '0.75rem', opacity: 0.6, cursor: 'pointer', marginTop: '0.5rem', color: 'inherit' }}>
+            {t(lang, 'order.dismiss')}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -305,7 +305,12 @@ export default function MenuBuilderPage() {
     <>
       <Nav />
       <main className="container">
-        <h1>{t('builder.title')}</h1>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.8rem', flexWrap: 'wrap' }}>
+          <h1>{t('builder.title')}</h1>
+          <a href={`/dashboard/restaurants/${restaurantId}/orders`} className="btn btn-primary" style={{ textDecoration: 'none' }}>
+            {t('orders.openOrders')}
+          </a>
+        </div>
         {!restaurant && (
           <p className="muted" style={{ marginTop: '1.25rem' }}>
             <span className="spinner" aria-hidden="true" /> {t('common.loading')}

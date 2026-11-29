@@ -1,0 +1,222 @@
+import { TestApp, cleanAll, createRestaurant, createTestApp, registerAndLogin } from './app.helper';
+
+/**
+ * Customer ordering: public placement with server-side pricing, abuse limits,
+ * customer status lookup, and the owner's order flow. All placements go over
+ * HTTP; menu content is seeded directly for speed.
+ */
+describe('Customer orders (e2e)', () => {
+  let t: TestApp;
+  beforeAll(async () => { t = await createTestApp(); });
+  afterAll(async () => { await t.app.close(); });
+  beforeEach(async () => { await cleanAll(t); });
+
+  async function setup() {
+    const owner = await registerAndLogin(t.http, 'owner@shop.com', 'Owner');
+    const rest = await createRestaurant(t.http, owner.accessToken, 'Order Bistro');
+
+    const menu = await t.prisma.menu.create({
+      data: { restaurantId: rest.id, name: 'Main', status: 'PUBLISHED' },
+    });
+    const cat = await t.prisma.category.create({
+      data: { restaurantId: rest.id, menuId: menu.id, name: 'Mains' },
+    });
+    // A: plain product, base 50
+    const plain = await t.prisma.product.create({
+      data: { restaurantId: rest.id, categoryId: cat.id, name: 'Fries', basePrice: 50 },
+    });
+    // B: variants S 50 / L 80 + optional extras rice +15, drink +10 (0..2)
+    const varied = await t.prisma.product.create({
+      data: { restaurantId: rest.id, categoryId: cat.id, name: 'Kebab', basePrice: 50 },
+    });
+    const varS = await t.prisma.productVariant.create({
+      data: { restaurantId: rest.id, productId: varied.id, name: 'S', price: 50 },
+    });
+    const varL = await t.prisma.productVariant.create({
+      data: { restaurantId: rest.id, productId: varied.id, name: 'L', price: 80 },
+    });
+    const extras = await t.prisma.modifierGroup.create({
+      data: { restaurantId: rest.id, name: 'Extras', minSelections: 0, maxSelections: 2 },
+    });
+    const rice = await t.prisma.modifierOption.create({
+      data: { restaurantId: rest.id, groupId: extras.id, name: 'Rice', priceAdjustment: 15 },
+    });
+    const drink = await t.prisma.modifierOption.create({
+      data: { restaurantId: rest.id, groupId: extras.id, name: 'Drink', priceAdjustment: 10 },
+    });
+    await t.prisma.productModifierGroup.create({
+      data: { restaurantId: rest.id, productId: varied.id, modifierGroupId: extras.id },
+    });
+    // C: required sauce group (exactly 1)
+    const sauced = await t.prisma.product.create({
+      data: { restaurantId: rest.id, categoryId: cat.id, name: 'Wings', basePrice: 90 },
+    });
+    const sauces = await t.prisma.modifierGroup.create({
+      data: { restaurantId: rest.id, name: 'Sauce', minSelections: 1, maxSelections: 1 },
+    });
+    const garlic = await t.prisma.modifierOption.create({
+      data: { restaurantId: rest.id, groupId: sauces.id, name: 'Garlic', priceAdjustment: 0 },
+    });
+    await t.prisma.productModifierGroup.create({
+      data: { restaurantId: rest.id, productId: sauced.id, modifierGroupId: sauces.id },
+    });
+
+    return { owner, rest, plain, varied, varS, varL, rice, drink, sauced, garlic };
+  }
+
+  const base = {
+    type: 'DELIVERY',
+    customerName: 'Ahmed Hassan',
+    customerPhone: '+2010 1111 2222',
+    customerAddress: '15 Nile St, Dokki',
+    customerNotes: '3rd floor',
+  };
+  const postOrder = (slug: string, body: object) =>
+    t.http.post(`/api/v1/public/menus/${slug}/orders`).send(body);
+
+  it('places an order with server-side pricing and sequential numbers', async () => {
+    const { rest, plain, varied, varL, rice, drink } = await setup();
+    // L (80) + rice (15) + drink (10) = 105 x2 = 210; plain 50 x1 = 50; total 260
+    const res = await postOrder(rest.slug, {
+      ...base,
+      items: [
+        { productId: varied.id, variantId: varL.id, modifierOptionIds: [rice.id, drink.id], quantity: 2 },
+        { productId: plain.id, quantity: 1 },
+      ],
+    }).expect(201);
+    expect(res.body).toMatchObject({ orderNumber: 1, total: '260', currency: 'EGP' });
+
+    const second = await postOrder(rest.slug, {
+      ...base, type: 'PICKUP', customerAddress: undefined,
+      items: [{ productId: plain.id, quantity: 1 }],
+    }).expect(201);
+    expect(second.body.orderNumber).toBe(2);
+
+    const stored = await t.prisma.order.findFirst({ where: { orderNumber: 1 }, include: { items: true } });
+    expect(stored?.customerPhone).toBe('201011112222'); // normalized digits-only
+    expect(stored?.items[0]).toMatchObject({
+      productName: 'Kebab', variantName: 'L', quantity: 2,
+      unitPrice: expect.anything(), lineTotal: expect.anything(),
+    });
+    expect(String(stored?.items[0].unitPrice)).toBe('105');
+    expect(stored?.items[0].modifiers).toEqual([
+      { group: 'Extras', option: 'Rice', priceAdjustment: '15' },
+      { group: 'Extras', option: 'Drink', priceAdjustment: '10' },
+    ]);
+    const evt = await t.prisma.menuEvent.count({ where: { type: 'order' } });
+    expect(evt).toBe(2);
+  });
+
+  it('rejects invalid orders with specific errors', async () => {
+    const { rest, plain, varied, varS, rice, sauced, garlic } = await setup();
+    const item = { productId: plain.id, quantity: 1 };
+    const expect400 = async (body: object, code: string) => {
+      await t.rateLimit.resetAll();
+      const res = await postOrder(rest.slug, body).expect(400);
+      expect(res.body.code).toBe(code);
+    };
+
+    await expect400({ ...base, customerAddress: undefined, items: [item] }, 'ORDER_ADDRESS_REQUIRED');
+    await expect400({ ...base, customerPhone: '1234567', items: [item] }, 'ORDER_PHONE_INVALID');
+    await expect400({ ...base, items: [{ productId: '00000000-0000-4000-8000-000000000000', quantity: 1 }] }, 'ORDER_ITEM_UNAVAILABLE');
+    await expect400({ ...base, items: [{ productId: varied.id, quantity: 1 }] }, 'ORDER_VARIANT_REQUIRED');
+    await expect400({ ...base, items: [{ productId: plain.id, variantId: varS.id, quantity: 1 }] }, 'ORDER_VARIANT_INVALID');
+    await expect400({ ...base, items: [{ productId: sauced.id, quantity: 1 }] }, 'ORDER_MODIFIER_SELECTION_INVALID');
+    await expect400({ ...base, items: [{ productId: varied.id, variantId: varS.id, modifierOptionIds: [garlic.id], quantity: 1 }] }, 'ORDER_MODIFIER_INVALID');
+    // price tampering: DTO has no price field and unknown fields are rejected
+    await t.rateLimit.resetAll();
+    await postOrder(rest.slug, { ...base, items: [{ ...item, price: 1 }], total: 1 }).expect(400);
+    // quantity bounds
+    await postOrder(rest.slug, { ...base, items: [{ productId: plain.id, quantity: 0 }] }).expect(400);
+    // required modifier satisfied works
+    await t.rateLimit.resetAll();
+    await postOrder(rest.slug, {
+      ...base, items: [{ productId: sauced.id, modifierOptionIds: [garlic.id], quantity: 1 }],
+    }).expect(201);
+    void rice;
+  });
+
+  it('caps open orders per phone and bursts per IP', async () => {
+    const { rest, plain } = await setup();
+    const item = { productId: plain.id, quantity: 1 };
+    // 3 active orders on one phone, 4th capped
+    for (let i = 0; i < 3; i++) {
+      await postOrder(rest.slug, { ...base, items: [item] }).expect(201);
+    }
+    const capped = await postOrder(rest.slug, { ...base, items: [item] }).expect(429);
+    expect(capped.body.code).toBe('RATE_LIMITED');
+    // a different phone still works (5th request inside the IP window)
+    await postOrder(rest.slug, { ...base, customerPhone: '01099998888', items: [item] }).expect(201);
+    // 6th request from the same IP inside 10 minutes is burst-limited
+    const burst = await postOrder(rest.slug, { ...base, customerPhone: '01099997777', items: [item] }).expect(429);
+    expect(burst.body.code).toBe('RATE_LIMITED');
+  });
+
+  it('customer status lookup needs the right phone and stays minimal', async () => {
+    const { rest, plain } = await setup();
+    await postOrder(rest.slug, { ...base, items: [{ productId: plain.id, quantity: 1 }] }).expect(201);
+
+    const ok = await t.http.get(`/api/v1/public/menus/${rest.slug}/orders/1`)
+      .query({ phone: '2010 1111 2222' }).expect(200); // missing '+' still normalizes
+    expect(ok.body).toMatchObject({ orderNumber: 1, status: 'NEW', total: '50' });
+    expect(ok.body.customerAddress).toBeUndefined();
+    expect(ok.body.customerNotes).toBeUndefined();
+    expect(ok.body.customerName).toBeUndefined();
+
+    await t.http.get(`/api/v1/public/menus/${rest.slug}/orders/1`)
+      .query({ phone: '01000000000' }).expect(404);
+    await t.http.get(`/api/v1/public/menus/${rest.slug}/orders/99`)
+      .query({ phone: base.customerPhone }).expect(404);
+  });
+
+  it('owner lists orders and walks the status flow; outsiders denied', async () => {
+    const { owner, rest, plain } = await setup();
+    await postOrder(rest.slug, { ...base, items: [{ productId: plain.id, quantity: 2 }] }).expect(201);
+    const auth = { Authorization: `Bearer ${owner.accessToken}` };
+
+    const list = await t.http.get(`/api/v1/restaurants/${rest.id}/orders`).set(auth).expect(200);
+    expect(list.body).toHaveLength(1);
+    const order = list.body[0];
+    expect(order).toMatchObject({
+      orderNumber: 1, status: 'NEW', customerName: 'Ahmed Hassan',
+      customerPhone: '201011112222', customerAddress: '15 Nile St, Dokki',
+    });
+    expect(order.items[0]).toMatchObject({ productName: 'Fries', quantity: 2 });
+
+    const step = async (status: string, expectCode = 200) =>
+      t.http.patch(`/api/v1/restaurants/${rest.id}/orders/${order.id}/status`).set(auth).send({ status }).expect(expectCode);
+    await step('READY', 400); // cannot skip ahead
+    await step('CONFIRMED');
+    await step('PREPARING');
+    await step('READY');
+    await step('COMPLETED');
+    await step('CANCELLED', 400); // terminal
+    await step('NOPE', 400); // unknown status rejected by DTO
+
+    // non-member cannot read or advance orders
+    // non-member gets 404 (the restaurant's existence is not revealed)
+    const outsider = await registerAndLogin(t.http, 'outsider@x.com', 'Out');
+    await t.http.get(`/api/v1/restaurants/${rest.id}/orders`)
+      .set('Authorization', `Bearer ${outsider.accessToken}`).expect(404);
+    await t.http.get(`/api/v1/restaurants/${rest.id}/orders`).expect(401);
+
+    // cancellation path
+    await postOrder(rest.slug, { ...base, customerPhone: '01055554444', items: [{ productId: plain.id, quantity: 1 }] });
+    const list2 = await t.http.get(`/api/v1/restaurants/${rest.id}/orders?status=NEW`).set(auth).expect(200);
+    const o2 = list2.body[0];
+    await t.http.patch(`/api/v1/restaurants/${rest.id}/orders/${o2.id}/status`).set(auth).send({ status: 'CANCELLED' }).expect(200);
+    const final = await t.http.get(`/api/v1/restaurants/${rest.id}/orders?status=CANCELLED`).set(auth).expect(200);
+    expect(final.body.map((o: { id: string }) => o.id)).toContain(o2.id);
+  });
+
+  it('a suspended restaurant takes no new orders', async () => {
+    const { rest, plain } = await setup();
+    await t.prisma.subscription.updateMany({
+      where: { restaurantId: rest.id }, data: { status: 'SUSPENDED' },
+    });
+    const res = await postOrder(rest.slug, { ...base, items: [{ productId: plain.id, quantity: 1 }] }).expect(404);
+    expect(res.body.code).toBe('PUBLIC_MENU_NOT_FOUND');
+    await t.http.get(`/api/v1/public/menus/${rest.slug}/orders/1`)
+      .query({ phone: base.customerPhone }).expect(404);
+  });
+});

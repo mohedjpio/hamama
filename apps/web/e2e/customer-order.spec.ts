@@ -1,0 +1,143 @@
+import { test, expect, Page } from '@playwright/test';
+
+const API = 'http://localhost:3001/api/v1';
+
+/**
+ * The full ordering loop in a real browser: customer configures items,
+ * checks out with name/phone/address, the owner sees the order with every
+ * detail and advances it, and the customer sees the new status.
+ */
+test.describe('customer ordering (real browser + real API + real DB)', () => {
+  const email = `pw-orders-${Date.now()}@test.com`;
+  let slug = '';
+  let restaurantId = '';
+
+  test.beforeAll(async ({ request }) => {
+    await request.post(`${API}/auth/register`, { data: { email, password: 'password123', name: 'PW Orders' } });
+    const login = await (await request.post(`${API}/auth/login`, { data: { email, password: 'password123' } })).json();
+    const headers = { authorization: `Bearer ${login.accessToken}` };
+    const rest = await (await request.post(`${API}/restaurants`, { headers, data: { name: `مطعم الطلبات ${Date.now()}` } })).json();
+    slug = rest.slug;
+    restaurantId = rest.id;
+    const menu = await (await request.post(`${API}/restaurants/${restaurantId}/menus`, { headers, data: { name: 'المنيو' } })).json();
+    const cat = await (await request.post(`${API}/restaurants/${restaurantId}/menus/${menu.id}/categories`, { headers, data: { name: 'أطباق' } })).json();
+    await request.post(`${API}/restaurants/${restaurantId}/categories/${cat.id}/products`, {
+      headers, data: { name: 'برجر', basePrice: 60 },
+    });
+    const pizza = await (await request.post(`${API}/restaurants/${restaurantId}/categories/${cat.id}/products`, {
+      headers, data: { name: 'بيتزا', basePrice: 85 },
+    })).json();
+    await request.post(`${API}/restaurants/${restaurantId}/products/${pizza.id}/variants`, { headers, data: { name: 'وسط', price: 85 } });
+    await request.post(`${API}/restaurants/${restaurantId}/products/${pizza.id}/variants`, { headers, data: { name: 'كبير', price: 120 } });
+    const group = await (await request.post(`${API}/restaurants/${restaurantId}/modifier-groups`, {
+      headers, data: { name: 'إضافات', minSelections: 0, maxSelections: 2 },
+    })).json();
+    await request.post(`${API}/restaurants/${restaurantId}/modifier-groups/${group.id}/options`, {
+      headers, data: { name: 'جبنة زيادة', priceAdjustment: 20 },
+    });
+    await request.post(`${API}/restaurants/${restaurantId}/products/${pizza.id}/modifier-groups`, {
+      headers, data: { groupId: group.id },
+    });
+    const pub = await request.post(`${API}/restaurants/${restaurantId}/menus/${menu.id}/publish`, { headers });
+    expect(pub.ok()).toBe(true);
+  });
+
+  async function login(page: Page) {
+    await page.goto('/login');
+    await page.fill('input[type=email]', email);
+    await page.fill('input[type=password]', 'password123');
+    await page.click('button:has-text("دخول")');
+    await page.waitForURL(/dashboard/, { timeout: 15000 });
+  }
+
+  test('customer configures items, checks out, owner advances, customer sees status', async ({ page }) => {
+    await page.goto(`/m/${slug}`);
+
+    // plain item: one tap adds it and opens the cart
+    await page.locator('article', { hasText: 'برجر' }).first().locator('button[aria-label="add to cart"]').click();
+    await expect(page.getByRole('dialog').getByText('برجر')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await page.locator('div[role=dialog]').click({ position: { x: 10, y: 10 } }); // backdrop closes
+
+    // configurable item: variant + modifier + qty 2
+    await page.locator('article', { hasText: 'بيتزا' }).first().locator('button[aria-label="customize and add"]').click();
+    const modal = page.getByRole('dialog');
+    await modal.getByText('كبير').click();
+    await modal.getByText('جبنة زيادة').click();
+    await modal.locator('button', { hasText: '+' }).last().click(); // qty stepper up
+    await modal.locator('button', { hasText: 'أضف للطلب' }).click();
+
+    // cart: 3 items, total 60 + 2*(120+20) = 340
+    const drawer = page.getByRole('dialog');
+    await expect(drawer.getByText('٣٤٠', { exact: false }).first()).toBeVisible();
+    await drawer.locator('button', { hasText: 'إتمام الطلب' }).click();
+
+    // validation: a bad phone is rejected before any request
+    await drawer.locator('input').first().fill('أحمد زبون');
+    await drawer.locator('input[dir=ltr]').fill('12');
+    await drawer.locator('textarea').first().fill('١٥ شارع التحرير، الدقي');
+    await drawer.locator('button', { hasText: 'أكّد الطلب' }).click();
+    await expect(drawer.getByText('اكتب رقم موبايل صحيح')).toBeVisible();
+
+    await drawer.locator('input[dir=ltr]').fill('01012345678');
+    await drawer.locator('textarea').nth(1).fill('الدور التالت، جرس مكسور');
+    await drawer.locator('button', { hasText: 'أكّد الطلب' }).click();
+
+    // confirmation with order number and live status
+    await expect(drawer.getByText('تم استلام طلبك')).toBeVisible({ timeout: 10000 });
+    await expect(drawer.getByText('#1')).toBeVisible();
+    await expect(drawer.getByText('جديد — بانتظار تأكيد المطعم')).toBeVisible();
+
+    // owner side: the order shows with every detail
+    await login(page);
+    await page.goto(`/dashboard/restaurants/${restaurantId}/orders`);
+    const card = page.locator('article', { hasText: '#1' });
+    await expect(card).toBeVisible({ timeout: 10000 });
+    await expect(card.getByText('أحمد زبون')).toBeVisible();
+    await expect(card.getByText('01012345678')).toBeVisible();
+    await expect(card.getByText('١٥ شارع التحرير، الدقي')).toBeVisible();
+    await expect(card.getByText('الدور التالت، جرس مكسور')).toBeVisible();
+    await expect(card.getByText('2× بيتزا · كبير')).toBeVisible();
+    await expect(card.getByText('جبنة زيادة')).toBeVisible();
+    await expect(card.getByText('٣٤٠')).toBeVisible();
+
+    // advance: confirm, then prepare
+    await card.locator('button', { hasText: 'تأكيد' }).click();
+    await expect(page.locator('article', { hasText: '#1' }).getByText('مؤكد').first()).toBeVisible({ timeout: 10000 });
+
+    // customer sees the new status (persistent chip)
+    await page.goto(`/m/${slug}`);
+    await page.locator('button', { hasText: '#1' }).click();
+    await expect(page.getByText('المطعم أكّد طلبك')).toBeVisible({ timeout: 10000 });
+  });
+
+  test('a required modifier group blocks the item until chosen', async ({ request, page }) => {
+    // add a product with a required group to the same menu
+    const loginRes = await (await request.post(`${API}/auth/login`, { data: { email, password: 'password123' } })).json();
+    const headers = { authorization: `Bearer ${loginRes.accessToken}` };
+    const menu = await (await request.get(`${API}/restaurants/${restaurantId}/menus`, { headers })).json();
+    const detail = await (await request.get(`${API}/restaurants/${restaurantId}/menus/${menu[0].id}`, { headers })).json();
+    const catId = detail.categories[0].id;
+    const wings = await (await request.post(`${API}/restaurants/${restaurantId}/categories/${catId}/products`, {
+      headers, data: { name: 'وينجز', basePrice: 90 },
+    })).json();
+    const sauces = await (await request.post(`${API}/restaurants/${restaurantId}/modifier-groups`, {
+      headers, data: { name: 'صوص', minSelections: 1, maxSelections: 1 },
+    })).json();
+    await request.post(`${API}/restaurants/${restaurantId}/modifier-groups/${sauces.id}/options`, {
+      headers, data: { name: 'ثوم', priceAdjustment: 0 },
+    });
+    await request.post(`${API}/restaurants/${restaurantId}/products/${wings.id}/modifier-groups`, {
+      headers, data: { groupId: sauces.id },
+    });
+
+    await page.goto(`/m/${slug}`);
+    await page.locator('article', { hasText: 'وينجز' }).first().locator('button[aria-label="customize and add"]').click();
+    const modal = page.getByRole('dialog');
+    await modal.locator('button', { hasText: 'أضف للطلب' }).click();
+    await expect(modal.getByRole('alert')).toContainText('مطلوب');
+    await modal.getByText('ثوم').click();
+    await modal.locator('button', { hasText: 'أضف للطلب' }).click();
+    await expect(page.getByRole('dialog').getByText('وينجز')).toBeVisible();
+  });
+});

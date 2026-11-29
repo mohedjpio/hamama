@@ -376,3 +376,69 @@ User asked for the superadmin to be complete after the readiness audit.
   branded "restaurant unavailable" page is a cosmetic next step.
 - 2FA secrets are entered manually (no QR image in the UI yet; otpauth URI is
   returned by the API). No backup codes.
+
+## Customer ordering batch (public menu orders + owner order management)
+
+User asked for the ordering layer: variants/modifiers, cart, checkout with
+customer phone/address/details, and orders reaching the restaurant owner —
+with attention to UX, performance, security, and practical detail.
+
+### Decision: no payment wiring this batch
+Orders are placed as pay-on-delivery / pay-at-pickup (the checkout states
+this clearly). Card payment via Paymob is the monetization batch; ordering
+works without it and nothing in this batch needed it.
+
+### What was added
+- Data: Order + OrderItem models (migration customer_orders), per-restaurant
+  sequential order numbers allocated under a row lock, OrderStatus flow
+  (NEW→CONFIRMED→PREPARING→READY→COMPLETED, CANCELLED from any active step),
+  OrderType DELIVERY/PICKUP.
+- Public API: POST /public/menus/:slug/orders (server-side pricing from the
+  DB — the client sends only ids+quantities; unknown fields are rejected),
+  GET /public/menus/:slug/orders/:orderNumber?phone= for customer status
+  (digits-only phone match, minimal response — no address/notes leak, same
+  404 whether number or phone is wrong).
+- Security/anti-abuse: global ValidationPipe whitelist; phone normalization
+  (digits only, 8-15); address required for delivery; max 20 items/20 qty;
+  variant must belong to product, options to attached groups; min/max
+  modifier selections enforced server-side; products must be on the
+  PUBLISHED menu; suspended/expired restaurants take no orders; rate limits:
+  5 orders/10min/IP and max 3 open orders per phone per restaurant;
+  30 lookups/min/IP.
+- Owner API: list (filter by status), detail, status PATCH with a
+  forward-only transition map; all behind RestaurantGuard (non-members get
+  404, the restaurant's existence is not revealed).
+- Customer UI (all 9 templates): add buttons per item, options modal
+  (variant radios, modifier checkboxes with required/optional hints, qty
+  stepper, live price), persistent cart (localStorage per restaurant),
+  bottom cart bar, cart drawer, checkout (delivery/pickup toggle, inline
+  validation in the customer's language), confirmation with order number +
+  live status, and a persistent #order chip to follow the order on return.
+- Owner UI: /dashboard/restaurants/:id/orders — status filter chips, new-
+  order badge + count, order cards with customer name/tel:-linked phone/
+  address/notes, items with variants+modifiers, totals, action buttons per
+  valid transition, 20s polling paused when the tab is hidden; linked from
+  the builder header. ar/en/fr strings for everything.
+- Analytics: each order records a MenuEvent type 'order'.
+- Robustness fix found while testing: CacheService no longer hangs requests
+  behind a dead Redis (memory-first, promote on successful connect).
+
+### Verification (all run this batch)
+- curl/live smoke against dev API: correct totals ((120+15)*2=270), phone
+  normalization, lookup right/wrong phone, owner list/confirm/invalid
+  transitions, non-member denied.
+- API full jest suite incl. NEW test/e2e/orders.e2e-spec.ts (6 tests:
+  pricing+sequential numbers+event, 10 rejection cases incl. price
+  tampering, per-phone cap + per-IP burst, lookup privacy, owner flow +
+  cancel + 404/401, suspended restaurant).
+- Web: tsc PASS, next build PASS, NEW e2e/customer-order.spec.ts (2
+  browser tests: full loop customer→owner→customer status through the real
+  UI; required-modifier blocking in the options modal).
+
+### Honest gaps
+- Order notifications are polling-based (20s); no websockets/SMS/WhatsApp
+  ping to the restaurant yet.
+- No delivery zones/fees or estimated prep time; total = items only.
+- Customer status is keyed by phone number alone (industry standard for
+  COD menus, but anyone with the phone+number can read status/total).
+- Cart lives in localStorage only (no cross-device cart).

@@ -1,0 +1,52 @@
+import { Injectable } from '@nestjs/common';
+import { OrderStatus } from '@prisma/client';
+import { PrismaService } from '../prisma/prisma.service';
+import { errors } from '../common/errors';
+
+/** Forward-only flow; cancel is allowed until the order is done. */
+const TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
+  NEW: ['CONFIRMED', 'CANCELLED'],
+  CONFIRMED: ['PREPARING', 'CANCELLED'],
+  PREPARING: ['READY', 'CANCELLED'],
+  READY: ['COMPLETED', 'CANCELLED'],
+  COMPLETED: [],
+  CANCELLED: [],
+};
+
+@Injectable()
+export class OrdersService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  list(restaurantId: string, status: OrderStatus | undefined, limit = 50) {
+    return this.prisma.order.findMany({
+      where: { restaurantId, ...(status ? { status } : {}) },
+      orderBy: [{ status: 'asc' }, { createdAt: 'desc' }],
+      take: limit,
+      include: { items: true },
+    });
+  }
+
+  async get(restaurantId: string, orderId: string) {
+    const order = await this.prisma.order.findFirst({
+      where: { id: orderId, restaurantId },
+      include: { items: true },
+    });
+    if (!order) throw errors.orderNotFound();
+    return order;
+  }
+
+  async updateStatus(restaurantId: string, orderId: string, next: OrderStatus) {
+    const order = await this.get(restaurantId, orderId);
+    if (!TRANSITIONS[order.status].includes(next)) {
+      throw errors.badRequest(
+        'ORDER_STATUS_INVALID',
+        `Cannot move an order from ${order.status} to ${next}`,
+      );
+    }
+    return this.prisma.order.update({
+      where: { id: order.id },
+      data: { status: next },
+      include: { items: true },
+    });
+  }
+}

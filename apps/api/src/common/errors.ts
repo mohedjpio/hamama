@@ -59,6 +59,8 @@ export const errors = {
     new ApiException(HttpStatus.FORBIDDEN, code, message),
   paymentFailed: (code: string, message: string) =>
     new ApiException(HttpStatus.BAD_REQUEST, code, message),
+  orderNotFound: () =>
+    new ApiException(HttpStatus.NOT_FOUND, 'ORDER_NOT_FOUND', 'Order not found'),
   tooMany: () =>
     new ApiException(HttpStatus.TOO_MANY_REQUESTS, 'RATE_LIMITED', 'Too many attempts. Try again later.'),
   emailMonthlyLimit: () =>
