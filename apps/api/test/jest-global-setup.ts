@@ -3,6 +3,7 @@
 // With --runInBand, tests run in this same process and inherit process.env.
 // CI provides its own Redis service via REDIS_URL; then nothing is started.
 import { writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 
 export default async function globalSetup(): Promise<void> {
   if (process.env.REDIS_URL) {
@@ -10,8 +11,8 @@ export default async function globalSetup(): Promise<void> {
     return;
   }
   try {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const { RedisMemoryServer } = require('redis-memory-server');
+    // createRequire: ESM-safe and skips the package's missing type declarations.
+    const { RedisMemoryServer } = createRequire(`${process.cwd()}/package.json`)('redis-memory-server');
     const server = await RedisMemoryServer.create();
     const port = await server.getPort();
     process.env.REDIS_URL = `redis://127.0.0.1:${port}`;

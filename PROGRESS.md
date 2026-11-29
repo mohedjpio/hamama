@@ -111,3 +111,12 @@
 - None active. MASTER_PLAN feature-complete through Phase 6.
 ## Load hardening pass
 Stress/spike/soak/mixed/login run on 1 CPU / 2 GB (see PERFORMANCE.md). No breaking point reached; unbounded in-memory maps fixed. Gaps: no multi-hour soak, no real-Redis load, no separate load host.
+
+## Release gate pass (2026-11-29)
+Framework upgrades done (Nest 12.6.3, Next 16.4.6, React 19, Express 5,
+multer 2.5). npm audit: 0 vulnerabilities. All tests green after the
+upgrade (84 jest + 4 Playwright + k6 smoke). Deployment artifacts: API
+Dockerfile, vercel.json, production env checklist + runbook in
+DEPLOYMENT.md. Remaining launch blockers (need the user): mailer is a dev
+log transport, Paymob live keys need Paymob's review, production
+hardware/services (PG, Redis, Cloudinary, hosts) must be provisioned.

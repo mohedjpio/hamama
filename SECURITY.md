@@ -51,7 +51,21 @@
 - No secrets in the repo (grep-verified); .env.example holds placeholders;
   test secrets are clearly labeled and test-only.
 
-### Dependency audit (npm audit --omit=dev, 2026-11-29)
+### Dependency audit (npm audit --omit=dev, 2026-11-29, release gate)
+
+**0 vulnerabilities** after the framework upgrade (D-023):
+- NestJS 10 -> 12.6.3 (brings Express 5.3 and multer 2.5; the multer and
+  body-parser pins that blocked the fix are gone - D-022 superseded).
+- Next 14.2.35 -> 16.4.6 + React 19 (critical/high next advisories gone).
+- file-type chain fixed by @nestjs/common 12; qs patched earlier.
+
+Historical (pre-upgrade) findings and their mitigations are kept below for
+the record. The image-optimizer-off mitigation stays in place even though
+the advisories are fixed.
+
+<details><summary>Pre-upgrade audit (superseded)</summary>
+
+
 
 Resolved:
 - @nestjs/config + lodash findings eliminated by removing the unused
@@ -81,3 +95,5 @@ is exploitable to data loss given current mitigations.
 ## Reporting
 Security issues: contact the platform maintainers privately; do not open
 public issues for vulnerabilities.
+
+</details>

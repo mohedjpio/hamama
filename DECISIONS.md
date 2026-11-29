@@ -73,3 +73,11 @@
   (SECURITY.md) instead of forcing npm overrides: @nestjs/platform-express
   pins multer exactly, overrides produced an invalid tree, and the fix path
   is the Nest 10->12 / Next 14->16 upgrade project.
+
+## D-023: Nest 12 / Next 16 upgrade and ESM test runtime (2026-11-29)
+The final dependency findings were only fixable by major upgrades, so we
+upgraded: Nest 12 (Express 5, ESM-only packages) and Next 16 (React 19).
+The API still compiles to CJS and runs on Node 22.12+ via require(esm);
+Jest runs in ESM mode because transpiling import.meta to CJS is impossible.
+Alternative considered: stay on Nest 10 / Next 14 and document acceptances -
+rejected, since the whole point of the release gate was a clean audit.

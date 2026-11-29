@@ -78,7 +78,7 @@ test.describe('menu journey (real browser + real API + real DB)', () => {
     });
     const mobile = await ctx.newPage();
     await mobile.goto(`/m/${slug}`);
-    await expect(mobile.locator('html body > div')).toHaveAttribute('dir', 'rtl');
+    await expect(mobile.locator('body > div[dir]')).toHaveAttribute('dir', 'rtl');
     await expect(mobile.locator('h1')).toContainText('مطعم المتصفح');
     await expect(mobile.locator('text=كشري')).toBeVisible();
     await expect(mobile.locator('text=وجبات')).toBeVisible();

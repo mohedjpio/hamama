@@ -35,8 +35,9 @@ async function loadMenu(slug: string): Promise<PublicMenuData | null> {
   }
 }
 
-export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
-  const data = await loadMenu(params.slug);
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const { slug } = await params;
+  const data = await loadMenu(slug);
   if (!data) return { title: 'القائمة غير متاحة' };
   return {
     title: `${data.restaurant.name} - المنيو`,
@@ -44,8 +45,9 @@ export async function generateMetadata({ params }: { params: { slug: string } })
   };
 }
 
-export default async function PublicMenuPage({ params }: { params: { slug: string } }) {
-  const data = await loadMenu(params.slug);
+export default async function PublicMenuPage({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  const data = await loadMenu(slug);
   if (!data) notFound();
 
   const { restaurant, menu } = data;

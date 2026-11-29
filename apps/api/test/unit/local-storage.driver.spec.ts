@@ -3,6 +3,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { LocalStorageDriver } from '../../src/media/local-storage.driver';
 
+// Minimal PNG magic bytes: the driver sniffs content, not the declared type.
+const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0, 1]);
+
 describe('LocalStorageDriver', () => {
   let dir: string;
   beforeAll(async () => { dir = await mkdtemp(path.join(tmpdir(), 'uploads-')); });
@@ -10,10 +13,10 @@ describe('LocalStorageDriver', () => {
 
   it('stores a png under a generated name and returns a servable url', async () => {
     const d = new LocalStorageDriver(dir);
-    const stored = await d.store({ buffer: Buffer.from([1, 2, 3]), mimeType: 'image/png', originalName: '../../etc/passwd' });
+    const stored = await d.store({ buffer: PNG, mimeType: 'image/png', originalName: '../../etc/passwd' });
     expect(stored.url).toMatch(/^\/uploads\/[0-9a-f-]+\.png$/);
     const onDisk = await readFile(path.join(dir, stored.url.replace('/uploads/', '')));
-    expect(onDisk.equals(Buffer.from([1, 2, 3]))).toBe(true);
+    expect(onDisk.equals(PNG)).toBe(true);
   });
 
   it('rejects disallowed types, empty and oversize files', async () => {

@@ -61,6 +61,6 @@ export class AppModule implements NestModule {
         }),
         compression(), // gzip public menu payloads etc. (PERFORMANCE budget)
       )
-      .forRoutes('*');
+      .forRoutes('/*splat'); // Express 5 / path-to-regexp v8: named wildcard
   }
 }

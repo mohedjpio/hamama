@@ -96,3 +96,20 @@
 ## Load hardening
 - Bounded in-memory cache and rate-limit fallbacks (eviction); env CACHE_MEMORY_MAX_ENTRIES, RATE_LIMIT_MEMORY_MAX_KEYS.
 - Added k6 stress/spike/soak/mixed/login scripts in load/; PERFORMANCE.md updated with results and limits.
+
+## Release gate: framework upgrade + deployment artifacts (2026-11-29)
+- Upgraded NestJS 10 -> 12.6.3 (Express 5, multer 2.5) and Next 14 -> 16.4.6
+  (React 19); `npm audit --omit=dev` now reports 0 vulnerabilities (was 1
+  critical, 5 high, 3 moderate).
+- Code changes for the upgrade: middleware wildcard `*` -> `/*splat`
+  (path-to-regexp v8), Next async `params` on the public menu page,
+  bcryptjs default import (CJS/ESM interop), JWT refresh TTL passed as
+  seconds (jsonwebtoken v9 types), Playwright rtl selector for Next 16's
+  extra body div, unit-test PNG fixture now uses real magic bytes.
+- Jest now runs in ESM mode (Nest 12 is ESM-only; NODE_OPTIONS
+  --experimental-vm-modules, ts-jest useESM, tsconfig.jest.json).
+- Added apps/api/Dockerfile (multi-stage, non-root, HEALTHCHECK),
+  .dockerignore, apps/web/vercel.json, and a full production deploy +
+  staging validation runbook in DEPLOYMENT.md.
+- Verified after upgrade: jest 15 suites / 84 tests pass (67 e2e + 17 unit),
+  Playwright 4/4, k6 smoke 44,894 req 0% fail (~1,796 req/s on 1 CPU).

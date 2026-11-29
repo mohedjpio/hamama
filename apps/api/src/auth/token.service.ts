@@ -32,10 +32,12 @@ export class TokenService {
    */
   mintRefreshToken(sessionId: string): { token: string; hash: string; expiresAt: Date } {
     const opaque = `${sessionId}.${randomUUID()}.${randomBytes(24).toString('hex')}`;
-    const expiresIn = `${this.config.refreshTokenTtlDays}d`;
+    // jsonwebtoken v9 types: a plain `string` is no longer accepted for
+    // expiresIn; a number is seconds. Same TTL, typed safely.
+    const expiresInSeconds = this.config.refreshTokenTtlDays * 24 * 3600;
     const token = this.jwt.sign({ sid: sessionId, t: opaque }, {
       secret: this.config.jwtRefreshSecret,
-      expiresIn,
+      expiresIn: expiresInSeconds,
     });
     const expiresAt = new Date(Date.now() + this.config.refreshTokenTtlDays * 24 * 3600 * 1000);
     return { token, hash: sha256(token), expiresAt };
