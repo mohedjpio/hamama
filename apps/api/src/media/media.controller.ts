@@ -11,6 +11,7 @@ import { SubscriptionsService } from '../billing/subscriptions.service';
 import { MAX_UPLOAD_BYTES, STORAGE_DRIVER, StorageDriver } from './storage.driver';
 import { releaseAsset } from './assets.util';
 import { errors } from '../common/errors';
+import { CacheService, PUBLIC_MENU_KEY } from '../cache/cache.service';
 
 const KINDS = new Set(['product', 'logo', 'other']);
 
@@ -21,6 +22,7 @@ export class MediaController {
     @Inject(STORAGE_DRIVER) private readonly storage: StorageDriver,
     private readonly prisma: PrismaService,
     private readonly subscriptions: SubscriptionsService,
+    private readonly cache: CacheService,
   ) {}
 
   /** Storage usage vs the plan quota, for the builder's upload UI. */
@@ -75,7 +77,19 @@ export class MediaController {
   @RestaurantRoles(RestaurantRole.MANAGER)
   async remove(@CurrentMembership() m: MembershipInfo, @Query('url') url?: string) {
     if (!url) throw new BadRequestException({ code: 'UPLOAD_URL_MISSING', message: 'Pass ?url=' });
+    // Unreference first: no product image or logo may keep pointing at a file
+    // that is about to disappear, then drop the asset and bust the cached
+    // public menu so the change is visible immediately.
+    await this.prisma.productImage.deleteMany({ where: { restaurantId: m.restaurantId, url } });
+    await this.prisma.restaurantSetting.updateMany({
+      where: { restaurantId: m.restaurantId, logoUrl: url },
+      data: { logoUrl: null },
+    });
     await releaseAsset(this.prisma, this.storage, m.restaurantId, url);
+    const restaurant = await this.prisma.restaurant.findUnique({
+      where: { id: m.restaurantId }, select: { slug: true },
+    });
+    if (restaurant) await this.cache.invalidate(PUBLIC_MENU_KEY(restaurant.slug));
     return { released: true };
   }
 }

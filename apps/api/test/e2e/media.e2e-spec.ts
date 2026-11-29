@@ -139,6 +139,33 @@ describe('Media uploads, storage quota, logo & themes (e2e, real PostgreSQL)', (
     expect(pub2.body.restaurant.logoUrl).toBeNull();
   });
 
+  it('deleting an uploaded asset unreferences it and busts the public menu cache', async () => {
+    const { rest, auth, product } = await setupPublishedMenu(t);
+    const up = await t.http.post(`/api/v1/restaurants/${rest.id}/uploads?kind=product`)
+      .set('Authorization', auth)
+      .attach('file', PNG_1PX, 'dish.png')
+      .expect(201);
+    await t.http.post(`/api/v1/restaurants/${rest.id}/products/${product.id}/images`)
+      .set('Authorization', auth).send({ url: up.body.url }).expect(201);
+    await t.http.patch(`/api/v1/restaurants/${rest.id}/settings`)
+      .set('Authorization', auth).send({ logoUrl: up.body.url }).expect(200);
+
+    // warm the public cache: the logo is visible
+    const warm = await t.http.get(`/api/v1/public/menus/${rest.slug}`).expect(200);
+    expect(warm.body.restaurant.logoUrl).toBe(up.body.url);
+    expect(await t.prisma.productImage.count({ where: { restaurantId: rest.id, url: up.body.url } })).toBe(1);
+
+    // outright asset delete must unreference + invalidate immediately
+    await t.http.delete(`/api/v1/restaurants/${rest.id}/uploads`)
+      .set('Authorization', auth).query({ url: up.body.url }).expect(200);
+    expect(await t.prisma.productImage.count({ where: { restaurantId: rest.id, url: up.body.url } })).toBe(0);
+    const settings = await t.prisma.restaurantSetting.findUnique({ where: { restaurantId: rest.id } });
+    expect(settings?.logoUrl).toBeNull();
+    const after = await t.http.get(`/api/v1/public/menus/${rest.slug}`).expect(200);
+    expect(after.body.restaurant.logoUrl).toBeNull();
+    expect(after.body.cache).toBe('miss');
+  });
+
   it('validates template ids, hex colors and contrast on themes', async () => {
     const { rest, auth } = await setupPublishedMenu(t);
 
