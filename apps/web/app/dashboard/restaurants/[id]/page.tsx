@@ -1,21 +1,28 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Nav from '../../../../components/Nav';
-import { apiFetch } from '../../../../lib/api';
+import { API_URL, apiFetch, mediaUrl } from '../../../../lib/api';
 import { formatPrice } from '../../../../lib/format';
+import { MENU_TEMPLATES, getTemplate } from '../../../../lib/templates';
 
 interface Menu { id: string; name: string; status: string; }
+interface MenuDetail extends Menu { themeId: string | null; theme: { id: string; settings: Record<string, string> } | null; }
 interface Category { id: string; name: string; nameEn?: string; sortOrder: number; isActive: boolean; }
-interface Product { id: string; name: string; basePrice: string; isAvailable: boolean; }
+interface ProductImage { id: string; url: string; }
+interface Product { id: string; name: string; basePrice: string; isAvailable: boolean; images: ProductImage[]; }
+interface Restaurant { id: string; name: string; slug: string; settings: { logoUrl: string | null } | null; }
+interface Usage { usedBytes: number; quotaBytes: number | null; }
 
 export default function MenuBuilderPage() {
   const params = useParams<{ id: string }>();
   const restaurantId = params.id;
   const token = () => localStorage.getItem('accessToken')!;
 
+  const [restaurant, setRestaurant] = useState<Restaurant | null>(null);
   const [menus, setMenus] = useState<Menu[]>([]);
   const [menuId, setMenuId] = useState('');
+  const [menuDetail, setMenuDetail] = useState<MenuDetail | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
   const [categoryId, setCategoryId] = useState('');
   const [products, setProducts] = useState<Product[]>([]);
@@ -23,11 +30,38 @@ export default function MenuBuilderPage() {
   const [newCategory, setNewCategory] = useState('');
   const [newProduct, setNewProduct] = useState({ name: '', price: '' });
   const [qrUrl, setQrUrl] = useState('');
+  const [usage, setUsage] = useState<Usage | null>(null);
+  const [design, setDesign] = useState({ template: 'classic', primaryColor: '#c14e1d', backgroundColor: '#fbf7f0', textColor: '#221b13', cardColor: '#ffffff' });
+  const [designMsg, setDesignMsg] = useState('');
+  const [uploadingFor, setUploadingFor] = useState('');
+  const fileInputs = useRef<Record<string, HTMLInputElement | null>>({});
+
+  const loadRestaurant = useCallback(async () => {
+    setRestaurant(await apiFetch<Restaurant>(`/restaurants/${restaurantId}`, { token: token() }));
+  }, [restaurantId]);
+
+  const loadUsage = useCallback(async () => {
+    setUsage(await apiFetch<Usage>(`/restaurants/${restaurantId}/uploads/usage`, { token: token() }));
+  }, [restaurantId]);
 
   const loadMenus = useCallback(async () => {
     const list = await apiFetch<Menu[]>(`/restaurants/${restaurantId}/menus`, { token: token() });
     setMenus(list);
     if (list.length && !menuId) setMenuId(list[0].id);
+  }, [restaurantId, menuId]);
+
+  const loadMenuDetail = useCallback(async () => {
+    if (!menuId) return;
+    const detail = await apiFetch<MenuDetail>(`/restaurants/${restaurantId}/menus/${menuId}`, { token: token() });
+    setMenuDetail(detail);
+    const s = detail.theme?.settings ?? {};
+    setDesign((d) => ({
+      template: s.template ?? d.template,
+      primaryColor: s.primaryColor ?? d.primaryColor,
+      backgroundColor: s.backgroundColor ?? d.backgroundColor,
+      textColor: s.textColor ?? d.textColor,
+      cardColor: s.cardColor ?? d.cardColor,
+    }));
   }, [restaurantId, menuId]);
 
   const loadCategories = useCallback(async () => {
@@ -42,9 +76,55 @@ export default function MenuBuilderPage() {
     setProducts(await apiFetch<Product[]>(`/restaurants/${restaurantId}/categories/${categoryId}/products`, { token: token() }));
   }, [restaurantId, categoryId]);
 
-  useEffect(() => { void loadMenus(); }, [loadMenus]);
+  useEffect(() => { void loadRestaurant(); void loadUsage(); void loadMenus(); }, [loadRestaurant, loadUsage, loadMenus]);
+  useEffect(() => { void loadMenuDetail(); }, [loadMenuDetail]);
   useEffect(() => { void loadCategories(); }, [loadCategories]);
   useEffect(() => { void loadProducts(); }, [loadProducts]);
+
+  async function uploadFile(file: File, kind: 'product' | 'logo'): Promise<{ url: string }> {
+    const fd = new FormData();
+    fd.append('file', file);
+    const res = await fetch(`${API_URL}/restaurants/${restaurantId}/uploads?kind=${kind}`, {
+      method: 'POST', headers: { authorization: `Bearer ${token()}` }, body: fd,
+    });
+    const body = await res.json();
+    if (!res.ok) throw Object.assign(new Error(body.message ?? 'فشل رفع الصورة'), { code: body.code });
+    return body;
+  }
+
+  async function onLogoFile(file: File | undefined) {
+    if (!file) return;
+    setUploadingFor('logo');
+    try {
+      const up = await uploadFile(file, 'logo');
+      await apiFetch(`/restaurants/${restaurantId}/settings`, { method: 'PATCH', token: token(), body: JSON.stringify({ logoUrl: up.url }) });
+      await loadRestaurant();
+      await loadUsage();
+    } catch (e) { alert((e as Error).message); } finally { setUploadingFor(''); }
+  }
+
+  async function removeLogo() {
+    await apiFetch(`/restaurants/${restaurantId}/settings`, { method: 'PATCH', token: token(), body: JSON.stringify({ logoUrl: null }) });
+    await loadRestaurant();
+    await loadUsage();
+  }
+
+  async function onProductFile(productId: string, file: File | undefined) {
+    if (!file) return;
+    setUploadingFor(productId);
+    try {
+      const up = await uploadFile(file, 'product');
+      await apiFetch(`/restaurants/${restaurantId}/products/${productId}/images`, { token: token(), body: JSON.stringify({ url: up.url }), method: 'POST' });
+      await loadProducts();
+      await loadUsage();
+    } catch (e) { alert((e as Error).message); } finally { setUploadingFor(''); }
+  }
+
+  async function removeProductImage(imageId: string) {
+    await apiFetch(`/restaurants/${restaurantId}/product-images/${imageId}`, { method: 'DELETE', token: token() });
+    await loadProducts();
+    await loadUsage();
+  }
 
   async function addMenu(e: React.FormEvent) {
     e.preventDefault();
@@ -93,8 +173,35 @@ export default function MenuBuilderPage() {
     await loadMenus();
   }
 
+  async function saveDesign() {
+    setDesignMsg('');
+    const settings = { ...design };
+    try {
+      let themeId = menuDetail?.themeId ?? null;
+      if (themeId) {
+        const res = await apiFetch<{ warnings: string[] }>(`/restaurants/${restaurantId}/themes/${themeId}`, {
+          method: 'PATCH', token: token(), body: JSON.stringify({ settings }),
+        });
+        if (res.warnings?.length) setDesignMsg(res.warnings.join(' '));
+      } else {
+        const created = await apiFetch<{ id: string; warnings: string[] }>(`/restaurants/${restaurantId}/themes`, {
+          method: 'POST', token: token(), body: JSON.stringify({ name: 'تصميم المنيو', settings }),
+        });
+        themeId = created.id;
+        await apiFetch(`/restaurants/${restaurantId}/menus/${menuId}`, {
+          method: 'PATCH', token: token(), body: JSON.stringify({ themeId }),
+        });
+        if (created.warnings?.length) setDesignMsg(created.warnings.join(' '));
+      }
+      await loadMenuDetail();
+      if (!designMsg) setDesignMsg('اتحفظ التصميم.');
+    } catch (e) {
+      setDesignMsg((e as Error).message);
+    }
+  }
+
   async function loadQr() {
-    const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api/v1'}/restaurants/${restaurantId}/qr`, {
+    const res = await fetch(`${API_URL}/restaurants/${restaurantId}/qr`, {
       headers: { authorization: `Bearer ${token()}` },
     });
     const blob = await res.blob();
@@ -102,6 +209,20 @@ export default function MenuBuilderPage() {
   }
 
   const currentMenu = menus.find((m) => m.id === menuId);
+  const previewUrl = useMemo(() => {
+    if (!restaurant) return '';
+    const q = new URLSearchParams({
+      template: design.template,
+      primaryColor: design.primaryColor,
+      backgroundColor: design.backgroundColor,
+      textColor: design.textColor,
+      cardColor: design.cardColor,
+    });
+    return `/m/${restaurant.slug}?${q.toString()}`;
+  }, [restaurant, design]);
+
+  const logoUrl = mediaUrl(restaurant?.settings?.logoUrl);
+  const mb = (n: number) => (n / (1024 * 1024)).toFixed(1);
 
   return (
     <>
@@ -157,13 +278,35 @@ export default function MenuBuilderPage() {
             <h2 style={{ fontSize: '1.1rem', marginBottom: '0.75rem' }}>المنتجات</h2>
             <ul style={{ listStyle: 'none' }}>
               {products.map((p) => (
-                <li key={p.id} style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', padding: '0.6rem 0', borderBottom: '1px solid var(--border)' }}>
-                  <span style={{ textDecoration: p.isAvailable ? 'none' : 'line-through', color: p.isAvailable ? 'inherit' : 'var(--muted)' }}>{p.name}</span>
-                  <span className="leader" aria-hidden="true" />
-                  <span className="muted" style={{ fontVariantNumeric: 'tabular-nums' }}>{formatPrice(p.basePrice, 'EGP', 'ar')}</span>
-                  <button onClick={() => toggleAvailability(p)} className="btn btn-ghost" style={{ padding: '0.35rem 0.8rem', fontSize: '0.9rem' }}>
-                    {p.isAvailable ? 'إخفاء' : 'إظهار'}
-                  </button>
+                <li key={p.id} style={{ padding: '0.6rem 0', borderBottom: '1px solid var(--border)' }}>
+                  <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
+                    <span style={{ textDecoration: p.isAvailable ? 'none' : 'line-through', color: p.isAvailable ? 'inherit' : 'var(--muted)' }}>{p.name}</span>
+                    <span className="leader" aria-hidden="true" />
+                    <span className="muted" style={{ fontVariantNumeric: 'tabular-nums' }}>{formatPrice(p.basePrice, 'EGP', 'ar')}</span>
+                    <button onClick={() => toggleAvailability(p)} className="btn btn-ghost" style={{ padding: '0.35rem 0.8rem', fontSize: '0.9rem' }}>
+                      {p.isAvailable ? 'إخفاء' : 'إظهار'}
+                    </button>
+                    <input
+                      ref={(el) => { fileInputs.current[p.id] = el; }}
+                      type="file" accept="image/jpeg,image/png,image/webp" hidden
+                      onChange={(e) => { void onProductFile(p.id, e.target.files?.[0]); e.target.value = ''; }}
+                    />
+                    <button onClick={() => fileInputs.current[p.id]?.click()} className="btn btn-ghost" style={{ padding: '0.35rem 0.8rem', fontSize: '0.9rem' }}
+                      disabled={uploadingFor === p.id || p.images.length >= 3}>
+                      {uploadingFor === p.id ? 'جارٍ الرفع…' : 'أضف صورة'}
+                    </button>
+                  </div>
+                  {p.images.length > 0 && (
+                    <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.5rem', flexWrap: 'wrap' }}>
+                      {p.images.map((img) => (
+                        <span key={img.id} style={{ position: 'relative', display: 'inline-block' }}>
+                          <img src={mediaUrl(img.url) ?? ''} alt={p.name} width={64} height={64} style={{ borderRadius: 8, objectFit: 'cover' }} />
+                          <button onClick={() => removeProductImage(img.id)} aria-label="حذف الصورة"
+                            style={{ position: 'absolute', top: -6, insetInlineEnd: -6, width: 20, height: 20, borderRadius: '50%', border: 'none', background: '#b3261e', color: '#fff', cursor: 'pointer', lineHeight: 1 }}>×</button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </li>
               ))}
             </ul>
@@ -176,8 +319,75 @@ export default function MenuBuilderPage() {
             </form>
           </section>
         )}
+
+        <section className="card" style={{ marginTop: "1.25rem" }}>
+          <h2 style={{ fontSize: '1.1rem', marginBottom: '0.75rem' }}>شعار المطعم</h2>
+          <div style={{ display: 'flex', gap: '0.9rem', alignItems: 'center', flexWrap: 'wrap' }}>
+            {logoUrl && <img src={logoUrl} alt="الشعار" width={72} height={72} style={{ borderRadius: '50%', objectFit: 'cover' }} />}
+            <input
+              ref={(el) => { fileInputs.current['logo'] = el; }}
+              type="file" accept="image/jpeg,image/png,image/webp" hidden
+              onChange={(e) => { void onLogoFile(e.target.files?.[0]); e.target.value = ''; }}
+            />
+            <button onClick={() => fileInputs.current['logo']?.click()} className="btn btn-primary" style={{ padding: '0.45rem 0.9rem' }} disabled={uploadingFor === 'logo'}>
+              {uploadingFor === 'logo' ? 'جارٍ الرفع…' : logoUrl ? 'تغيير الشعار' : 'رفع الشعار'}
+            </button>
+            {logoUrl && <button onClick={removeLogo} className="btn btn-ghost" style={{ padding: '0.45rem 0.9rem' }}>إزالة</button>}
+            {usage && (
+              <span className="muted small">
+                التخزين: {mb(usage.usedBytes)} م.ب{usage.quotaBytes ? ` من ${mb(usage.quotaBytes)} م.ب` : ''}
+              </span>
+            )}
+          </div>
+        </section>
+
+        {menuId && restaurant && (
+          <section className="card" style={{ marginTop: "1.25rem" }}>
+            <h2 style={{ fontSize: '1.1rem', marginBottom: '0.75rem' }}>تصميم المنيو للعميل</h2>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(110px, 1fr))', gap: '0.5rem' }}>
+              {MENU_TEMPLATES.map((t) => (
+                <button key={t.id} onClick={() => setDesign({ ...design, template: t.id })}
+                  style={{
+                    border: design.template === t.id ? `2px solid ${getTemplate(t.id).accent}` : '1px solid var(--border)',
+                    borderRadius: 10, padding: '0.5rem', cursor: 'pointer', textAlign: 'center',
+                    background: t.bg, color: t.fg,
+                  }}>
+                  <span style={{ display: 'block', height: 34, borderRadius: 6, background: t.card, border: `1px solid ${t.accent}55`, marginBottom: 6, position: 'relative', overflow: 'hidden' }}>
+                    <span style={{ position: 'absolute', insetInlineStart: 6, top: 6, width: '55%', height: 5, borderRadius: 3, background: t.fg, opacity: 0.75 }} />
+                    <span style={{ position: 'absolute', insetInlineEnd: 6, top: 6, width: 14, height: 5, borderRadius: 3, background: t.accent }} />
+                    <span style={{ position: 'absolute', insetInlineStart: 6, top: 16, width: '70%', height: 4, borderRadius: 2, background: t.fg, opacity: 0.3 }} />
+                    <span style={{ position: 'absolute', insetInlineStart: 6, top: 24, width: '40%', height: 4, borderRadius: 2, background: t.fg, opacity: 0.3 }} />
+                  </span>
+                  <span style={{ fontSize: '0.82rem', fontWeight: 700 }}>{t.nameAr}</span>
+                </button>
+              ))}
+            </div>
+
+            <div style={{ display: 'flex', gap: '1rem', marginTop: '1rem', flexWrap: 'wrap' }}>
+              {([
+                ['primaryColor', 'لون مميز'],
+                ['backgroundColor', 'الخلفية'],
+                ['textColor', 'النص'],
+                ['cardColor', 'البطاقات'],
+              ] as const).map(([key, label]) => (
+                <label key={key} style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.9rem' }}>
+                  <input type="color" value={design[key]}
+                    onChange={(e) => setDesign({ ...design, [key]: e.target.value })}
+                    style={{ width: 36, height: 36, border: 'none', background: 'none', padding: 0, cursor: 'pointer' }} />
+                  {label}
+                </label>
+              ))}
+              <button onClick={saveDesign} className="btn btn-primary" style={{ padding: '0.45rem 1.1rem' }}>حفظ التصميم</button>
+            </div>
+            {designMsg && <p className="small" style={{ marginTop: '0.6rem', color: 'var(--accent, #c14e1d)' }}>{designMsg}</p>}
+
+            <h3 style={{ fontSize: '0.95rem', margin: '1rem 0 0.5rem' }}>معاينة حية</h3>
+            <iframe key={previewUrl} src={previewUrl} title="معاينة المنيو"
+              style={{ width: '100%', maxWidth: 420, height: 560, border: '1px solid var(--border)', borderRadius: 12, background: '#fff' }} />
+          </section>
+        )}
       </main>
     </>
   );
 }
-

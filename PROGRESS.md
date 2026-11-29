@@ -153,3 +153,29 @@ the 4px grid, one easing curve, focus rings. 7 Playwright + 91 jest +
 build all green; screenshots inspected before/after. Skill files saved in
 the agent workspace for reuse. Still open for launch: user's own accounts
 per DEPLOYMENT.md; brand asset upload (logo/photos) as future polish.
+
+## 2026-11-29 - Media, logo, colors & 21 menu templates
+- Uploads: per-plan storage quota enforced (MediaAsset table sums bytes vs
+  Plan.maxStorageMb -> 403 STORAGE_QUOTA_EXCEEDED); GET uploads/usage.
+  Photos per product capped by plan (starter 3, pro 10 -> PRODUCT_IMAGE_LIMIT).
+  Removing an image / replacing a logo frees its asset, file and quota.
+- PATCH /restaurants/:id/settings (logoUrl/phone/address), public cache invalidated.
+- Themes: settings validated (template id from 21-template registry, hex colors,
+  WCAG contrast guard: blocks unreadable text <3:1, warns 3-4.5:1 and dim accents).
+- Public menu renders logo, product photos, owner colors and the chosen template;
+  9 layout families x 21 presets. Preview overrides via validated query params
+  power the builder's live preview iframe.
+- Fixed on the way: public menu leaked unavailable products (now filtered); CSP
+  img-src blocked dev uploads (API origin added); X-Frame-Options DENY broke the
+  builder preview iframe (now SAMEORIGIN / frame-ancestors 'self').
+- Builder: logo upload/remove, per-product photo upload/remove, template picker
+  (21 swatches), color pickers, save with contrast warnings, live preview iframe,
+  storage usage readout.
+- Tests run: media.e2e 8/8, public-menu.e2e 8/8, menus.e2e + restaurants.e2e
+  13/13, unit contrast 5/5 + templates 6/6 (plus previously existing unit specs
+  run individually: slug/token/local-storage 12/12, mailer 3/3, cache pass).
+  NOTE: cache.service.spec leaves an open Redis handle; jest only exits with
+  --forceExit, so the full single-shot suite exceeds the sandbox command limit.
+  Full e2e battery in one run not executed this batch.
+- NOT tested: Cloudinary driver (no credentials; local driver is the default).
+  Photo-less products show initial-letter tiles by design in photo-led layouts.

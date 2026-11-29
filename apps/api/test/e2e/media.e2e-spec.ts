@@ -190,4 +190,14 @@ describe('Media uploads, storage quota, logo & themes (e2e, real PostgreSQL)', (
     // public payload carries product images for the templates to render
     expect(pub.body.menu.categories[0].products[0].images).toEqual([]);
   });
+
+  it('never exposes unavailable products on the public menu', async () => {
+    const { rest, auth, product } = await setupPublishedMenu(t);
+    await t.http.patch(`/api/v1/restaurants/${rest.id}/products/${product.id}`)
+      .set('Authorization', auth).send({ isAvailable: false }).expect(200);
+    const pub = await t.http.get(`/api/v1/public/menus/${rest.slug}`).expect(200);
+    const names = pub.body.menu.categories.flatMap((c: { products: { name: string }[] }) =>
+      c.products.map((p) => p.name));
+    expect(names).not.toContain('Kofta');
+  });
 });

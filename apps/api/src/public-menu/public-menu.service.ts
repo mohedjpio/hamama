@@ -35,6 +35,7 @@ export class PublicMenuService {
           orderBy: { sortOrder: 'asc' },
           include: {
             products: {
+              where: { isAvailable: true },
               orderBy: { sortOrder: 'asc' },
               include: {
                 images: { orderBy: { sortOrder: 'asc' } },
