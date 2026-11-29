@@ -16,6 +16,8 @@ interface CacheEntry {
 export class CacheService implements OnModuleDestroy {
   private readonly logger = new Logger('Cache');
   private readonly memory = new Map<string, CacheEntry>();
+  private readonly maxMemoryEntries =
+    Number(process.env.CACHE_MEMORY_MAX_ENTRIES) || 1000;
   private redis: Redis | null;
 
   constructor() {
@@ -61,7 +63,26 @@ export class CacheService implements OnModuleDestroy {
       await this.redis.set(key, JSON.stringify(value), 'PX', ttlMs);
       return;
     }
+    this.evictMemoryIfNeeded();
     this.memory.set(key, { value, expiresAt: Date.now() + ttlMs });
+  }
+
+  /**
+   * The in-memory fallback must stay bounded: a long-lived single process
+   * caching many distinct keys would otherwise grow without limit. Drops
+   * expired entries first, then oldest (Map iteration is insertion-ordered).
+   */
+  private evictMemoryIfNeeded(): void {
+    if (this.memory.size < this.maxMemoryEntries) return;
+    const now = Date.now();
+    for (const [k, entry] of this.memory) {
+      if (entry.expiresAt < now) this.memory.delete(k);
+    }
+    while (this.memory.size >= this.maxMemoryEntries) {
+      const oldest = this.memory.keys().next();
+      if (oldest.done) break;
+      this.memory.delete(oldest.value);
+    }
   }
 
   async invalidate(key: string): Promise<void> {

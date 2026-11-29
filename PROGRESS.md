@@ -109,3 +109,5 @@
 
 ## Blockers
 - None active. MASTER_PLAN feature-complete through Phase 6.
+## Load hardening pass
+Stress/spike/soak/mixed/login run on 1 CPU / 2 GB (see PERFORMANCE.md). No breaking point reached; unbounded in-memory maps fixed. Gaps: no multi-hour soak, no real-Redis load, no separate load host.

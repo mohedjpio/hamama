@@ -92,3 +92,7 @@
 - Next image optimizer disabled (mitigates the Next critical DoS surface).
 - Performance evidence completed: cold public read p95 25.6 ms, product
   write p95 33.6 ms, 100-product payload 2.9 KB gzipped (PERFORMANCE.md).
+
+## Load hardening
+- Bounded in-memory cache and rate-limit fallbacks (eviction); env CACHE_MEMORY_MAX_ENTRIES, RATE_LIMIT_MEMORY_MAX_KEYS.
+- Added k6 stress/spike/soak/mixed/login scripts in load/; PERFORMANCE.md updated with results and limits.

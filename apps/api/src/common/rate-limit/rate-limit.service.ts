@@ -53,10 +53,31 @@ export class RateLimitService implements OnModuleDestroy {
     const now = Date.now();
     const entry = this.memory.get(namespaced);
     if (!entry || entry.resetAt < now) {
+      this.evictMemoryIfNeeded(now);
       this.memory.set(namespaced, { count: 1, resetAt: now + windowMs });
       return true;
     }
     entry.count += 1;
     return entry.count <= limit;
+  }
+
+  /**
+   * Keep the in-memory fallback bounded: distinct rate-limit keys (one per
+   * IP/email pair) would otherwise accumulate for the life of the process.
+   * Drops expired windows first, then oldest (insertion-ordered Map).
+   */
+  private readonly maxMemoryKeys =
+    Number(process.env.RATE_LIMIT_MEMORY_MAX_KEYS) || 10000;
+
+  private evictMemoryIfNeeded(now: number): void {
+    if (this.memory.size < this.maxMemoryKeys) return;
+    for (const [k, entry] of this.memory) {
+      if (entry.resetAt < now) this.memory.delete(k);
+    }
+    while (this.memory.size >= this.maxMemoryKeys) {
+      const oldest = this.memory.keys().next();
+      if (oldest.done) break;
+      this.memory.delete(oldest.value);
+    }
   }
 }
