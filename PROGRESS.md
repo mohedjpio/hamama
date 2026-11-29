@@ -618,3 +618,60 @@ works without it and nothing in this batch needed it.
   updated for the new pin offset. API jest 171/171. Fixture gotcha documented: restaurant
   create DTO rejects prepMinutes (whitelist) - specs PATCH it post-create; logoUrl/prepMinutes
   live on PATCH /restaurants/:id/settings, not the main PATCH.
+
+## Batch 10 - Postgres RLS tenant isolation (2026-11-29, user decision Telegram 36737580)
+
+Strongest DB-level tenant isolation: Postgres row-level security, with the existing
+RestaurantGuard and scoped queries kept as defense in depth.
+
+- Migration 20261129210000_rls_tenant_isolation: creates menusaas_app (LOGIN,
+  non-superuser, no BYPASSRLS), ENABLEs + FORCEs RLS on all 23 tenant tables that
+  carry restaurantId, on the Restaurant root (self-only; creation goes through the
+  bypass client because Prisma INSERT...RETURNING requires a passing SELECT policy),
+  and on OrderItem/Refund (isolated through their parent row). Platform tables
+  (PlatformAdmin, PlatformRole, PlatformPermission, AdminAuditLog,
+  PaymentWebhookEvent) have RLS enabled with no permissive policy: denied outright
+  to the app role. Policies key on app_tenant_id(), a per-transaction GUC that
+  fails closed when unset. Global-by-design tables stay open: User, Session,
+  RefreshToken, EmailVerification, PasswordReset, EmailUsage, Plan, Coupon.
+- App plumbing: PrismaService connects as menusaas_app (APP_DATABASE_URL, falls
+  back to DATABASE_URL). A global TenantInterceptor wraps every RestaurantGuard
+  route (:restaurantId) in one transaction that runs
+  set_config('app.tenant_id', id, true); services reach the DB through
+  prisma.client, a prototype getter that resolves to the request transaction when
+  a context is active (217 call sites). Nested $transaction calls join the request
+  transaction. SSE streams are wrapped only around handler creation (they do
+  in-memory work afterwards).
+- Controlled bypass paths (AdminPrismaService, superuser/DATABASE_URL), each
+  cross-tenant by definition and guarded server-side: RestaurantGuard's membership
+  lookup, public slug resolution (public menu/orders/analytics then re-enter the
+  resolved tenant context via withTenant), registration, /auth/me memberships,
+  Paymob webhook (HMAC-verified), subscription sweep + analytics rollup jobs,
+  superadmin console (PlatformAdmin-guarded), admin 2FA reads.
+- Proof: new test/e2e/rls.e2e-spec.ts (7 tests) runs against menusaas_app and
+  shows cross-tenant reads return zero rows even when the query omits the
+  restaurantId filter (Prisma and raw SQL), cross-tenant INSERT violates WITH
+  CHECK, cross-tenant UPDATE/DELETE match zero rows, child tables without their
+  own restaurantId are isolated through the parent, platform tables are denied,
+  global auth tables stay reachable. Full API jest: 178/178, 28/28 suites
+  (run 3 of 3; run 2 had one flake - analytics R-6 rate-limit test failed from
+  cross-suite IP rate-limit state in test setup, passed isolated and on re-run;
+  pre-existing flakiness, not RLS). Full web Playwright: 52/52 with the API
+  running as menusaas_app.
+- Notable engineering findings (documented for future maintainers):
+  Prisma's interactive-transaction object inherits from the client instance, so
+  per-delegate own-property getters recurse infinitely - routing lives on one
+  prototype getter; and a prototype getter's `this` is the raw target, not the
+  Prisma proxy (which owns the delegates), so the proxy is captured in the
+  constructor.
+- Performance/pooling impact: every guarded request now uses one interactive
+  transaction (BEGIN/COMMIT per request, a pinned pool connection for the
+  request's duration). Pool sizing matters more under load; pgBouncer must run in
+  transaction pooling mode (the GUC is transaction-local, which is compatible).
+  No per-query overhead beyond the extra round trip pair.
+- Known limits: the bypass client by design reads across tenants in the paths
+  listed above (each has its own server-side authorization); the menusaas_app
+  password in the migration is a local dev default - production must provision
+  the role with a secret and set APP_DATABASE_URL; RLS is only enforced when the
+  app actually connects as menusaas_app (APP_DATABASE_URL unset = silent
+  superuser fallback, intended for tooling only).

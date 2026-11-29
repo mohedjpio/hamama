@@ -1,5 +1,27 @@
 # SECURITY
 
+## Tenant isolation: Postgres RLS (2026-11-29, batch 10)
+
+DB-level tenant isolation is enforced by Postgres row-level security, with the
+application guards kept as defense in depth. The API connects as menusaas_app
+(APP_DATABASE_URL; non-superuser, no BYPASSRLS). All tenant tables have ENABLE
++ FORCE RLS keyed on a transaction-local app.tenant_id GUC; unset GUC denies
+everything. Request flow: RestaurantGuard authorizes the membership, then
+TenantInterceptor opens the request transaction with the GUC set.
+
+Controlled bypass paths (superuser client, each cross-tenant by definition and
+independently authorized): guard membership lookup, public slug resolution,
+registration, /auth/me, Paymob webhook (HMAC + amount/currency/reference match
++ idempotency), subscription sweep, analytics rollup, superadmin console.
+
+Operational notes: production must provision menusaas_app with a real secret
+(the migration password is a local dev default) and set APP_DATABASE_URL; if
+APP_DATABASE_URL is unset the app silently falls back to DATABASE_URL
+(superuser), which disables enforcement - treat that as tooling-only. With
+pgBouncer use transaction pooling (the GUC is transaction-local). Every
+guarded request holds one pool connection for its duration.
+
+
 ## Final assessment (2026-11-29, Phase 6 review)
 
 ### Reviewed surfaces and verdicts

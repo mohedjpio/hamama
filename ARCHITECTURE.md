@@ -33,6 +33,29 @@ carry restaurant_id with a composite FK to the parent's (id, restaurant_id)
 unique pair, so a product cannot point at another tenant's category even by
 accident. See DATABASE_SCHEMA.md.
 
+Since batch 10 this is enforced by Postgres itself (row-level security):
+- The API connects as menusaas_app (APP_DATABASE_URL), a non-superuser role
+  without BYPASSRLS. Every tenant table has ENABLE + FORCE ROW LEVEL SECURITY
+  with a policy restaurantId = app_tenant_id(), where app_tenant_id() reads a
+  per-transaction GUC and fails closed when unset.
+- TenantInterceptor wraps each :restaurantId request (all behind
+  RestaurantGuard) in one transaction that sets the GUC via
+  set_config('app.tenant_id', id, true); services query through prisma.client,
+  which resolves to that transaction. Nested $transaction joins it.
+- OrderItem and Refund have no restaurantId; their policies isolate through
+  the parent row. Platform tables (PlatformAdmin, PlatformRole,
+  PlatformPermission, AdminAuditLog, PaymentWebhookEvent) deny the app role
+  entirely. Auth tables (User, Session, ...), Plan and Coupon are global by
+  design.
+- A separate bypass client (AdminPrismaService, DATABASE_URL) serves only the
+  paths that are cross-tenant by definition, each with its own server-side
+  authorization: the guard's membership lookup, public slug resolution (which
+  then re-enters the tenant context), registration, /auth/me, the
+  HMAC-verified Paymob webhook, the subscription sweep and analytics rollup
+  jobs, and the PlatformAdmin-guarded superadmin console.
+- Proven by test/e2e/rls.e2e-spec.ts: cross-tenant reads/writes are blocked at
+  the DB even when a query omits the restaurantId filter.
+
 ## Error shape
 { "statusCode", "code", "message", "details?" } - machine-readable `code`
 (e.g. AUTH_INVALID_CREDENTIALS, TENANT_MEMBERSHIP_REQUIRED) for the frontend.
