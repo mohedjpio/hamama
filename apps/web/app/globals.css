@@ -334,3 +334,75 @@ body::after {
 .motif-magazine::before { background-image: repeating-linear-gradient(90deg, rgba(3,105,161,0.045) 0 1px, transparent 1px 36px); }
 .motif-cafe::before { background-image: radial-gradient(rgba(140,90,43,0.06) 1.4px, transparent 1.4px); background-size: 30px 30px; }
 .motif-modern-dark::before { background-image: radial-gradient(rgba(56,189,248,0.07) 1.2px, transparent 1.2px); background-size: 26px 26px; }
+
+/* ---------- Public menu soul layer ---------- */
+/* A whisper of drifting line art behind the menu, tinted with the template's
+   own accent. Opacity stays low: this is a reading surface first. */
+.menu-soul-art {
+  position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden;
+}
+.menu-motif > .menu-soul-art { z-index: 0; }
+.menu-motif > *:not(.menu-soul-art) { position: relative; z-index: 1; }
+.menu-soul-art .soul-shape { opacity: 0.14; }
+
+/* One warm entrance: header pops, categories rise in sequence */
+@keyframes menu-pop { from { opacity: 0; transform: scale(0.94); } to { opacity: 1; transform: none; } }
+@keyframes menu-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.menu-soul > div > header { animation: menu-pop 0.45s var(--ease) both; }
+.menu-soul > div > header img { animation: menu-pop 0.6s var(--ease) both; }
+.menu-soul > div > section { animation: menu-rise 0.5s var(--ease) both; }
+.menu-soul > div > section:nth-of-type(2) { animation-delay: 90ms; }
+.menu-soul > div > section:nth-of-type(3) { animation-delay: 170ms; }
+.menu-soul > div > section:nth-of-type(4) { animation-delay: 240ms; }
+.menu-soul > div > section:nth-of-type(n+5) { animation-delay: 300ms; }
+
+/* Card tactility: hover lift on precise pointers, press feedback everywhere */
+.menu-soul article { transition: transform var(--dur-med) var(--ease), box-shadow var(--dur-med) var(--ease); }
+@media (hover: hover) {
+  .menu-soul article:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(0,0,0,0.10); }
+  .menu-soul article:hover img { transform: scale(1.03); }
+}
+.menu-soul article:active { transform: scale(0.99); }
+.menu-soul article img { transition: transform var(--dur-med) var(--ease); }
+
+@media (prefers-reduced-motion: reduce) {
+  .menu-soul > div > header, .menu-soul > div > header img,
+  .menu-soul > div > section { animation: none; }
+  .menu-soul article, .menu-soul article img { transition: none; }
+}
+
+/* ---------- Menu engagement: sticky category nav + photo zoom ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  html:has(.menu-soul) { scroll-behavior: smooth; }
+}
+.menu-cat-nav {
+  position: sticky; top: 0; z-index: 30;
+  display: flex; gap: 0.5rem; overflow-x: auto;
+  padding: 0.55rem 0.2rem; margin: -0.25rem -0.2rem 0.75rem;
+  scrollbar-width: none; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+}
+.menu-cat-nav::-webkit-scrollbar { display: none; }
+.menu-cat-chip {
+  flex-shrink: 0; padding: 0.35rem 0.95rem; border-radius: 999px;
+  border: 1px solid; font-size: 0.84rem; font-weight: 650; text-decoration: none;
+  transition: transform var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
+}
+@media (hover: hover) { .menu-cat-chip:hover { transform: translateY(-1px); box-shadow: 0 3px 10px rgba(0,0,0,0.10); } }
+.menu-cat-chip:active { transform: scale(0.97); }
+.menu-soul section[id] { scroll-margin-top: 60px; }
+
+@keyframes menu-fade { from { opacity: 0; } to { opacity: 1; } }
+.menu-lightbox {
+  position: fixed; inset: 0; z-index: 100; cursor: zoom-out;
+  background: rgba(10, 8, 6, 0.9);
+  display: flex; align-items: center; justify-content: center; padding: 1.5rem;
+  animation: menu-fade 0.18s ease-out both;
+}
+.menu-lightbox img {
+  max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 14px;
+  animation: menu-pop 0.28s var(--ease) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .menu-lightbox, .menu-lightbox img { animation: none; }
+  .menu-cat-chip { transition: none; }
+}

@@ -268,3 +268,58 @@ per DEPLOYMENT.md; brand asset upload (logo/photos) as future polish.
 - Card hover lift + icon tilt; all under the unslop bar (no gradients/glow).
 - Verified: tsc PASS, next build PASS, Playwright 15/15 PASS (incl. reduced-motion specs). Reduced-motion: drift off, art stays static, grain dimmed — measured computed styles. Perf: home 676ms wall / 294ms load event / 206KB transferred (baseline last batch 671ms) — no regression.
 - Bug found during verification: stale next-server processes from prior restarts served an old build (EADDRINUSE hidden by pkill matching) — cleaned; restart procedure now pkills next-server too.
+
+## Public-menu soul + engagement pass (batch: menu soul)
+
+User asked for the soul/motion treatment on the end-user public menu, then
+followed up: make it more engaging without boring or distracting the customer,
+grounded in what menu-psychology research says.
+
+### What was added (all templates, one shared layer)
+- Menu soul layer (`.menu-soul`): drifting hand-drawn line art (fork+knife,
+  steaming cup, plate) tinted per-template with the menu's own accent color,
+  opacity 0.14 — reading surface stays first. Pure inline SVG + CSS transform
+  loops, GPU-only, reduced-motion static.
+- One warm entrance: header pop, categories rise in sequence (0/90/170/240/300ms
+  stagger). First-impression grounding: Lindgaard et al. 2006 (visitors judge a
+  page's appeal within ~50ms).
+- Sticky category quick-nav (chips) under the header: pins to top on scroll,
+  horizontally scrollable, smooth-scroll anchors with scroll-margin. Grounding:
+  NN/g sticky-header guidance — persistent navigation lowers interaction cost on
+  long pages; category visibility keeps the whole menu in the customer's head.
+- Tap-to-zoom photo lightbox (portal-based, ESC/backdrop close, body scroll
+  lock). Grounding: pictures improve menu-item evaluation ("Do Pictures Help?",
+  Durham repository) and photo quality correlates with order rates on delivery
+  platforms. The first implementation was trapped by the card hover transform
+  (transform creates a containing block for position:fixed) — fixed via
+  createPortal, regression-locked by e2e/menu-soul.spec.ts.
+- Card tactility: hover lift + image zoom on precise pointers, press feedback
+  everywhere; all transform/opacity only.
+- Reduced motion: zero animations, no smooth scroll, art statically placed
+  (verified by computed styles in the new spec).
+- Demo restaurant (mtam-alnyl) extended to a realistic menu: 5 categories,
+  14 products, 6 dish photos (canvas-generated plate illustrations,
+  scripts/generate-dish-placeholders.mjs + scripts/extend-demo-menu.sh).
+
+### Research applied vs. deliberately not applied
+- APPLIED: photos w/ zoom; sticky category nav; crafted first impression;
+  motion kept peripheral/slow/low-contrast so it never competes with reading.
+- NOT APPLIED (owner decisions, not ours): removing currency signs raises spend
+  (Cornell 2009, Yang/Kimes/Sesso) but hides price feel — left to each
+  restaurant; descriptive-label uplift (Wansink, +27%) is content, we seeded
+  good examples instead; item-count-per-category guidance (choice overload,
+  Caltech: ~8-15 feels right) is content-level.
+- Honest: no claim of order uplift — nothing here is proven without real
+  analytics; each change above cites its evidence class (lab/field study vs.
+  platform correlation vs. hypothesis).
+
+### Verification (all run this batch)
+- tsc --noEmit PASS; next build PASS.
+- Playwright 19/19 PASS incl. NEW e2e/menu-soul.spec.ts (4 tests: entrance+
+  drift presence, sticky nav pins while scrolling, lightbox full-viewport open/
+  ESC close, reduced-motion static).
+- Perf: page wall-load 618-738ms across templates, same range as the pre-change
+  baseline (627-672ms); soul layer is CSS-only after hydration (zero JS added
+  except the lightbox chunk); full-page transfer ~293KB with 6 photos.
+- Before/after sheets: classic ar/en, chalkboard, grid, reduced-motion,
+  sticky-nav mid-scroll, lightbox; menu-soul-motion.gif shows entrance + drift.

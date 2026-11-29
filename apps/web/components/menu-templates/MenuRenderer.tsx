@@ -3,6 +3,7 @@ import { mediaUrl } from '../../lib/api';
 import type { MenuTemplate } from '../../lib/templates';
 import { translate } from '../../lib/i18n';
 import MenuLanguageToggle from '../MenuLanguageToggle';
+import ZoomableImage from './ZoomableImage';
 
 export interface PublicMenuData {
   restaurant: {
@@ -110,7 +111,7 @@ function Thumb({ p, ctx, size }: { p: Product; ctx: Ctx; size: number }) {
   const img = mediaUrl(p.images[0]?.url);
   if (!img) return <LetterTile name={pName(p, ctx.lang)} ctx={ctx} style={{ width: size, height: size, borderRadius: Math.min(12, size / 5) }} />;
   return (
-    <img src={img} alt={p.images[0].altText ?? pName(p, ctx.lang)} width={size} height={size}
+    <ZoomableImage src={img} alt={p.images[0].altText ?? pName(p, ctx.lang)} width={size} height={size}
       style={{ borderRadius: Math.min(12, size / 5), objectFit: 'cover', flexShrink: 0 }} />
   );
 }
@@ -161,7 +162,7 @@ function GridItem({ p, ctx }: { p: Product; ctx: Ctx }) {
   return (
     <article style={{ ...surfaceStyle(ctx), overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
       {img
-        ? <img src={img} alt={p.images[0].altText ?? pName(p, ctx.lang)} style={{ width: '100%', aspectRatio: '4/3', objectFit: 'cover' }} />
+        ? <ZoomableImage src={img} alt={p.images[0].altText ?? pName(p, ctx.lang)} style={{ width: '100%', aspectRatio: '4/3', objectFit: 'cover' }} />
         : <LetterTile name={pName(p, ctx.lang)} ctx={ctx} style={{ width: '100%', aspectRatio: '4/3' }} />}
       <div style={{ padding: '0.8rem' }}>
         <h3 style={{ fontSize: '0.95rem', fontWeight: ctx.tpl.nameWeight }}>{pName(p, ctx.lang)}</h3>
@@ -190,7 +191,7 @@ function HeroItem({ p, ctx }: { p: Product; ctx: Ctx }) {
   return (
     <article style={{ ...surfaceStyle(ctx), overflow: 'hidden' }}>
       {img
-        ? <img src={img} alt={p.images[0].altText ?? pName(p, ctx.lang)} style={{ width: '100%', aspectRatio: '16/9', objectFit: 'cover' }} />
+        ? <ZoomableImage src={img} alt={p.images[0].altText ?? pName(p, ctx.lang)} style={{ width: '100%', aspectRatio: '16/9', objectFit: 'cover' }} />
         : <LetterTile name={pName(p, ctx.lang)} ctx={ctx} style={{ width: '100%', aspectRatio: '16/9', fontSize: '2.4rem' }} />}
       <div style={{ padding: '1rem' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.6rem', alignItems: 'baseline' }}>
@@ -232,7 +233,7 @@ function BoardItem({ p, ctx }: { p: Product; ctx: Ctx }) {
 function MagazineItem({ p, ctx, flip }: { p: Product; ctx: Ctx; flip: boolean }) {
   const img = mediaUrl(p.images[0]?.url);
   const visual = img
-    ? <img src={img} alt={p.images[0].altText ?? pName(p, ctx.lang)} width={104} height={104} style={{ borderRadius: ctx.tpl.radius, objectFit: 'cover', flexShrink: 0 }} />
+    ? <ZoomableImage src={img} alt={p.images[0].altText ?? pName(p, ctx.lang)} width={104} height={104} style={{ borderRadius: ctx.tpl.radius, objectFit: 'cover', flexShrink: 0 }} />
     : <LetterTile name={pName(p, ctx.lang)} ctx={ctx} style={{ width: 104, height: 104, borderRadius: ctx.tpl.radius }} />;
   return (
     <article style={{ ...surfaceStyle(ctx), padding: '0.9rem', display: 'flex', gap: '0.9rem', flexDirection: flip ? 'row-reverse' : 'row' }}>
@@ -351,9 +352,23 @@ export function MenuRenderer({ data, tpl, colors, lang }: {
   const ornate = tpl.header === 'ornate';
 
   return (
-    <div dir={isRtl ? 'rtl' : 'ltr'} lang={effectiveLang} className={`menu-motif ${MOTIF[tpl.id] ?? ''}`} style={{
+    <div dir={isRtl ? 'rtl' : 'ltr'} lang={effectiveLang} className={`menu-motif menu-soul ${MOTIF[tpl.id] ?? ''}`} style={{
       background: colors.bg, color: colors.fg, minHeight: '100vh',
     }}>
+      <div aria-hidden className="menu-soul-art" style={{ color: colors.accent }}>
+        <svg className="soul-shape soul-drift-a" style={{ position: 'absolute', insetInlineStart: '6%', top: '16%' }} width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round">
+          <path d="M5 2v7a2 2 0 0 0 2 2 2 2 0 0 0 2-2V2" /><path d="M7 2v20" />
+          <path d="M17 2c-2 1.5-3 4-3 7v4h3v9" />
+        </svg>
+        <svg className="soul-shape soul-drift-c" style={{ position: 'absolute', insetInlineStart: '82%', top: '52%' }} width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round">
+          <path d="M4 8h12v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V8z" />
+          <path d="M16 9h1.5a2.5 2.5 0 0 1 0 5H16" />
+          <path d="M7 4.5c0-1 .8-1 .8-2M11 4.5c0-1 .8-1 .8-2" />
+        </svg>
+        <svg className="soul-shape soul-drift-b" style={{ position: 'absolute', insetInlineStart: '12%', top: '80%' }} width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round">
+          <circle cx="12" cy="12" r="9" /><path d="M12 3a14 14 0 0 1 0 18M3.5 9h17M3.5 15h17" />
+        </svg>
+      </div>
       <div style={{ maxWidth: 640, margin: '0 auto', padding: '2rem 1rem 4rem' }}>
         <header style={{ textAlign: 'center', marginBottom: '1.5rem' }}>
           {logo && (
@@ -380,8 +395,20 @@ export function MenuRenderer({ data, tpl, colors, lang }: {
           </div>
         </header>
 
+        {menu.categories.length > 1 && (
+          <nav className="menu-cat-nav" aria-label="menu categories"
+            style={{ background: `color-mix(in srgb, ${colors.bg} 88%, transparent)` }}>
+            {menu.categories.map((c) => (
+              <a key={c.id} href={`#cat-${c.id}`} className="menu-cat-chip"
+                style={{ color: colors.fg, background: colors.card, borderColor: colors.accent + '45' }}>
+                {pickName(c.name, c.nameEn, c.nameFr, effectiveLang)}
+              </a>
+            ))}
+          </nav>
+        )}
+
         {menu.categories.map((c) => (
-          <section key={c.id}>
+          <section key={c.id} id={`cat-${c.id}`}>
             <CategoryHeader c={c} ctx={ctx} />
             <Items c={c} ctx={ctx} />
           </section>
