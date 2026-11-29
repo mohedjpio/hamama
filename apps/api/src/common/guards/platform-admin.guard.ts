@@ -1,13 +1,13 @@
 import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { PrismaService } from '../../prisma/prisma.service';
+import { AdminPrismaService } from '../../prisma/admin-prisma.service';
 import { ADMIN_PERMISSION_KEY } from '../decorators';
 import { errors } from '../errors';
 
 @Injectable()
 export class PlatformAdminGuard implements CanActivate {
   constructor(
-    private readonly prisma: PrismaService,
+    private readonly prisma: AdminPrismaService,
     private readonly reflector: Reflector,
   ) {}
 

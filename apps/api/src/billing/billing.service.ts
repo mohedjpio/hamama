@@ -16,7 +16,7 @@ export class BillingService {
   ) {}
 
   listPlans() {
-    return this.prisma.plan.findMany({ where: { isActive: true }, orderBy: { monthlyPrice: 'asc' } });
+    return this.prisma.client.plan.findMany({ where: { isActive: true }, orderBy: { monthlyPrice: 'asc' } });
   }
 
   /**
@@ -24,7 +24,7 @@ export class BillingService {
    * Returns the Paymob checkout URL; nothing is activated until the webhook.
    */
   async createCheckout(restaurantId: string, user: { id: string; email: string; name: string }, dto: CheckoutDto) {
-    const plan = await this.prisma.plan.findUnique({ where: { id: dto.planId } });
+    const plan = await this.prisma.client.plan.findUnique({ where: { id: dto.planId } });
     if (!plan || !plan.isActive) throw errors.badRequest('PLAN_NOT_FOUND', 'Plan not found');
     if (!this.paymob.configured) {
       throw errors.badRequest('PAYMENTS_NOT_CONFIGURED', 'Payment provider is not configured');
@@ -38,7 +38,7 @@ export class BillingService {
     let coupon: { id: string; code: string } | null = null;
     if (dto.couponCode) {
       coupon = await this.redeemCoupon(restaurantId, dto.couponCode);
-      const c = await this.prisma.coupon.findUniqueOrThrow({ where: { id: coupon.id } });
+      const c = await this.prisma.client.coupon.findUniqueOrThrow({ where: { id: coupon.id } });
       const base = Number(amount);
       const discounted = c.percentOff != null
         ? base * (100 - c.percentOff) / 100
@@ -47,12 +47,12 @@ export class BillingService {
     }
     const amountCents = Math.round(Number(amount) * 100);
 
-    const subscription = await this.prisma.subscription.findFirst({
+    const subscription = await this.prisma.client.subscription.findFirst({
       where: { restaurantId },
       orderBy: { createdAt: 'desc' },
     });
 
-    const invoice = await this.prisma.invoice.create({
+    const invoice = await this.prisma.client.invoice.create({
       data: {
         restaurantId,
         subscriptionId: subscription?.id,
@@ -72,7 +72,7 @@ export class BillingService {
       buyerName: user.name,
     });
 
-    const transaction = await this.prisma.paymentTransaction.create({
+    const transaction = await this.prisma.client.paymentTransaction.create({
       data: {
         restaurantId,
         invoiceId: invoice.id,
@@ -98,14 +98,14 @@ export class BillingService {
    * happens at checkout; a failed payment does not return the redemption.
    */
   private async redeemCoupon(restaurantId: string, code: string): Promise<{ id: string; code: string }> {
-    const coupon = await this.prisma.coupon.findUnique({ where: { code }, include: { redemptions: true } });
+    const coupon = await this.prisma.client.coupon.findUnique({ where: { code }, include: { redemptions: true } });
     const invalid = () => errors.badRequest('COUPON_INVALID', 'This coupon is not valid');
     if (!coupon || !coupon.isActive) throw invalid();
     if (coupon.expiresAt && coupon.expiresAt < new Date()) throw invalid();
     if (coupon.maxRedemptions != null && coupon.redemptions.length >= coupon.maxRedemptions) throw invalid();
     if (coupon.redemptions.some((r) => r.restaurantId === restaurantId)) throw invalid();
     try {
-      await this.prisma.couponRedemption.create({ data: { couponId: coupon.id, restaurantId } });
+      await this.prisma.client.couponRedemption.create({ data: { couponId: coupon.id, restaurantId } });
     } catch {
       throw invalid(); // unique constraint: raced or repeat redemption
     }
@@ -113,7 +113,7 @@ export class BillingService {
   }
 
   invoices(restaurantId: string) {
-    return this.prisma.invoice.findMany({
+    return this.prisma.client.invoice.findMany({
       where: { restaurantId },
       include: { transactions: true },
       orderBy: { createdAt: 'desc' },

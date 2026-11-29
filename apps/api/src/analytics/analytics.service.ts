@@ -41,28 +41,28 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
     const restaurant = await this.adminDb.restaurant.findUnique({ where: { slug }, select: { id: true } });
     if (!restaurant) throw errors.publicMenuNotFound();
     return this.prisma.withTenant(restaurant.id, async () => {
-    const menu = await this.prisma.menu.findFirst({
+    const menu = await this.prisma.client.menu.findFirst({
       where: { restaurantId: restaurant.id, status: 'PUBLISHED' },
       select: { id: true },
     });
     if (!menu) throw errors.publicMenuNotFound();
 
     if (dto.productId) {
-      const product = await this.prisma.product.findFirst({
+      const product = await this.prisma.client.product.findFirst({
         where: { id: dto.productId, restaurantId: restaurant.id },
         select: { id: true },
       });
       if (!product) throw errors.productNotFound();
     }
     if (dto.categoryId) {
-      const category = await this.prisma.category.findFirst({
+      const category = await this.prisma.client.category.findFirst({
         where: { id: dto.categoryId, restaurantId: restaurant.id },
         select: { id: true },
       });
       if (!category) throw errors.categoryNotFound();
     }
 
-    await this.prisma.menuEvent.create({
+    await this.prisma.client.menuEvent.create({
       data: {
         restaurantId: restaurant.id,
         menuId: menu.id,
@@ -84,7 +84,7 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
   async rollupDay(day: Date): Promise<{ restaurants: number }> {
     const start = new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate()));
     const end = new Date(start.getTime() + 24 * 3600 * 1000);
-    const events = await this.prisma.menuEvent.findMany({
+    const events = await this.adminDb.menuEvent.findMany({
       where: { occurredAt: { gte: start, lt: end } },
       select: { restaurantId: true, type: true, productId: true, categoryId: true, visitorKey: true },
     });
@@ -113,7 +113,7 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
     const visitors = new Set(list.filter((e) => e.visitorKey).map((e) => e.visitorKey));
     const topProducts = topN(list.filter((e) => e.type === 'product_view' && e.productId).map((e) => e.productId as string));
     const topCategories = topN(list.filter((e) => e.type === 'category_view' && e.categoryId).map((e) => e.categoryId as string));
-    await this.prisma.dailyAnalytics.upsert({
+    await this.adminDb.dailyAnalytics.upsert({
       where: { restaurantId_date: { restaurantId, date: start } },
       update: { menuViews, qrScans, uniqueVisitors: visitors.size, topProducts: topProducts as unknown as Prisma.InputJsonValue, topCategories: topCategories as unknown as Prisma.InputJsonValue },
       create: { restaurantId, date: start, menuViews, qrScans, uniqueVisitors: visitors.size, topProducts: topProducts as unknown as Prisma.InputJsonValue, topCategories: topCategories as unknown as Prisma.InputJsonValue },
@@ -125,7 +125,7 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
   private async rollupTodayFor(restaurantId: string): Promise<void> {
     const now = new Date();
     const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-    const events = await this.prisma.menuEvent.findMany({
+    const events = await this.adminDb.menuEvent.findMany({
       where: { restaurantId, occurredAt: { gte: start } },
       select: { type: true, productId: true, categoryId: true, visitorKey: true },
     });
@@ -136,7 +136,7 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
   async overview(restaurantId: string, days: number) {
     await this.rollupTodayFor(restaurantId);
     const since = new Date(Date.now() - days * 24 * 3600 * 1000);
-    const rows = await this.prisma.dailyAnalytics.findMany({
+    const rows = await this.prisma.client.dailyAnalytics.findMany({
       where: { restaurantId, date: { gte: since } },
       orderBy: { date: 'asc' },
     });
@@ -164,8 +164,8 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
    */
   async ordersStats(restaurantId: string, days: number) {
     const since = new Date(Date.now() - days * 24 * 3600 * 1000);
-    const restaurant = await this.prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { currency: true } });
-    const orders = await this.prisma.order.findMany({
+    const restaurant = await this.prisma.client.restaurant.findUnique({ where: { id: restaurantId }, select: { currency: true } });
+    const orders = await this.prisma.client.order.findMany({
       where: { restaurantId, createdAt: { gte: since } },
       select: {
         status: true, type: true, total: true, createdAt: true, customerPhone: true,
@@ -253,7 +253,7 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
   private async popular(restaurantId: string, days: number, field: 'topProducts' | 'topCategories', kind: 'product' | 'category') {
     await this.rollupTodayFor(restaurantId);
     const since = new Date(Date.now() - days * 24 * 3600 * 1000);
-    const rows = await this.prisma.dailyAnalytics.findMany({
+    const rows = await this.prisma.client.dailyAnalytics.findMany({
       where: { restaurantId, date: { gte: since } },
       select: { topProducts: true, topCategories: true },
     });
@@ -266,10 +266,10 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
     const names = new Map<string, string>();
     if (ids.length) {
       if (kind === 'product') {
-        const products = await this.prisma.product.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } });
+        const products = await this.prisma.client.product.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } });
         for (const p of products) names.set(p.id, p.name);
       } else {
-        const categories = await this.prisma.category.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } });
+        const categories = await this.prisma.client.category.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } });
         for (const c of categories) names.set(c.id, c.name);
       }
     }

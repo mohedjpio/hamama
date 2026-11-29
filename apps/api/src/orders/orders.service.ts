@@ -20,7 +20,7 @@ export class OrdersService {
   constructor(private readonly prisma: PrismaService) {}
 
   list(restaurantId: string, status: OrderStatus | undefined, limit = 50) {
-    return this.prisma.order.findMany({
+    return this.prisma.client.order.findMany({
       where: { restaurantId, ...(status ? { status } : {}) },
       orderBy: [{ status: 'asc' }, { createdAt: 'desc' }],
       take: limit,
@@ -29,7 +29,7 @@ export class OrdersService {
   }
 
   async get(restaurantId: string, orderId: string) {
-    const order = await this.prisma.order.findFirst({
+    const order = await this.prisma.client.order.findFirst({
       where: { id: orderId, restaurantId },
       include: { items: true },
     });
@@ -45,7 +45,7 @@ export class OrdersService {
         `Cannot move an order from ${order.status} to ${next}`,
       );
     }
-    return this.prisma.order.update({
+    return this.prisma.client.order.update({
       where: { id: order.id },
       data: { status: next },
       include: { items: true },
@@ -59,7 +59,7 @@ export class OrdersService {
     if (digits && (digits.length < 8 || digits.length > 15)) {
       throw errors.badRequest('COURIER_PHONE_INVALID', 'Courier phone must be 8-15 digits');
     }
-    return this.prisma.order.update({
+    return this.prisma.client.order.update({
       where: { id: order.id },
       data: {
         courierName: name?.trim() || null,

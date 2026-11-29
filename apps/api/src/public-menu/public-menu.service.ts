@@ -38,14 +38,14 @@ export class PublicMenuService {
     // only in the builder. A missing subscription row is tolerated (legacy
     // fixtures) — an explicit unusable status is not.
     const payload = await this.prisma.withTenant(restaurant.id, async () => {
-    const subscription = await this.prisma.subscription.findFirst({
+    const subscription = await this.prisma.client.subscription.findFirst({
       where: { restaurantId: restaurant.id },
       orderBy: { createdAt: 'desc' },
       select: { status: true },
     });
     if (subscription && !USABLE.includes(subscription.status)) throw errors.publicMenuNotFound();
 
-    const menu = await this.prisma.menu.findFirst({
+    const menu = await this.prisma.client.menu.findFirst({
       where: { restaurantId: restaurant.id, status: 'PUBLISHED' },
       include: {
         theme: true,

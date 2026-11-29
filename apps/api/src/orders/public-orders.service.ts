@@ -72,7 +72,7 @@ export class PublicOrdersService {
       throw errors.badRequest('ORDER_ADDRESS_REQUIRED', 'Delivery orders need an address');
     }
 
-    const activeForPhone = await this.prisma.order.count({
+    const activeForPhone = await this.prisma.client.order.count({
       where: { restaurantId: restaurant.id, customerPhone: phone, status: { in: ACTIVE_ORDER_STATUSES } },
     });
     if (activeForPhone >= MAX_ACTIVE_PER_PHONE) throw errors.tooMany();
@@ -80,7 +80,7 @@ export class PublicOrdersService {
     // Load every referenced product that is actually on the published menu,
     // with its variants and attached modifier groups, in one query.
     const productIds = [...new Set(dto.items.map((i) => i.productId))];
-    const products = await this.prisma.product.findMany({
+    const products = await this.prisma.client.product.findMany({
       where: {
         id: { in: productIds },
         restaurantId: restaurant.id,
@@ -160,7 +160,7 @@ export class PublicOrdersService {
     let deliveryFee = new Prisma.Decimal(0);
     let deliveryZoneName: string | null = null;
     if (dto.type === 'DELIVERY') {
-      const zones = await this.prisma.deliveryZone.findMany({
+      const zones = await this.prisma.client.deliveryZone.findMany({
         where: { restaurantId: restaurant.id, isActive: true },
       });
       if (zones.length > 0) {
@@ -205,7 +205,7 @@ export class PublicOrdersService {
     });
 
     // Analytics hook: an order event, aggregated like views/scans.
-    await this.prisma.menuEvent.create({
+    await this.prisma.client.menuEvent.create({
       data: { restaurantId: restaurant.id, type: 'order' },
     });
 
@@ -242,7 +242,7 @@ export class PublicOrdersService {
     const restaurant = await this.onlineRestaurant(slug);
     return this.prisma.withTenant(restaurant.id, async () => {
     const phone = normalizePhone(phoneRaw);
-    const order = await this.prisma.order.findFirst({
+    const order = await this.prisma.client.order.findFirst({
       where: { restaurantId: restaurant.id, orderNumber, customerPhone: phone },
       select: {
         orderNumber: true, status: true, type: true, total: true, currency: true, createdAt: true,

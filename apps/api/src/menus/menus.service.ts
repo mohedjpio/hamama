@@ -22,7 +22,7 @@ export class MenusService {
   ) {}
 
   private async invalidate(restaurantId: string): Promise<void> {
-    const restaurant = await this.prisma.restaurant.findUnique({
+    const restaurant = await this.prisma.client.restaurant.findUnique({
       where: { id: restaurantId },
       select: { slug: true },
     });
@@ -30,7 +30,7 @@ export class MenusService {
   }
 
   list(restaurantId: string) {
-    return this.prisma.menu.findMany({
+    return this.prisma.client.menu.findMany({
       where: { restaurantId },
       include: { _count: { select: { categories: true } } },
       orderBy: { createdAt: 'asc' },
@@ -38,7 +38,7 @@ export class MenusService {
   }
 
   async get(restaurantId: string, menuId: string) {
-    const menu = await this.prisma.menu.findUnique({
+    const menu = await this.prisma.client.menu.findUnique({
       where: { id_restaurantId: { id: menuId, restaurantId } },
       include: {
         theme: true,
@@ -64,7 +64,7 @@ export class MenusService {
 
   async create(restaurantId: string, dto: CreateMenuDto) {
     await this.subscriptions.assertWithinLimit(restaurantId, 'menus');
-    const menu = await this.prisma.menu.create({
+    const menu = await this.prisma.client.menu.create({
       data: { restaurantId, name: dto.name, nameEn: dto.nameEn, nameFr: dto.nameFr },
     });
     await this.invalidate(restaurantId);
@@ -72,18 +72,18 @@ export class MenusService {
   }
 
   async update(restaurantId: string, menuId: string, dto: UpdateMenuDto) {
-    const menu = await this.prisma.menu.findUnique({
+    const menu = await this.prisma.client.menu.findUnique({
       where: { id_restaurantId: { id: menuId, restaurantId } },
     });
     if (!menu) throw errors.menuNotFound();
 
     if (dto.themeId !== undefined && dto.themeId !== null) {
       // R-6: single-column theme link, so the tenant match is enforced here.
-      const theme = await this.prisma.menuTheme.findUnique({ where: { id: dto.themeId } });
+      const theme = await this.prisma.client.menuTheme.findUnique({ where: { id: dto.themeId } });
       if (!theme || theme.restaurantId !== restaurantId) throw errors.themeNotFound();
     }
 
-    const updated = await this.prisma.menu.update({
+    const updated = await this.prisma.client.menu.update({
       where: { id_restaurantId: { id: menuId, restaurantId } },
       data: {
         ...(dto.name !== undefined ? { name: dto.name } : {}),
@@ -98,12 +98,12 @@ export class MenusService {
 
   async remove(restaurantId: string, menuId: string) {
     await this.get(restaurantId, menuId);
-    await this.prisma.menu.delete({ where: { id_restaurantId: { id: menuId, restaurantId } } });
+    await this.prisma.client.menu.delete({ where: { id_restaurantId: { id: menuId, restaurantId } } });
     await this.invalidate(restaurantId);
   }
 
   async publish(restaurantId: string, menuId: string) {
-    const menu = await this.prisma.menu.findUnique({
+    const menu = await this.prisma.client.menu.findUnique({
       where: { id_restaurantId: { id: menuId, restaurantId } },
       include: { categories: { include: { products: true } } },
     });
@@ -113,11 +113,11 @@ export class MenusService {
     }
 
     const [published] = await this.prisma.$transaction([
-      this.prisma.menu.update({
+      this.prisma.client.menu.update({
         where: { id_restaurantId: { id: menuId, restaurantId } },
         data: { status: 'PUBLISHED', publishedAt: new Date() },
       }),
-      this.prisma.menu.updateMany({
+      this.prisma.client.menu.updateMany({
         where: { restaurantId, id: { not: menuId }, status: 'PUBLISHED' },
         data: { status: 'UNPUBLISHED' },
       }),
@@ -127,7 +127,7 @@ export class MenusService {
   }
 
   async unpublish(restaurantId: string, menuId: string) {
-    const updated = await this.prisma.menu.update({
+    const updated = await this.prisma.client.menu.update({
       where: { id_restaurantId: { id: menuId, restaurantId } },
       data: { status: 'UNPUBLISHED' },
     }).catch(() => { throw errors.menuNotFound(); });
@@ -137,7 +137,7 @@ export class MenusService {
 
   async setDesignSetting(restaurantId: string, menuId: string, dto: SetDesignSettingDto) {
     await this.get(restaurantId, menuId);
-    const setting = await this.prisma.menuDesignSetting.upsert({
+    const setting = await this.prisma.client.menuDesignSetting.upsert({
       where: { menuId_key: { menuId, key: dto.key } },
       create: { restaurantId, menuId, key: dto.key, value: dto.value as Prisma.InputJsonValue },
       update: { value: dto.value as Prisma.InputJsonValue },
@@ -148,7 +148,7 @@ export class MenusService {
 
   async deleteDesignSetting(restaurantId: string, menuId: string, key: string) {
     await this.get(restaurantId, menuId);
-    await this.prisma.menuDesignSetting.deleteMany({ where: { menuId, restaurantId, key } });
+    await this.prisma.client.menuDesignSetting.deleteMany({ where: { menuId, restaurantId, key } });
     await this.invalidate(restaurantId);
   }
 }

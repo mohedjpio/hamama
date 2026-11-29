@@ -25,7 +25,7 @@ export class RestaurantGuard implements CanActivate {
     const restaurantId = req.params?.restaurantId as string | undefined;
     if (!user || !restaurantId) throw errors.restaurantNotFound();
 
-    const membership = await this.prisma.restaurantMember.findUnique({
+    const membership = await this.prisma.client.restaurantMember.findUnique({
       where: { restaurantId_userId: { restaurantId, userId: user.id } },
     });
     if (!membership) throw errors.restaurantNotFound();

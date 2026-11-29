@@ -15,7 +15,7 @@ export class HealthController {
   async check() {
     let db = 'up';
     try {
-      await this.prisma.$queryRaw`SELECT 1`;
+      await this.prisma.client.$queryRaw`SELECT 1`;
     } catch {
       db = 'down';
     }
@@ -29,7 +29,7 @@ export class HealthController {
     let db = 'up';
     let cacheBackend = 'up';
     try {
-      await this.prisma.$queryRaw`SELECT 1`;
+      await this.prisma.client.$queryRaw`SELECT 1`;
     } catch {
       db = 'down';
     }

@@ -72,7 +72,7 @@ export class ThemesService {
   ) {}
 
   private async invalidate(restaurantId: string): Promise<void> {
-    const r = await this.prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { slug: true } });
+    const r = await this.prisma.client.restaurant.findUnique({ where: { id: restaurantId }, select: { slug: true } });
     if (r) await this.cache.invalidate(PUBLIC_MENU_KEY(r.slug));
   }
 
@@ -81,7 +81,7 @@ export class ThemesService {
   }
 
   list(restaurantId: string) {
-    return this.prisma.menuTheme.findMany({
+    return this.prisma.client.menuTheme.findMany({
       where: { restaurantId },
       orderBy: { createdAt: 'asc' },
     });
@@ -89,7 +89,7 @@ export class ThemesService {
 
   async create(restaurantId: string, dto: CreateThemeDto) {
     const warnings = validateSettings(dto.settings);
-    const theme = await this.prisma.menuTheme.create({
+    const theme = await this.prisma.client.menuTheme.create({
       data: { restaurantId, name: dto.name, settings: dto.settings as Prisma.InputJsonValue },
     });
     await this.invalidate(restaurantId);
@@ -97,7 +97,7 @@ export class ThemesService {
   }
 
   async update(restaurantId: string, themeId: string, dto: UpdateThemeDto) {
-    const existing = await this.prisma.menuTheme.findFirst({
+    const existing = await this.prisma.client.menuTheme.findFirst({
       where: { id: themeId, restaurantId },
     });
     if (!existing) throw errors.themeNotFound();
@@ -106,7 +106,7 @@ export class ThemesService {
         ? { ...(existing.settings as Record<string, unknown>), ...dto.settings }
         : undefined;
     const warnings = merged ? validateSettings(merged) : [];
-    const updated = await this.prisma.menuTheme.update({
+    const updated = await this.prisma.client.menuTheme.update({
       where: { id: themeId },
       data: {
         ...(dto.name !== undefined ? { name: dto.name } : {}),
@@ -121,11 +121,11 @@ export class ThemesService {
 
   async remove(restaurantId: string, themeId: string) {
     // Detach from menus first so the FK does not block deletion.
-    await this.prisma.menu.updateMany({
+    await this.prisma.client.menu.updateMany({
       where: { restaurantId, themeId },
       data: { themeId: null },
     });
-    const deleted = await this.prisma.menuTheme.deleteMany({
+    const deleted = await this.prisma.client.menuTheme.deleteMany({
       where: { id: themeId, restaurantId },
     });
     if (deleted.count === 0) throw errors.themeNotFound();

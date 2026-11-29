@@ -18,9 +18,9 @@ export class SubscriptionsService {
 
   /** Every new restaurant starts on a 14-day trial of the starter plan. */
   async startTrial(restaurantId: string): Promise<Subscription> {
-    const starter = await this.prisma.plan.findUnique({ where: { code: 'starter' } });
+    const starter = await this.prisma.client.plan.findUnique({ where: { code: 'starter' } });
     if (!starter) return undefined as unknown as Subscription; // plans not seeded yet
-    return this.prisma.subscription.create({
+    return this.prisma.client.subscription.create({
       data: {
         restaurantId,
         planId: starter.id,
@@ -32,7 +32,7 @@ export class SubscriptionsService {
   }
 
   async current(restaurantId: string) {
-    return this.prisma.subscription.findFirst({
+    return this.prisma.client.subscription.findFirst({
       where: { restaurantId },
       include: { plan: true },
       orderBy: { createdAt: 'desc' },
@@ -60,9 +60,9 @@ export class SubscriptionsService {
     if (limit === null || limit === undefined) return;
 
     const count =
-      kind === 'products' ? await this.prisma.product.count({ where: { restaurantId } }) :
-      kind === 'menus' ? await this.prisma.menu.count({ where: { restaurantId } }) :
-      await this.prisma.restaurantMember.count({ where: { restaurantId } });
+      kind === 'products' ? await this.prisma.client.product.count({ where: { restaurantId } }) :
+      kind === 'menus' ? await this.prisma.client.menu.count({ where: { restaurantId } }) :
+      await this.prisma.client.restaurantMember.count({ where: { restaurantId } });
 
     if (count >= limit) {
       throw errors.forbiddenSubscription('SUBSCRIPTION_LIMIT',
@@ -72,7 +72,7 @@ export class SubscriptionsService {
 
   /** Bytes of uploaded media this restaurant has on record. */
   async storageUsageBytes(restaurantId: string): Promise<number> {
-    const agg = await this.prisma.mediaAsset.aggregate({
+    const agg = await this.prisma.client.mediaAsset.aggregate({
       where: { restaurantId },
       _sum: { bytes: true },
     });
@@ -108,7 +108,7 @@ export class SubscriptionsService {
     if (sub.status === 'CANCELLED' || sub.status === 'EXPIRED') {
       throw errors.badRequest('SUBSCRIPTION_NOT_ACTIVE', 'Subscription is already ended');
     }
-    return this.prisma.subscription.update({
+    return this.prisma.client.subscription.update({
       where: { id: sub.id },
       data: { status: 'CANCELLED', cancelledAt: new Date() },
       include: { plan: true },
@@ -124,7 +124,7 @@ export class SubscriptionsService {
   async sweep(now = new Date()): Promise<{ expired: number; suspended: number; pastDue: number }> {
     const graceCutoff = new Date(now.getTime() - GRACE_DAYS * 24 * 3600 * 1000);
 
-    const expired = await this.prisma.subscription.updateMany({
+    const expired = await this.prisma.client.subscription.updateMany({
       where: {
         OR: [
           { status: 'TRIAL', trialEndsAt: { lt: now } },
@@ -134,11 +134,11 @@ export class SubscriptionsService {
       },
       data: { status: 'EXPIRED' },
     });
-    const pastDue = await this.prisma.subscription.updateMany({
+    const pastDue = await this.prisma.client.subscription.updateMany({
       where: { status: 'ACTIVE', currentPeriodEnd: { lt: now } },
       data: { status: 'PAST_DUE' },
     });
-    const suspended = await this.prisma.subscription.updateMany({
+    const suspended = await this.prisma.client.subscription.updateMany({
       where: { status: 'PAST_DUE', currentPeriodEnd: { lt: graceCutoff } },
       data: { status: 'SUSPENDED' },
     });

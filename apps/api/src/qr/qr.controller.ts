@@ -20,7 +20,7 @@ export class QrController {
     @Query('format') format: string,
     @Res() res: Response,
   ): Promise<void> {
-    const restaurant = await this.prisma.restaurant.findUnique({
+    const restaurant = await this.prisma.client.restaurant.findUnique({
       where: { id: m.restaurantId },
       select: { slug: true },
     });

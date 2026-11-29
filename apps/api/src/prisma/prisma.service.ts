@@ -1,8 +1,6 @@
 import { INestApplication, Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
-import { PrismaClient } from '@prisma/client';
+import { Prisma, PrismaClient } from '@prisma/client';
 import { tenantStore } from './tenant-context';
-
-const RAW_HELPERS = ['$queryRaw', '$executeRaw', '$queryRawUnsafe', '$executeRawUnsafe'] as const;
 
 /**
  * Tenant-scoped Prisma client (RLS app role).
@@ -19,29 +17,29 @@ const RAW_HELPERS = ['$queryRaw', '$executeRaw', '$queryRawUnsafe', '$executeRaw
  */
 @Injectable()
 export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
+  /** The Prisma proxy (what the constructor returns); `this` inside a
+   *  prototype getter is the raw target, which has no model delegates. */
+  private readonly proxiedSelf: PrismaService;
+
   constructor() {
     super({
       datasources: {
         db: { url: process.env.APP_DATABASE_URL ?? process.env.DATABASE_URL },
       },
     });
+    this.proxiedSelf = this;
+  }
 
-    // Rebind model delegates + raw helpers through the tenant transaction when
-    // one is active. Delegates are plain own properties on the instance.
-    const self = this as unknown as Record<string, unknown>;
-    const delegateKeys = Object.keys(self).filter(
-      (k) => typeof (self[k] as { findMany?: unknown })?.findMany === 'function',
-    );
-    for (const key of [...delegateKeys, ...RAW_HELPERS]) {
-      const base = self[key];
-      Object.defineProperty(this, key, {
-        configurable: true,
-        get() {
-          const ctx = tenantStore.getStore();
-          return ctx ? (ctx.tx as unknown as Record<string, unknown>)[key] : base;
-        },
-      });
-    }
+  /**
+   * Tenant-routed client: the request's transaction when a tenant context is
+   * active, this client otherwise. Services use `this.prisma.client.<model>`
+   * so every query of a tenant request runs under the app.tenant_id GUC.
+   * (A prototype getter, not per-delegate own properties: Prisma's
+   * interactive-transaction object inherits from the client instance, so own
+   * delegate getters recurse infinitely.)
+   */
+  get client(): Prisma.TransactionClient {
+    return (tenantStore.getStore()?.tx ?? this.proxiedSelf) as unknown as Prisma.TransactionClient;
   }
 
   /**

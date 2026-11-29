@@ -29,12 +29,12 @@ export class ProductsService {
   ) {}
 
   private async invalidate(restaurantId: string): Promise<void> {
-    const r = await this.prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { slug: true } });
+    const r = await this.prisma.client.restaurant.findUnique({ where: { id: restaurantId }, select: { slug: true } });
     if (r) await this.cache.invalidate(PUBLIC_MENU_KEY(r.slug));
   }
 
   private async assertCategory(restaurantId: string, categoryId: string) {
-    const category = await this.prisma.category.findUnique({
+    const category = await this.prisma.client.category.findUnique({
       where: { id_restaurantId: { id: categoryId, restaurantId } },
     });
     if (!category) throw errors.categoryNotFound();
@@ -42,7 +42,7 @@ export class ProductsService {
   }
 
   private async assertProduct(restaurantId: string, productId: string) {
-    const product = await this.prisma.product.findUnique({
+    const product = await this.prisma.client.product.findUnique({
       where: { id_restaurantId: { id: productId, restaurantId } },
     });
     if (!product) throw errors.productNotFound();
@@ -51,7 +51,7 @@ export class ProductsService {
 
   async list(restaurantId: string, categoryId: string) {
     await this.assertCategory(restaurantId, categoryId);
-    return this.prisma.product.findMany({
+    return this.prisma.client.product.findMany({
       where: { restaurantId, categoryId },
       include: {
         images: { orderBy: { sortOrder: 'asc' } },
@@ -65,11 +65,11 @@ export class ProductsService {
   async create(restaurantId: string, categoryId: string, dto: CreateProductDto) {
     await this.assertCategory(restaurantId, categoryId);
     await this.subscriptions.assertWithinLimit(restaurantId, 'products');
-    const max = await this.prisma.product.aggregate({
+    const max = await this.prisma.client.product.aggregate({
       where: { restaurantId, categoryId },
       _max: { sortOrder: true },
     });
-    const product = await this.prisma.product.create({
+    const product = await this.prisma.client.product.create({
       data: {
         restaurantId,
         categoryId,
@@ -92,7 +92,7 @@ export class ProductsService {
     if (dto.categoryId !== undefined) {
       await this.assertCategory(restaurantId, dto.categoryId); // same-tenant move only
     }
-    const updated = await this.prisma.product.update({
+    const updated = await this.prisma.client.product.update({
       where: { id_restaurantId: { id: productId, restaurantId } },
       data: {
         ...(dto.name !== undefined ? { name: dto.name } : {}),
@@ -111,7 +111,7 @@ export class ProductsService {
   }
 
   async remove(restaurantId: string, productId: string) {
-    await this.prisma.product.delete({
+    await this.prisma.client.product.delete({
       where: { id_restaurantId: { id: productId, restaurantId } },
     }).catch(() => { throw errors.productNotFound(); });
     await this.invalidate(restaurantId);
@@ -119,7 +119,7 @@ export class ProductsService {
 
   async reorder(restaurantId: string, categoryId: string, dto: ReorderDto) {
     await this.assertCategory(restaurantId, categoryId);
-    const count = await this.prisma.product.count({
+    const count = await this.prisma.client.product.count({
       where: { restaurantId, categoryId, id: { in: dto.orderedIds } },
     });
     if (count !== dto.orderedIds.length) {
@@ -127,7 +127,7 @@ export class ProductsService {
     }
     await this.prisma.$transaction(
       dto.orderedIds.map((id, index) =>
-        this.prisma.product.update({
+        this.prisma.client.product.update({
           where: { id_restaurantId: { id, restaurantId } },
           data: { sortOrder: index },
         }),
@@ -145,18 +145,18 @@ export class ProductsService {
     const cap = effective
       ? (IMAGE_CAP_BY_PLAN[effective.plan.code] ?? IMAGE_CAP_DEFAULT)
       : IMAGE_CAP_DEFAULT;
-    const count = await this.prisma.productImage.count({ where: { restaurantId, productId } });
+    const count = await this.prisma.client.productImage.count({ where: { restaurantId, productId } });
     if (count >= cap) {
       throw errors.forbiddenSubscription(
         'PRODUCT_IMAGE_LIMIT',
         `Your plan allows at most ${cap} photos per product. Remove one or upgrade.`,
       );
     }
-    const max = await this.prisma.productImage.aggregate({
+    const max = await this.prisma.client.productImage.aggregate({
       where: { restaurantId, productId },
       _max: { sortOrder: true },
     });
-    const image = await this.prisma.productImage.create({
+    const image = await this.prisma.client.productImage.create({
       data: {
         restaurantId,
         productId,
@@ -170,11 +170,11 @@ export class ProductsService {
   }
 
   async removeImage(restaurantId: string, imageId: string) {
-    const image = await this.prisma.productImage.findFirst({
+    const image = await this.prisma.client.productImage.findFirst({
       where: { id: imageId, restaurantId },
     });
     if (!image) throw errors.productNotFound();
-    await this.prisma.productImage.delete({ where: { id: image.id } });
+    await this.prisma.client.productImage.delete({ where: { id: image.id } });
     // Free the plan quota (best effort; no-op for URLs we did not store).
     await releaseAsset(this.prisma, this.storage, restaurantId, image.url);
     await this.invalidate(restaurantId);
@@ -184,11 +184,11 @@ export class ProductsService {
 
   async addVariant(restaurantId: string, productId: string, dto: CreateVariantDto) {
     await this.assertProduct(restaurantId, productId);
-    const max = await this.prisma.productVariant.aggregate({
+    const max = await this.prisma.client.productVariant.aggregate({
       where: { restaurantId, productId },
       _max: { sortOrder: true },
     });
-    const variant = await this.prisma.productVariant.create({
+    const variant = await this.prisma.client.productVariant.create({
       data: {
         restaurantId,
         productId,
@@ -204,11 +204,11 @@ export class ProductsService {
   }
 
   async updateVariant(restaurantId: string, variantId: string, dto: UpdateVariantDto) {
-    const existing = await this.prisma.productVariant.findFirst({
+    const existing = await this.prisma.client.productVariant.findFirst({
       where: { id: variantId, restaurantId },
     });
     if (!existing) throw errors.variantNotFound();
-    const updated = await this.prisma.productVariant.update({
+    const updated = await this.prisma.client.productVariant.update({
       where: { id: variantId },
       data: {
         ...(dto.name !== undefined ? { name: dto.name } : {}),
@@ -223,7 +223,7 @@ export class ProductsService {
   }
 
   async removeVariant(restaurantId: string, variantId: string) {
-    const deleted = await this.prisma.productVariant.deleteMany({
+    const deleted = await this.prisma.client.productVariant.deleteMany({
       where: { id: variantId, restaurantId },
     });
     if (deleted.count === 0) throw errors.variantNotFound();
@@ -234,11 +234,11 @@ export class ProductsService {
 
   async attachModifierGroup(restaurantId: string, productId: string, dto: AttachModifierGroupDto) {
     await this.assertProduct(restaurantId, productId);
-    const group = await this.prisma.modifierGroup.findUnique({
+    const group = await this.prisma.client.modifierGroup.findUnique({
       where: { id_restaurantId: { id: dto.groupId, restaurantId } },
     });
     if (!group) throw errors.modifierGroupNotFound();
-    const link = await this.prisma.productModifierGroup.upsert({
+    const link = await this.prisma.client.productModifierGroup.upsert({
       where: { productId_modifierGroupId: { productId, modifierGroupId: dto.groupId } },
       create: { productId, modifierGroupId: dto.groupId, restaurantId },
       update: {},
@@ -248,7 +248,7 @@ export class ProductsService {
   }
 
   async detachModifierGroup(restaurantId: string, productId: string, groupId: string) {
-    const deleted = await this.prisma.productModifierGroup.deleteMany({
+    const deleted = await this.prisma.client.productModifierGroup.deleteMany({
       where: { productId, modifierGroupId: groupId, restaurantId },
     });
     if (deleted.count === 0) throw errors.modifierGroupNotFound();

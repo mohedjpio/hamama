@@ -48,10 +48,10 @@ export class RestaurantsService {
       },
     });
     await this.prisma.withTenant(restaurant.id, async () => {
-      await this.prisma.restaurantMember.create({
+      await this.prisma.client.restaurantMember.create({
         data: { restaurantId: restaurant.id, userId: ownerId, role: RestaurantRole.OWNER },
       });
-      await this.prisma.restaurantSetting.create({ data: { restaurantId: restaurant.id } });
+      await this.prisma.client.restaurantSetting.create({ data: { restaurantId: restaurant.id } });
       await this.subscriptions.startTrial(restaurant.id);
     });
     return restaurant;
@@ -67,7 +67,7 @@ export class RestaurantsService {
   }
 
   async getById(restaurantId: string) {
-    const restaurant = await this.prisma.restaurant.findUnique({
+    const restaurant = await this.prisma.client.restaurant.findUnique({
       where: { id: restaurantId },
       include: { settings: true },
     });
@@ -76,13 +76,13 @@ export class RestaurantsService {
   }
 
   async updateSettings(restaurantId: string, dto: UpdateSettingsDto) {
-    const restaurant = await this.prisma.restaurant.findUnique({
+    const restaurant = await this.prisma.client.restaurant.findUnique({
       where: { id: restaurantId },
       include: { settings: true },
     });
     if (!restaurant) throw errors.restaurantNotFound();
     const previousLogo = restaurant.settings?.logoUrl ?? null;
-    const settings = await this.prisma.restaurantSetting.upsert({
+    const settings = await this.prisma.client.restaurantSetting.upsert({
       where: { restaurantId },
       create: {
         restaurantId,
@@ -107,7 +107,7 @@ export class RestaurantsService {
 
   async update(restaurantId: string, dto: UpdateRestaurantDto) {
     const existing = await this.getById(restaurantId);
-    const updated = await this.prisma.restaurant.update({
+    const updated = await this.prisma.client.restaurant.update({
       where: { id: restaurantId },
       data: {
         ...(dto.name !== undefined ? { name: dto.name } : {}),
@@ -127,16 +127,16 @@ export class RestaurantsService {
   /* ---------- Delivery zones ---------- */
 
   listDeliveryZones(restaurantId: string) {
-    return this.prisma.deliveryZone.findMany({
+    return this.prisma.client.deliveryZone.findMany({
       where: { restaurantId },
       orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
     });
   }
 
   async createDeliveryZone(restaurantId: string, dto: CreateDeliveryZoneDto) {
-    const restaurant = await this.prisma.restaurant.findUnique({ where: { id: restaurantId } });
+    const restaurant = await this.prisma.client.restaurant.findUnique({ where: { id: restaurantId } });
     if (!restaurant) throw errors.restaurantNotFound();
-    const zone = await this.prisma.deliveryZone.create({
+    const zone = await this.prisma.client.deliveryZone.create({
       data: {
         restaurantId,
         name: dto.name,
@@ -151,12 +151,12 @@ export class RestaurantsService {
   }
 
   async updateDeliveryZone(restaurantId: string, zoneId: string, dto: UpdateDeliveryZoneDto) {
-    const zone = await this.prisma.deliveryZone.findFirst({
+    const zone = await this.prisma.client.deliveryZone.findFirst({
       where: { id: zoneId, restaurantId },
       include: { restaurant: true },
     });
     if (!zone) throw errors.deliveryZoneNotFound();
-    const updated = await this.prisma.deliveryZone.update({
+    const updated = await this.prisma.client.deliveryZone.update({
       where: { id: zoneId },
       data: {
         ...(dto.name !== undefined ? { name: dto.name } : {}),
@@ -172,12 +172,12 @@ export class RestaurantsService {
   }
 
   async deleteDeliveryZone(restaurantId: string, zoneId: string) {
-    const zone = await this.prisma.deliveryZone.findFirst({
+    const zone = await this.prisma.client.deliveryZone.findFirst({
       where: { id: zoneId, restaurantId },
       include: { restaurant: true },
     });
     if (!zone) throw errors.deliveryZoneNotFound();
-    await this.prisma.deliveryZone.delete({ where: { id: zoneId } });
+    await this.prisma.client.deliveryZone.delete({ where: { id: zoneId } });
     await this.cache.invalidate(PUBLIC_MENU_KEY(zone.restaurant.slug));
   }
 }

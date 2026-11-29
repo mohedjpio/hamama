@@ -12,12 +12,12 @@ export class CategoriesService {
   ) {}
 
   private async invalidate(restaurantId: string): Promise<void> {
-    const r = await this.prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { slug: true } });
+    const r = await this.prisma.client.restaurant.findUnique({ where: { id: restaurantId }, select: { slug: true } });
     if (r) await this.cache.invalidate(PUBLIC_MENU_KEY(r.slug));
   }
 
   private async assertMenu(restaurantId: string, menuId: string) {
-    const menu = await this.prisma.menu.findUnique({
+    const menu = await this.prisma.client.menu.findUnique({
       where: { id_restaurantId: { id: menuId, restaurantId } },
     });
     if (!menu) throw errors.menuNotFound();
@@ -26,7 +26,7 @@ export class CategoriesService {
 
   async list(restaurantId: string, menuId: string) {
     await this.assertMenu(restaurantId, menuId);
-    return this.prisma.category.findMany({
+    return this.prisma.client.category.findMany({
       where: { restaurantId, menuId },
       include: { _count: { select: { products: true } } },
       orderBy: { sortOrder: 'asc' },
@@ -35,11 +35,11 @@ export class CategoriesService {
 
   async create(restaurantId: string, menuId: string, dto: CreateCategoryDto) {
     await this.assertMenu(restaurantId, menuId);
-    const max = await this.prisma.category.aggregate({
+    const max = await this.prisma.client.category.aggregate({
       where: { restaurantId, menuId },
       _max: { sortOrder: true },
     });
-    const category = await this.prisma.category.create({
+    const category = await this.prisma.client.category.create({
       data: {
         restaurantId,
         menuId,
@@ -54,7 +54,7 @@ export class CategoriesService {
   }
 
   async update(restaurantId: string, categoryId: string, dto: UpdateCategoryDto) {
-    const updated = await this.prisma.category.update({
+    const updated = await this.prisma.client.category.update({
       where: { id_restaurantId: { id: categoryId, restaurantId } },
       data: {
         ...(dto.name !== undefined ? { name: dto.name } : {}),
@@ -68,7 +68,7 @@ export class CategoriesService {
   }
 
   async remove(restaurantId: string, categoryId: string) {
-    await this.prisma.category.delete({
+    await this.prisma.client.category.delete({
       where: { id_restaurantId: { id: categoryId, restaurantId } },
     }).catch(() => { throw errors.categoryNotFound(); });
     await this.invalidate(restaurantId);
@@ -77,7 +77,7 @@ export class CategoriesService {
   /** Reorder categories inside one menu; every id must belong to it. */
   async reorder(restaurantId: string, menuId: string, dto: ReorderDto) {
     await this.assertMenu(restaurantId, menuId);
-    const count = await this.prisma.category.count({
+    const count = await this.prisma.client.category.count({
       where: { restaurantId, menuId, id: { in: dto.orderedIds } },
     });
     if (count !== dto.orderedIds.length) {
@@ -85,7 +85,7 @@ export class CategoriesService {
     }
     await this.prisma.$transaction(
       dto.orderedIds.map((id, index) =>
-        this.prisma.category.update({
+        this.prisma.client.category.update({
           where: { id_restaurantId: { id, restaurantId } },
           data: { sortOrder: index },
         }),

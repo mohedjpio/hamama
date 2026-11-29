@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import bcrypt from 'bcryptjs';
 import { randomBytes } from 'node:crypto';
+import { AdminPrismaService } from '../prisma/admin-prisma.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { AppConfig, APP_CONFIG } from '../config';
 import { errors } from '../common/errors';
@@ -22,6 +23,7 @@ export type LoginResult =
 export class AuthService {
   constructor(
     private readonly prisma: PrismaService,
+    private readonly adminDb: AdminPrismaService,
     private readonly tokens: TokenService,
     private readonly mailer: MailerService,
     private readonly cache: CacheService,
@@ -30,16 +32,16 @@ export class AuthService {
 
   /** Uniform 201 whether or not the email exists (no account enumeration). */
   async register(dto: RegisterDto): Promise<{ id: string; email: string; name: string }> {
-    const existing = await this.prisma.user.findUnique({ where: { email: dto.email } });
+    const existing = await this.prisma.client.user.findUnique({ where: { email: dto.email } });
     if (existing) {
       return { id: existing.id, email: existing.email, name: existing.name };
     }
     const passwordHash = await bcrypt.hash(dto.password, this.config.bcryptRounds);
-    const user = await this.prisma.user.create({
+    const user = await this.prisma.client.user.create({
       data: { email: dto.email, name: dto.name, passwordHash, locale: dto.locale ?? 'ar' },
     });
     const token = randomBytes(32).toString('hex');
-    await this.prisma.emailVerification.create({
+    await this.prisma.client.emailVerification.create({
       data: {
         userId: user.id,
         tokenHash: sha256(token),
@@ -56,14 +58,14 @@ export class AuthService {
   }
 
   async login(dto: LoginDto, meta: { userAgent?: string; ip?: string }): Promise<LoginResult> {
-    const user = await this.prisma.user.findUnique({ where: { email: dto.email } });
+    const user = await this.prisma.client.user.findUnique({ where: { email: dto.email } });
     if (!user) throw errors.invalidCredentials();
     const ok = await bcrypt.compare(dto.password, user.passwordHash);
     if (!ok) throw errors.invalidCredentials();
 
     // Platform admins with TOTP enabled must prove the second factor before
     // any session exists. The pending token identifies the user for one try.
-    const admin = await this.prisma.platformAdmin.findUnique({ where: { userId: user.id } });
+    const admin = await this.adminDb.platformAdmin.findUnique({ where: { userId: user.id } });
     if (admin?.totpEnabled && admin.totpSecret) {
       const twoFactorToken = randomBytes(24).toString('hex');
       await this.cache.set(TFA_KEY(twoFactorToken), user.id, TFA_TTL_MS);
@@ -76,7 +78,7 @@ export class AuthService {
   async loginTwoFactor(dto: TwoFactorLoginDto, meta: { userAgent?: string; ip?: string }) {
     const userId = await this.cache.get<string>(TFA_KEY(dto.twoFactorToken));
     if (!userId) throw errors.invalidCredentials();
-    const admin = await this.prisma.platformAdmin.findUnique({
+    const admin = await this.adminDb.platformAdmin.findUnique({
       where: { userId }, include: { user: true },
     });
     if (!admin?.totpEnabled || !admin.totpSecret) throw errors.invalidCredentials();
@@ -89,7 +91,7 @@ export class AuthService {
     user: { id: string; email: string; name: string },
     meta: { userAgent?: string; ip?: string },
   ): Promise<TokenPair & { user: { id: string; email: string; name: string } }> {
-    const session = await this.prisma.session.create({
+    const session = await this.prisma.client.session.create({
       data: { userId: user.id, userAgent: meta.userAgent, ip: meta.ip },
     });
     const pair = await this.issuePair(user.id, user.email, session.id);
@@ -100,7 +102,7 @@ export class AuthService {
     const decoded = this.tokens.verifyRefreshToken(refreshToken);
     if (!decoded) throw errors.refreshInvalid();
 
-    const stored = await this.prisma.refreshToken.findUnique({
+    const stored = await this.prisma.client.refreshToken.findUnique({
       where: { tokenHash: sha256(refreshToken) },
       include: { session: true },
     });
@@ -108,7 +110,7 @@ export class AuthService {
 
     if (stored.revokedAt || stored.session.revokedAt) {
       // Reuse of a rotated/revoked token: kill the whole family.
-      await this.prisma.session.update({
+      await this.prisma.client.session.update({
         where: { id: stored.sessionId },
         data: { revokedAt: new Date() },
       });
@@ -117,11 +119,11 @@ export class AuthService {
 
     const minted = this.tokens.mintRefreshToken(stored.sessionId);
     const [, created] = await this.prisma.$transaction([
-      this.prisma.refreshToken.update({
+      this.prisma.client.refreshToken.update({
         where: { id: stored.id },
         data: { revokedAt: new Date() },
       }),
-      this.prisma.refreshToken.create({
+      this.prisma.client.refreshToken.create({
         data: {
           sessionId: stored.sessionId,
           userId: stored.userId,
@@ -130,12 +132,12 @@ export class AuthService {
         },
       }),
     ]);
-    await this.prisma.refreshToken.update({
+    await this.prisma.client.refreshToken.update({
       where: { id: stored.id },
       data: { replacedById: created.id },
     });
 
-    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: stored.userId } });
+    const user = await this.prisma.client.user.findUniqueOrThrow({ where: { id: stored.userId } });
     return {
       accessToken: this.tokens.signAccessToken(user.id, user.email),
       refreshToken: minted.token,
@@ -145,15 +147,15 @@ export class AuthService {
   async logout(refreshToken: string): Promise<void> {
     const decoded = this.tokens.verifyRefreshToken(refreshToken);
     if (!decoded) return; // logout is idempotent
-    await this.prisma.session.updateMany({
+    await this.prisma.client.session.updateMany({
       where: { id: decoded.sid, revokedAt: null },
       data: { revokedAt: new Date() },
     });
   }
 
   async me(userId: string) {
-    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId } });
-    const memberships = await this.prisma.restaurantMember.findMany({
+    const user = await this.prisma.client.user.findUniqueOrThrow({ where: { id: userId } });
+    const memberships = await this.adminDb.restaurantMember.findMany({
       where: { userId },
       include: { restaurant: { select: { id: true, name: true, slug: true } } },
     });
@@ -175,26 +177,26 @@ export class AuthService {
   static readonly PASSWORD_EMAIL_MONTHLY_LIMIT = 10;
 
   async forgotPassword(email: string): Promise<void> {
-    const user = await this.prisma.user.findUnique({ where: { email } });
+    const user = await this.prisma.client.user.findUnique({ where: { email } });
     if (!user) return; // uniform 202 at the controller
     // Per-user monthly cap, persisted in DB (not memory): without it one
     // abusive caller could burn the email provider's monthly quota through
     // a single victim address. Unknown emails are never counted (no writes,
     // no enumeration signal in the normal path).
     const month = new Date().toISOString().slice(0, 7); // UTC YYYY-MM
-    await this.prisma.emailUsage.upsert({
+    await this.prisma.client.emailUsage.upsert({
       where: { userId_month: { userId: user.id, month } },
       create: { userId: user.id, month, count: 0 },
       update: {},
     });
     // Atomic claim of one slot: only increments while still under the cap.
-    const claimed = await this.prisma.emailUsage.updateMany({
+    const claimed = await this.prisma.client.emailUsage.updateMany({
       where: { userId: user.id, month, count: { lt: AuthService.PASSWORD_EMAIL_MONTHLY_LIMIT } },
       data: { count: { increment: 1 } },
     });
     if (claimed.count === 0) throw errors.emailMonthlyLimit();
     const token = randomBytes(32).toString('hex');
-    await this.prisma.passwordReset.create({
+    await this.prisma.client.passwordReset.create({
       data: {
         userId: user.id,
         tokenHash: sha256(token),
@@ -211,7 +213,7 @@ export class AuthService {
   }
 
   async resetPassword(token: string, newPassword: string): Promise<void> {
-    const record = await this.prisma.passwordReset.findUnique({
+    const record = await this.prisma.client.passwordReset.findUnique({
       where: { tokenHash: sha256(token) },
     });
     if (!record || record.usedAt || record.expiresAt < new Date()) {
@@ -219,29 +221,29 @@ export class AuthService {
     }
     const passwordHash = await bcrypt.hash(newPassword, this.config.bcryptRounds);
     await this.prisma.$transaction([
-      this.prisma.passwordReset.update({ where: { id: record.id }, data: { usedAt: new Date() } }),
-      this.prisma.user.update({ where: { id: record.userId }, data: { passwordHash } }),
+      this.prisma.client.passwordReset.update({ where: { id: record.id }, data: { usedAt: new Date() } }),
+      this.prisma.client.user.update({ where: { id: record.userId }, data: { passwordHash } }),
       // Kill every session: old refresh tokens die with the password.
-      this.prisma.session.updateMany({ where: { userId: record.userId, revokedAt: null }, data: { revokedAt: new Date() } }),
+      this.prisma.client.session.updateMany({ where: { userId: record.userId, revokedAt: null }, data: { revokedAt: new Date() } }),
     ]);
   }
 
   async verifyEmail(token: string): Promise<void> {
-    const record = await this.prisma.emailVerification.findUnique({
+    const record = await this.prisma.client.emailVerification.findUnique({
       where: { tokenHash: sha256(token) },
     });
     if (!record || record.usedAt || record.expiresAt < new Date()) {
       throw errors.tokenInvalid('EMAIL_VERIFICATION');
     }
     await this.prisma.$transaction([
-      this.prisma.emailVerification.update({ where: { id: record.id }, data: { usedAt: new Date() } }),
-      this.prisma.user.update({ where: { id: record.userId }, data: { emailVerifiedAt: new Date() } }),
+      this.prisma.client.emailVerification.update({ where: { id: record.id }, data: { usedAt: new Date() } }),
+      this.prisma.client.user.update({ where: { id: record.userId }, data: { emailVerifiedAt: new Date() } }),
     ]);
   }
 
   private async issuePair(userId: string, email: string, sessionId: string): Promise<TokenPair> {
     const minted = this.tokens.mintRefreshToken(sessionId);
-    await this.prisma.refreshToken.create({
+    await this.prisma.client.refreshToken.create({
       data: { sessionId, userId, tokenHash: minted.hash, expiresAt: minted.expiresAt },
     });
     return {

@@ -41,7 +41,7 @@ export class BillingController {
     @CurrentUser() user: AuthUser,
     @Body() dto: CheckoutDto,
   ) {
-    const fullUser = await this.prisma.user.findUniqueOrThrow({ where: { id: user.id } });
+    const fullUser = await this.prisma.client.user.findUniqueOrThrow({ where: { id: user.id } });
     return this.billing.createCheckout(m.restaurantId, fullUser, dto);
   }
 
@@ -58,7 +58,7 @@ export class BillingController {
   async renew(@CurrentMembership() m: MembershipInfo, @CurrentUser() user: AuthUser) {
     const sub = await this.subscriptions.current(m.restaurantId);
     if (!sub) return { error: 'no subscription' };
-    const fullUser = await this.prisma.user.findUniqueOrThrow({ where: { id: user.id } });
+    const fullUser = await this.prisma.client.user.findUniqueOrThrow({ where: { id: user.id } });
     return this.billing.createCheckout(m.restaurantId, fullUser, {
       planId: sub.planId,
       interval: sub.interval,

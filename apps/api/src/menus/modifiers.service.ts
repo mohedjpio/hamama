@@ -17,12 +17,12 @@ export class ModifiersService {
   ) {}
 
   private async invalidate(restaurantId: string): Promise<void> {
-    const r = await this.prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { slug: true } });
+    const r = await this.prisma.client.restaurant.findUnique({ where: { id: restaurantId }, select: { slug: true } });
     if (r) await this.cache.invalidate(PUBLIC_MENU_KEY(r.slug));
   }
 
   listGroups(restaurantId: string) {
-    return this.prisma.modifierGroup.findMany({
+    return this.prisma.client.modifierGroup.findMany({
       where: { restaurantId },
       include: { options: true },
       orderBy: { name: 'asc' },
@@ -33,7 +33,7 @@ export class ModifiersService {
     if (dto.minSelections > dto.maxSelections) {
       throw errors.badRequest('MODIFIER_RANGE_INVALID', 'minSelections cannot exceed maxSelections');
     }
-    const group = await this.prisma.modifierGroup.create({
+    const group = await this.prisma.client.modifierGroup.create({
       data: {
         restaurantId,
         name: dto.name,
@@ -49,7 +49,7 @@ export class ModifiersService {
   }
 
   async updateGroup(restaurantId: string, groupId: string, dto: UpdateModifierGroupDto) {
-    const existing = await this.prisma.modifierGroup.findUnique({
+    const existing = await this.prisma.client.modifierGroup.findUnique({
       where: { id_restaurantId: { id: groupId, restaurantId } },
     });
     if (!existing) throw errors.modifierGroupNotFound();
@@ -58,7 +58,7 @@ export class ModifiersService {
     if (min > max) {
       throw errors.badRequest('MODIFIER_RANGE_INVALID', 'minSelections cannot exceed maxSelections');
     }
-    const updated = await this.prisma.modifierGroup.update({
+    const updated = await this.prisma.client.modifierGroup.update({
       where: { id_restaurantId: { id: groupId, restaurantId } },
       data: {
         ...(dto.name !== undefined ? { name: dto.name } : {}),
@@ -74,18 +74,18 @@ export class ModifiersService {
   }
 
   async removeGroup(restaurantId: string, groupId: string) {
-    await this.prisma.modifierGroup.delete({
+    await this.prisma.client.modifierGroup.delete({
       where: { id_restaurantId: { id: groupId, restaurantId } },
     }).catch(() => { throw errors.modifierGroupNotFound(); });
     await this.invalidate(restaurantId);
   }
 
   async addOption(restaurantId: string, groupId: string, dto: CreateModifierOptionDto) {
-    const group = await this.prisma.modifierGroup.findUnique({
+    const group = await this.prisma.client.modifierGroup.findUnique({
       where: { id_restaurantId: { id: groupId, restaurantId } },
     });
     if (!group) throw errors.modifierGroupNotFound();
-    const option = await this.prisma.modifierOption.create({
+    const option = await this.prisma.client.modifierOption.create({
       data: {
         restaurantId,
         groupId,
@@ -100,11 +100,11 @@ export class ModifiersService {
   }
 
   async updateOption(restaurantId: string, optionId: string, dto: UpdateModifierOptionDto) {
-    const existing = await this.prisma.modifierOption.findFirst({
+    const existing = await this.prisma.client.modifierOption.findFirst({
       where: { id: optionId, restaurantId },
     });
     if (!existing) throw errors.modifierOptionNotFound();
-    const updated = await this.prisma.modifierOption.update({
+    const updated = await this.prisma.client.modifierOption.update({
       where: { id: optionId },
       data: {
         ...(dto.name !== undefined ? { name: dto.name } : {}),
@@ -119,7 +119,7 @@ export class ModifiersService {
   }
 
   async removeOption(restaurantId: string, optionId: string) {
-    const deleted = await this.prisma.modifierOption.deleteMany({
+    const deleted = await this.prisma.client.modifierOption.deleteMany({
       where: { id: optionId, restaurantId },
     });
     if (deleted.count === 0) throw errors.modifierOptionNotFound();

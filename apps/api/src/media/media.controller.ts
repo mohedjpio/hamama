@@ -54,7 +54,7 @@ export class MediaController {
       mimeType: file.mimetype,
       originalName: file.originalname,
     });
-    await this.prisma.mediaAsset.create({
+    await this.prisma.client.mediaAsset.create({
       data: {
         restaurantId: m.restaurantId,
         kind: assetKind,
@@ -80,13 +80,13 @@ export class MediaController {
     // Unreference first: no product image or logo may keep pointing at a file
     // that is about to disappear, then drop the asset and bust the cached
     // public menu so the change is visible immediately.
-    await this.prisma.productImage.deleteMany({ where: { restaurantId: m.restaurantId, url } });
-    await this.prisma.restaurantSetting.updateMany({
+    await this.prisma.client.productImage.deleteMany({ where: { restaurantId: m.restaurantId, url } });
+    await this.prisma.client.restaurantSetting.updateMany({
       where: { restaurantId: m.restaurantId, logoUrl: url },
       data: { logoUrl: null },
     });
     await releaseAsset(this.prisma, this.storage, m.restaurantId, url);
-    const restaurant = await this.prisma.restaurant.findUnique({
+    const restaurant = await this.prisma.client.restaurant.findUnique({
       where: { id: m.restaurantId }, select: { slug: true },
     });
     if (restaurant) await this.cache.invalidate(PUBLIC_MENU_KEY(restaurant.slug));

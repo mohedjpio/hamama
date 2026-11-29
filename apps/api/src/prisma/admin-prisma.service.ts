@@ -1,5 +1,5 @@
 import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
-import { PrismaClient } from '@prisma/client';
+import { Prisma, PrismaClient } from '@prisma/client';
 
 /**
  * Controlled bypass client: connects with DATABASE_URL (a superuser or a
@@ -18,8 +18,16 @@ import { PrismaClient } from '@prisma/client';
  */
 @Injectable()
 export class AdminPrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
+  private readonly proxiedSelf: AdminPrismaService;
+
   constructor() {
     super({ datasources: { db: { url: process.env.DATABASE_URL } } });
+    this.proxiedSelf = this;
+  }
+
+  /** Same call shape as PrismaService.client; no tenant routing here. */
+  get client(): Prisma.TransactionClient {
+return this.proxiedSelf as unknown as Prisma.TransactionClient;
   }
 
   async onModuleInit(): Promise<void> {
