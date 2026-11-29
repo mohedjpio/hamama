@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
 import { API_URL } from '../../lib/api';
-import { formatPrice } from '../../lib/format';
+import { formatPrice, formatPriceParts } from '../../lib/format';
 import { translate } from '../../lib/i18n';
 import type { PublicMenuData } from './MenuRenderer';
 
@@ -42,11 +42,18 @@ function t(lang: string, key: string): string {
 /** Small "+" affordance rendered inside each template's item layout. */
 export function AddButton({ p, ctx, onAdd }: { p: Product; ctx: { colors: Props['colors'] }; onAdd: (p: Product) => void }) {
   const needsConfig = p.variants.length > 0 || p.modifierGroups.length > 0;
+  const [added, setAdded] = useState(false);
   return (
     <button
       type="button"
       aria-label={needsConfig ? 'customize and add' : 'add to cart'}
-      onClick={(e) => { e.stopPropagation(); onAdd(p); }}
+      className={`ob-btn${added ? ' ob-added' : ''}`}
+      onClick={(e) => {
+        e.stopPropagation();
+        setAdded(true);
+        onAdd(p);
+        setTimeout(() => setAdded(false), 700);
+      }}
       style={{
         background: ctx.colors.accent, color: ctx.colors.bg, border: 'none', borderRadius: 999,
         minWidth: 34, height: 34, fontSize: '1.15rem', fontWeight: 800, cursor: 'pointer',
@@ -54,12 +61,25 @@ export function AddButton({ p, ctx, onAdd }: { p: Product; ctx: { colors: Props[
         flexShrink: 0,
       }}
     >
-      {needsConfig ? '＋・' : '＋'}
+      <span className="ob-content">{needsConfig ? '＋・' : '＋'}</span>
+      <span className="ob-check" aria-hidden>✓</span>
     </button>
   );
 }
 
 function linePrice(l: CartLine) { return l.unitPrice * l.quantity; }
+
+/** Price in its own pill: digits strong, currency small and apart (no misread). */
+function PriceChip({ value, currency, lang }: { value: number | string; currency: string; lang: string }) {
+  const { num, sym } = formatPriceParts(value, currency, lang);
+  return (
+    <span className="ob-price-chip">
+      <strong>{num}</strong>
+      {' '}
+      <small>{sym}</small>
+    </span>
+  );
+}
 
 export function OrderingLayer({ slug, lang, currency, isRtl, colors, children }: Props & { children: (openFor: (p: Product) => void) => React.ReactNode }) {
   const [cart, setCart] = useState<CartLine[]>([]);
@@ -107,6 +127,13 @@ export function OrderingLayer({ slug, lang, currency, isRtl, colors, children }:
 
   const count = cart.reduce((n, l) => n + l.quantity, 0);
   const total = cart.reduce((n, l) => n + linePrice(l), 0);
+  const [pop, setPop] = useState(false);
+  useEffect(() => {
+    if (count === 0) return;
+    setPop(true);
+    const id = setTimeout(() => setPop(false), 380);
+    return () => clearTimeout(id);
+  }, [count]);
 
   return (
     <>
@@ -122,6 +149,7 @@ export function OrderingLayer({ slug, lang, currency, isRtl, colors, children }:
         <button
           type="button"
           onClick={() => setDrawerOpen(true)}
+          className={pop ? 'ob-bar-pop' : undefined}
           style={{
             position: 'fixed', bottom: '1.1rem', insetInline: '1rem', margin: '0 auto', maxWidth: 480,
             background: colors.accent, color: colors.bg, border: 'none', borderRadius: 14,
@@ -131,7 +159,7 @@ export function OrderingLayer({ slug, lang, currency, isRtl, colors, children }:
           }}
         >
           <span>{t(lang, 'order.viewCart')} ({count})</span>
-          <span>{formatPrice(total, currency, lang)}</span>
+          <PriceChip value={total} currency={currency} lang={lang} />
         </button>
       )}
       {drawerOpen && (
@@ -179,7 +207,9 @@ function OptionsModal({ p, lang, currency, colors, onClose, onAdd }: {
     });
   };
 
+  const [confirmed, setConfirmed] = useState(false);
   const confirm = () => {
+    if (confirmed) return;
     for (const g of p.modifierGroups) {
       const n = (selected[g.id] ?? []).length;
       if (n < g.minSelections) { setError(`${name(g)}: ${t(lang, 'order.required')}`); return; }
@@ -187,13 +217,16 @@ function OptionsModal({ p, lang, currency, colors, onClose, onAdd }: {
     const mods = p.modifierGroups.flatMap((g) =>
       g.options.filter((o) => (selected[g.id] ?? []).includes(o.id))
         .map((o) => ({ id: o.id, label: `${name(g)}: ${name(o)}` })));
-    onAdd({
+    const line = {
       key: `${p.id}|${variantId ?? ''}|${mods.map((m) => m.id).sort().join(',')}`,
       productId: p.id, name: name(p),
       variantId, variantName: p.variants.find((v) => v.id === variantId)?.name,
       modifierOptionIds: mods.map((m) => m.id), modifiersSummary: mods.map((m) => m.label),
       unitPrice: unit, quantity: qty,
-    });
+    };
+    setConfirmed(true);
+    // let the morph play before the modal closes
+    setTimeout(() => onAdd(line), 420);
   };
 
   return (
@@ -253,11 +286,15 @@ function OptionsModal({ p, lang, currency, colors, onClose, onAdd }: {
             <strong>{qty}</strong>
             <button type="button" onClick={() => setQty((q) => Math.min(20, q + 1))} style={stepBtn}>+</button>
           </div>
-          <button type="button" onClick={confirm} style={{
+          <button type="button" onClick={confirm} className={`ob-btn${confirmed ? ' ob-added' : ''}`} style={{
             flex: 1, background: colors.accent, color: colors.bg, border: 'none', borderRadius: 10,
             padding: '0.7rem', fontWeight: 800, fontSize: '1rem', cursor: 'pointer',
           }}>
-            {t(lang, 'order.addToCart')} · {formatPrice(unit * qty, currency, lang)}
+            <span className="ob-content">
+              {t(lang, 'order.addToCart')}
+              <PriceChip value={unit * qty} currency={currency} lang={lang} />
+            </span>
+            <span className="ob-check" aria-hidden>✓</span>
           </button>
         </div>
       </div>

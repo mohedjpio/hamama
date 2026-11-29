@@ -406,3 +406,40 @@ body::after {
   .menu-lightbox, .menu-lightbox img { animation: none; }
   .menu-cat-chip { transition: none; }
 }
+
+/* ---------------- Ordering buttons (pill<->icon morph) ----------------
+   In the spirit of the delete-button micro-interaction the user shared:
+   on tap the content folds away, a check pops in with a spring, then the
+   button settles back. Transform/opacity only; no layout thrash. */
+.ob-btn { position: relative; transition: transform 0.18s var(--ease, ease); }
+.ob-btn:active { transform: scale(0.94); }
+.ob-content {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+  transition: opacity 0.22s ease, transform 0.32s var(--ease, ease);
+}
+.ob-check {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  opacity: 0; transform: scale(0.3) rotate(-30deg); pointer-events: none; font-weight: 900;
+}
+.ob-added { animation: ob-spring 0.5s var(--ease, ease); }
+.ob-added .ob-content { opacity: 0; transform: scale(0.5) rotate(-10deg); }
+.ob-added .ob-check { opacity: 1; animation: ob-check-pop 0.45s var(--ease, ease) both; }
+@keyframes ob-spring { 0% { transform: scale(1); } 35% { transform: scale(0.86); } 70% { transform: scale(1.06); } 100% { transform: scale(1); } }
+@keyframes ob-check-pop { 0% { transform: scale(0.3) rotate(-30deg); } 60% { transform: scale(1.15) rotate(4deg); } 100% { transform: scale(1) rotate(0); } }
+@keyframes ob-bar-pop { 0% { transform: scale(1); } 40% { transform: scale(1.045); } 100% { transform: scale(1); } }
+.ob-bar-pop { animation: ob-bar-pop 0.35s var(--ease, ease); }
+
+/* Price chip: own pill, digits strong, currency symbol smaller and apart,
+   so the price can never be misread as extra digits of the label. */
+.ob-price-chip {
+  display: inline-flex; align-items: baseline; gap: 0.32em;
+  background: rgba(255, 255, 255, 0.22); border-radius: 999px; padding: 0.08em 0.55em;
+}
+.ob-price-chip small { font-size: 0.72em; font-weight: 600; opacity: 0.85; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ob-btn, .ob-content, .ob-check { transition: none; }
+  .ob-added, .ob-added .ob-check, .ob-bar-pop { animation: none; }
+  .ob-added .ob-content { opacity: 0; transform: none; }
+  .ob-added .ob-check { opacity: 1; transform: none; }
+}

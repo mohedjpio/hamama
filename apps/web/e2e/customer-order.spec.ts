@@ -64,11 +64,17 @@ test.describe('customer ordering (real browser + real API + real DB)', () => {
     const modal = page.getByRole('dialog');
     await modal.getByText('كبير').click();
     await modal.getByText('جبنة زيادة').click();
-    // live unit price on the confirm button: 120 + 20 = 140 exactly
-    await expect(modal.locator('button', { hasText: 'أضف للطلب' })).toContainText('١٤٠ ج.م.');
+    // live unit price on the confirm button: 120 + 20 = 140 exactly,
+    // digits in their own chip, currency smaller and apart (no ١٤٠٠ misread)
+    const confirmBtn = modal.locator('button', { hasText: 'أضف للطلب' });
+    await expect(confirmBtn).toContainText('١٤٠ ج.م.');
+    await expect(confirmBtn.locator('.ob-price-chip strong')).toHaveText('١٤٠');
+    await expect(confirmBtn.locator('.ob-price-chip small')).toHaveText('ج.م.');
     await modal.locator('button', { hasText: '+' }).last().click(); // qty stepper up
-    await expect(modal.locator('button', { hasText: 'أضف للطلب' })).toContainText('٢٨٠ ج.م.');
-    await modal.locator('button', { hasText: 'أضف للطلب' }).click();
+    await expect(confirmBtn).toContainText('٢٨٠ ج.م.');
+    // tap morphs the button (label folds out, check pops in), then adds
+    await confirmBtn.click();
+    await expect(confirmBtn).toHaveClass(/ob-added/);
 
     // cart: 3 items, total 60 + 2*(120+20) = 340
     const drawer = page.getByRole('dialog');

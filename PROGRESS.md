@@ -442,3 +442,10 @@ works without it and nothing in this batch needed it.
 - Customer status is keyed by phone number alone (industry standard for
   COD menus, but anyone with the phone+number can read status/total).
 - Cart lives in localStorage only (no cross-device cart).
+
+## Order buttons: price chip + morph animation (2026-11-29, this commit)
+- Price separator fix: price now renders as a bounded pill (`.ob-price-chip`, strong digits + small currency) via `formatPriceParts()` (Intl formatToParts). No more bare "١٤٠ ج.م." adjacency that read as "١٤٠٠".
+- Add/confirm buttons morph pill->check (ob-spring, 700ms auto-revert); options confirm closes after 420ms so the morph is visible; cart bar pops on count change. All transform/opacity only; prefers-reduced-motion disables everything (instant states).
+- Inspired by the user's reference video (FB share/r/19YCPgwZp9): a delete-button micro-interaction where the label slides away, the button morphs to a circle icon and springs back.
+- Verified: web tsc 0, next build 0, full Playwright 25/25 (incl. new exact chip assertions '١٤٠' + 'ج.م.' and /ob-added/ class), API jest 153/153.
+- Honest gaps: morph timing tuned by eye from the reference video, not pixel-matched; video capture is webm->mp4 at 12s, minor encoder stutter not present live.
