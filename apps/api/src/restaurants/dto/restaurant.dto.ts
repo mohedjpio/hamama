@@ -1,4 +1,5 @@
-import { IsIn, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
+import { Type } from 'class-transformer';
+import { IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
 
 export class CreateRestaurantDto {
   @IsString()
@@ -106,4 +107,12 @@ export class UpdateSettingsDto {
   @IsString()
   @MaxLength(500)
   logoUrl?: string | null;
+
+  /** Base preparation time shown on the public menu. Pass null to clear. */
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(360)
+  prepMinutes?: number | null;
 }

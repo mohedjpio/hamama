@@ -52,9 +52,12 @@ export class PublicOrdersService {
   async create(slug: string, dto: CreateOrderDto, ip: string) {
     const restaurant = await this.onlineRestaurant(slug);
 
-    // Abuse limits: per-IP burst limit AND a per-phone cap on open orders,
-    // so one script or one prankster cannot bury the owner in fake orders.
-    const allowed = await this.rateLimit.allow(`order:${ip}`, 5, 10 * 60 * 1000);
+    // Abuse limits: a global per-IP flood cap, a per-restaurant burst limit,
+    // AND a per-phone cap on open orders, so one script or one prankster
+    // cannot bury an owner in fake orders.
+    const flood = await this.rateLimit.allow(`order:${ip}`, 20, 10 * 60 * 1000);
+    if (!flood) throw errors.tooMany();
+    const allowed = await this.rateLimit.allow(`order:${ip}:${restaurant.id}`, 5, 10 * 60 * 1000);
     if (!allowed) throw errors.tooMany();
 
     const phone = normalizePhone(dto.customerPhone);
@@ -147,6 +150,28 @@ export class PublicOrdersService {
       });
     }
 
+    // Delivery zones: when the restaurant defines active zones, a DELIVERY
+    // order must name one. The fee is added to the total and the zone's
+    // minimum order applies to the items subtotal. The zone name and fee are
+    // snapshotted on the order so later zone edits never rewrite history.
+    let deliveryFee = new Prisma.Decimal(0);
+    let deliveryZoneName: string | null = null;
+    if (dto.type === 'DELIVERY') {
+      const zones = await this.prisma.deliveryZone.findMany({
+        where: { restaurantId: restaurant.id, isActive: true },
+      });
+      if (zones.length > 0) {
+        if (!dto.deliveryZoneId) throw errors.deliveryZoneRequired();
+        const zone = zones.find((z) => z.id === dto.deliveryZoneId);
+        if (!zone) throw errors.deliveryZoneInvalid();
+        if (total.lessThan(zone.minOrder)) throw errors.minOrderNotMet(zone.minOrder.toString());
+        deliveryFee = zone.fee;
+        deliveryZoneName = zone.name;
+      }
+    }
+    const subtotal = total;
+    total = total.add(deliveryFee);
+
     // Per-restaurant sequential order number, allocated under a row lock so
     // concurrent orders never collide.
     const order = await this.prisma.$transaction(async (tx) => {
@@ -165,12 +190,14 @@ export class PublicOrdersService {
           customerPhone: phone,
           customerAddress: dto.customerAddress?.trim() ?? null,
           customerNotes: dto.customerNotes?.trim() || null,
-          subtotal: total,
+          subtotal,
+          deliveryFee,
+          deliveryZone: deliveryZoneName,
           total,
           currency: restaurant.currency,
           items: { create: itemCreates },
         },
-        select: { id: true, orderNumber: true, total: true, currency: true, createdAt: true },
+        select: { id: true, orderNumber: true, subtotal: true, deliveryFee: true, deliveryZone: true, total: true, currency: true, createdAt: true },
       });
     });
 
@@ -191,7 +218,11 @@ export class PublicOrdersService {
     });
 
     return {
+      id: order.id,
       orderNumber: order.orderNumber,
+      subtotal: order.subtotal,
+      deliveryFee: order.deliveryFee,
+      deliveryZone: order.deliveryZone,
       total: order.total,
       currency: order.currency,
       createdAt: order.createdAt,

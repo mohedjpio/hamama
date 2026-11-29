@@ -55,6 +55,11 @@ export class CreateOrderDto {
   @IsString()
   @Length(0, 500)
   customerNotes?: string;
+
+  // Required for DELIVERY when the restaurant has active zones; ignored for PICKUP.
+  @IsOptional()
+  @IsUUID()
+  deliveryZoneId?: string;
 }
 
 const ORDER_STATUSES: OrderStatus[] = ['NEW', 'CONFIRMED', 'PREPARING', 'READY', 'COMPLETED', 'CANCELLED'];

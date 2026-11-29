@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { RestaurantsController } from './restaurants.controller';
+import { DeliveryZonesController } from './delivery-zones.controller';
 import { RestaurantsService } from './restaurants.service';
 import { MembershipsController } from '../memberships/memberships.controller';
 import { MembershipsService } from '../memberships/memberships.service';
@@ -9,7 +10,7 @@ import { MediaModule } from '../media/media.module';
 
 @Module({
   imports: [MediaModule],
-  controllers: [RestaurantsController, MembershipsController],
+  controllers: [RestaurantsController, MembershipsController, DeliveryZonesController],
   providers: [RestaurantsService, MembershipsService, RestaurantGuard, PlatformAdminGuard],
 })
 export class RestaurantsModule {}

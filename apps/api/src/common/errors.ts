@@ -55,6 +55,14 @@ export const errors = {
     new ApiException(HttpStatus.NOT_FOUND, 'THEME_NOT_FOUND', 'Theme not found'),
   publicMenuNotFound: () =>
     new ApiException(HttpStatus.NOT_FOUND, 'PUBLIC_MENU_NOT_FOUND', 'No published menu for this restaurant'),
+  deliveryZoneNotFound: () =>
+    new ApiException(HttpStatus.NOT_FOUND, 'DELIVERY_ZONE_NOT_FOUND', 'Delivery zone not found'),
+  deliveryZoneRequired: () =>
+    new ApiException(HttpStatus.BAD_REQUEST, 'DELIVERY_ZONE_REQUIRED', 'A delivery zone is required for delivery orders'),
+  deliveryZoneInvalid: () =>
+    new ApiException(HttpStatus.BAD_REQUEST, 'DELIVERY_ZONE_INVALID', 'The selected delivery zone is not available'),
+  minOrderNotMet: (min: string) =>
+    new ApiException(HttpStatus.BAD_REQUEST, 'MIN_ORDER_NOT_MET', 'The order subtotal is below the minimum for this delivery zone', { min }),
   forbiddenSubscription: (code: string, message: string) =>
     new ApiException(HttpStatus.FORBIDDEN, code, message),
   paymentFailed: (code: string, message: string) =>

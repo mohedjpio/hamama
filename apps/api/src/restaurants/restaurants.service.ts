@@ -8,6 +8,7 @@ import { releaseAsset } from '../media/assets.util';
 import { errors } from '../common/errors';
 import { deriveSlug, isReservedSlug, isValidSlug } from './slug.util';
 import { CreateRestaurantDto, UpdateRestaurantDto, UpdateSettingsDto } from './dto/restaurant.dto';
+import { CreateDeliveryZoneDto, UpdateDeliveryZoneDto } from './dto/delivery-zones.dto';
 
 @Injectable()
 export class RestaurantsService {
@@ -82,6 +83,7 @@ export class RestaurantsService {
         ...(dto.phone !== undefined ? { phone: dto.phone } : {}),
         ...(dto.address !== undefined ? { address: dto.address } : {}),
         ...(dto.logoUrl !== undefined ? { logoUrl: dto.logoUrl } : {}),
+        ...(dto.prepMinutes !== undefined ? { prepMinutes: dto.prepMinutes } : {}),
       },
     });
     // A replaced/removed logo frees its quota and its stored file.
@@ -109,5 +111,62 @@ export class RestaurantsService {
     });
     await this.cache.invalidate(PUBLIC_MENU_KEY(existing.slug));
     return updated;
+  }
+
+  /* ---------- Delivery zones ---------- */
+
+  listDeliveryZones(restaurantId: string) {
+    return this.prisma.deliveryZone.findMany({
+      where: { restaurantId },
+      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+    });
+  }
+
+  async createDeliveryZone(restaurantId: string, dto: CreateDeliveryZoneDto) {
+    const restaurant = await this.prisma.restaurant.findUnique({ where: { id: restaurantId } });
+    if (!restaurant) throw errors.restaurantNotFound();
+    const zone = await this.prisma.deliveryZone.create({
+      data: {
+        restaurantId,
+        name: dto.name,
+        fee: dto.fee,
+        minOrder: dto.minOrder ?? 0,
+        etaMinutes: dto.etaMinutes,
+        sortOrder: dto.sortOrder ?? 0,
+      },
+    });
+    await this.cache.invalidate(PUBLIC_MENU_KEY(restaurant.slug));
+    return zone;
+  }
+
+  async updateDeliveryZone(restaurantId: string, zoneId: string, dto: UpdateDeliveryZoneDto) {
+    const zone = await this.prisma.deliveryZone.findFirst({
+      where: { id: zoneId, restaurantId },
+      include: { restaurant: true },
+    });
+    if (!zone) throw errors.deliveryZoneNotFound();
+    const updated = await this.prisma.deliveryZone.update({
+      where: { id: zoneId },
+      data: {
+        ...(dto.name !== undefined ? { name: dto.name } : {}),
+        ...(dto.fee !== undefined ? { fee: dto.fee } : {}),
+        ...(dto.minOrder !== undefined ? { minOrder: dto.minOrder } : {}),
+        ...(dto.etaMinutes !== undefined ? { etaMinutes: dto.etaMinutes } : {}),
+        ...(dto.sortOrder !== undefined ? { sortOrder: dto.sortOrder } : {}),
+        ...(dto.isActive !== undefined ? { isActive: dto.isActive } : {}),
+      },
+    });
+    await this.cache.invalidate(PUBLIC_MENU_KEY(zone.restaurant.slug));
+    return updated;
+  }
+
+  async deleteDeliveryZone(restaurantId: string, zoneId: string) {
+    const zone = await this.prisma.deliveryZone.findFirst({
+      where: { id: zoneId, restaurantId },
+      include: { restaurant: true },
+    });
+    if (!zone) throw errors.deliveryZoneNotFound();
+    await this.prisma.deliveryZone.delete({ where: { id: zoneId } });
+    await this.cache.invalidate(PUBLIC_MENU_KEY(zone.restaurant.slug));
   }
 }

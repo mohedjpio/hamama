@@ -512,3 +512,13 @@ works without it and nothing in this batch needed it.
 - One stale assertion: admin-console.spec counted 14 chart bars in the analytics card; the second chart doubled the match. Scoped the locator to the first chart.
 - Tests actually run: jest e2e 100/100 (new: owner order stats end-to-end incl. cancelled-order exclusion + 401, platform-stats totals/series/top-restaurants + 403/401), jest unit 58/58, Playwright full 40/40 (3 new dashboards specs: owner sections with real orders, superadmin page, non-admin rejection). Screenshots dash-1/dash-2 inspected on the reseeded demo (5 real orders in mixed statuses).
 - Honest gaps: revenue is GMV at menu prices, no payment status (online payment still to come); peak hours are UTC until restaurants get a timezone; platform revenue spans restaurants in one currency only by assumption (EGP today; multi-currency would need per-currency totals); top-restaurants list includes test restaurants in dev data.
+
+## Batch 4 — delivery zones, fees, prep time (2026-11-29)
+- DeliveryZone model (name/fee/minOrder/etaMinutes/sortOrder/isActive) + owner CRUD at /restaurants/:id/delivery-zones (MANAGER for writes, STAFF read), 404 on cross-tenant access.
+- Order.deliveryFee + Order.deliveryZone snapshot; RestaurantSetting.prepMinutes (settings PATCH accepts it, null clears).
+- Public menu payload exposes active zones + prepMinutes; cache invalidated on zone/settings changes (e2e-verified).
+- Order pricing: DELIVERY requires a zone when zones exist (DELIVERY_ZONE_REQUIRED/INVALID), fee added to total, minOrder enforced on subtotal (MIN_ORDER_NOT_MET + details.min), zone name/fee snapshotted; PICKUP unchanged; no zones = old behavior.
+- Rate limit split: global per-IP flood cap 20/10min + per-restaurant burst 5/10min (was a single per-IP 5/10min that collided across test suites sharing one IP).
+- Web: public checkout zone picker with per-zone fee/eta, fee row in totals, min-order gate (warning + disabled submit), prep-time chip on menu header; owner dashboard delivery card (prep time + zone add/hide/delete); owner orders page shows zone name + fee line; customer gets fee/zone in the placed-order response. ar/en/fr.
+- Tests: 9 new jest e2e (delivery-zones.e2e-spec.ts), 3 new Playwright (delivery-zones.spec.ts). Full suite: jest 167/167, Playwright 43/43.
+- Known: zone list rows reuse the form label for min order ("حد أدنى للطلب (اختياري): 100") — cosmetic.

@@ -25,6 +25,7 @@ interface OrderItem {
 interface Order {
   id: string; orderNumber: number; status: Status; type: 'DELIVERY' | 'PICKUP';
   customerName: string; customerPhone: string; customerAddress: string | null; customerNotes: string | null;
+  subtotal: string; deliveryFee: string; deliveryZone: string | null;
   total: string; currency: string; createdAt: string; items: OrderItem[];
 }
 
@@ -212,7 +213,7 @@ export default function OrdersPage() {
                   <strong style={{ fontSize: '1.15rem' }}>#{o.orderNumber}</strong>
                   <span style={{ fontSize: '0.8rem', opacity: 0.6 }}>{ago(o.createdAt, t)}</span>
                   <span style={{ fontSize: '0.8rem', background: '#00000010', borderRadius: 6, padding: '0.1rem 0.5rem' }}>
-                    {t(o.type === 'DELIVERY' ? 'orders.delivery' : 'orders.pickup')}
+                    {t(o.type === 'DELIVERY' ? 'orders.delivery' : 'orders.pickup')}{o.deliveryZone ? ` · ${o.deliveryZone}` : ''}
                   </span>
                 </div>
                 <span style={{ color: STATUS_COLORS[o.status], fontWeight: 800, fontSize: '0.85rem' }}>
@@ -248,7 +249,14 @@ export default function OrdersPage() {
               </ul>
 
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.7rem', gap: '0.6rem', flexWrap: 'wrap' }}>
-                <strong>{t('orders.total')}: {formatPrice(o.total, o.currency, locale)}</strong>
+                <div>
+                  {o.type === 'DELIVERY' && Number(o.deliveryFee) > 0 && (
+                    <p style={{ margin: 0, fontSize: '0.78rem', opacity: 0.65 }}>
+                      {t('orders.deliveryFee')}: {formatPrice(o.deliveryFee, o.currency, locale)}
+                    </p>
+                  )}
+                  <strong>{t('orders.total')}: {formatPrice(o.total, o.currency, locale)}</strong>
+                </div>
                 <div style={{ display: 'flex', gap: '0.4rem' }}>
                   {NEXT_ACTIONS[o.status].map((a) => (
                     <button key={a.to} type="button" disabled={busyId === o.id} onClick={() => void act(o, a.to)} style={{

@@ -26,7 +26,8 @@ export class PublicMenuService {
 
     const restaurant = await this.prisma.restaurant.findUnique({
       where: { slug },
-      select: { id: true, name: true, nameEn: true, nameFr: true, description: true, descriptionEn: true, descriptionFr: true, slug: true, currency: true, locale: true, settings: true },
+      select: { id: true, name: true, nameEn: true, nameFr: true, description: true, descriptionEn: true, descriptionFr: true, slug: true, currency: true, locale: true, settings: true,
+        deliveryZones: { where: { isActive: true }, orderBy: [{ sortOrder: 'asc' as const }, { createdAt: 'asc' as const }], select: { id: true, name: true, fee: true, minOrder: true, etaMinutes: true } } },
     });
     if (!restaurant) throw errors.publicMenuNotFound();
 
@@ -80,6 +81,14 @@ export class PublicMenuService {
         locale: restaurant.locale,
         phone: restaurant.settings?.phone ?? null,
         logoUrl: restaurant.settings?.logoUrl ?? null,
+        prepMinutes: restaurant.settings?.prepMinutes ?? null,
+        deliveryZones: restaurant.deliveryZones.map((z) => ({
+          id: z.id,
+          name: z.name,
+          fee: String(z.fee),
+          minOrder: String(z.minOrder),
+          etaMinutes: z.etaMinutes,
+        })),
       },
       menu: {
         id: menu.id,

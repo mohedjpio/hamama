@@ -7,6 +7,7 @@ import { formatPrice } from '../../../../lib/format';
 import { MENU_TEMPLATES, getTemplate } from '../../../../lib/templates';
 import { TemplatePreview } from '../../../../components/menu-templates/TemplatePreview';
 import ProductOptionsEditor from '../../../../components/builder/ProductOptionsEditor';
+import DeliveryCard from '../../../../components/builder/DeliveryCard';
 import { useI18n } from '../../../../components/I18n';
 import SpotArt from '../../../../components/SpotArt';
 
@@ -20,7 +21,7 @@ interface Product { id: string; name: string; nameEn?: string | null; nameFr?: s
 interface Restaurant {
   id: string; name: string; nameEn?: string | null; nameFr?: string | null;
   description?: string | null; descriptionEn?: string | null; descriptionFr?: string | null;
-  slug: string; currency?: string; settings: { logoUrl: string | null } | null;
+  slug: string; currency?: string; settings: { logoUrl: string | null; prepMinutes: number | null } | null;
 }
 interface Usage { usedBytes: number; quotaBytes: number | null; }
 
@@ -496,6 +497,13 @@ export default function MenuBuilderPage() {
             )}
           </div>
         </section>
+
+        <DeliveryCard
+          restaurantId={restaurantId}
+          token={token}
+          prepMinutes={restaurant?.settings?.prepMinutes ?? null}
+          onPrepSaved={(minutes) => setRestaurant((r) => r ? { ...r, settings: { ...(r.settings ?? { logoUrl: null, prepMinutes: null }), prepMinutes: minutes } } : r)}
+        />
 
         {menuId && restaurant && (
           <section className="card" style={{ marginTop: "1.25rem" }}>

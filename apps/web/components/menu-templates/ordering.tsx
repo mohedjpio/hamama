@@ -19,12 +19,17 @@ export interface CartLine {
   quantity: number;
 }
 
+export interface DeliveryZoneInfo {
+  id: string; name: string; fee: string; minOrder: string; etaMinutes: number | null;
+}
+
 interface Props {
   slug: string;
   lang: string;
   currency: string;
   isRtl: boolean;
   colors: { bg: string; fg: string; card: string; accent: string };
+  delivery?: { prepMinutes?: number | null; zones?: DeliveryZoneInfo[] };
 }
 
 export interface OrderingCtx {
@@ -110,7 +115,7 @@ function PriceChip({ value, currency, lang }: { value: number | string; currency
   );
 }
 
-export function OrderingLayer({ slug, lang, currency, isRtl, colors, children }: Props & { children: (openFor: (p: Product) => void) => React.ReactNode }) {
+export function OrderingLayer({ slug, lang, currency, isRtl, colors, delivery, children }: Props & { children: (openFor: (p: Product) => void) => React.ReactNode }) {
   const [cart, setCart] = useState<CartLine[]>([]);
   const [configuring, setConfiguring] = useState<Product | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -194,7 +199,7 @@ export function OrderingLayer({ slug, lang, currency, isRtl, colors, children }:
       {drawerOpen && (
         <CartDrawer
           slug={slug} cart={cart} setCart={setCart} lang={lang} currency={currency}
-          isRtl={isRtl} colors={colors} onClose={() => setDrawerOpen(false)}
+          isRtl={isRtl} colors={colors} delivery={delivery} onClose={() => setDrawerOpen(false)}
         />
       )}
       <LastOrderChip slug={slug} lang={lang} colors={colors} />
@@ -362,10 +367,13 @@ const stepBtn: React.CSSProperties = { background: 'none', border: 'none', fontS
 
 /* ---------------- Cart drawer + checkout ---------------- */
 
-function CartDrawer({ slug, cart, setCart, lang, currency, isRtl, colors, onClose }: {
+function CartDrawer({ slug, cart, setCart, lang, currency, isRtl, colors, delivery, onClose }: {
   slug: string; cart: CartLine[]; setCart: (c: CartLine[]) => void;
-  lang: string; currency: string; isRtl: boolean; colors: Props['colors']; onClose: () => void;
+  lang: string; currency: string; isRtl: boolean; colors: Props['colors'];
+  delivery?: Props['delivery']; onClose: () => void;
 }) {
+  const zones = delivery?.zones ?? [];
+  const [zoneId, setZoneId] = useState('');
   const [step, setStep] = useState<'cart' | 'checkout' | 'done'>('cart');
   const [form, setForm] = useState({ name: '', phone: '', type: 'DELIVERY' as 'DELIVERY' | 'PICKUP', address: '', notes: '' });
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -374,6 +382,10 @@ function CartDrawer({ slug, cart, setCart, lang, currency, isRtl, colors, onClos
   const [placed, setPlaced] = useState<{ orderNumber: number; total: string } | null>(null);
 
   const total = cart.reduce((n, l) => n + linePrice(l), 0);
+  const selectedZone = zones.find((z) => z.id === zoneId);
+  const deliveryFee = form.type === 'DELIVERY' && selectedZone ? Number(selectedZone.fee) : 0;
+  const grandTotal = total + deliveryFee;
+  const minOrderShort = selectedZone && total < Number(selectedZone.minOrder) ? Number(selectedZone.minOrder) : 0;
 
   const setQty = (key: string, qty: number) => {
     if (qty <= 0) { setCart(cart.filter((l) => l.key !== key)); return; }
@@ -386,6 +398,7 @@ function CartDrawer({ slug, cart, setCart, lang, currency, isRtl, colors, onClos
     const digits = form.phone.replace(/\D/g, '');
     if (digits.length < 8 || digits.length > 15) e.phone = t(lang, 'order.errPhone');
     if (form.type === 'DELIVERY' && form.address.trim().length < 5) e.address = t(lang, 'order.errAddress');
+    if (form.type === 'DELIVERY' && zones.length > 0 && !zoneId) e.zone = t(lang, 'order.errZone');
     setErrors(e);
     return Object.keys(e).length === 0;
   };
@@ -408,10 +421,18 @@ function CartDrawer({ slug, cart, setCart, lang, currency, isRtl, colors, onClos
           customerPhone: form.phone.trim(),
           customerAddress: form.type === 'DELIVERY' ? form.address.trim() : undefined,
           customerNotes: form.notes.trim() || undefined,
+          ...(form.type === 'DELIVERY' && zoneId ? { deliveryZoneId: zoneId } : {}),
         }),
       });
       if (res.status === 429) { setSubmitError(t(lang, 'order.rateLimited')); return; }
-      if (!res.ok) { setSubmitError(t(lang, 'order.failed')); return; }
+      if (!res.ok) {
+        let code = '';
+        try { code = (await res.json())?.code ?? ''; } catch { /* ignore */ }
+        if (code === 'MIN_ORDER_NOT_MET') setSubmitError(t(lang, 'order.minOrder'));
+        else if (code === 'DELIVERY_ZONE_REQUIRED' || code === 'DELIVERY_ZONE_INVALID') setSubmitError(t(lang, 'order.errZone'));
+        else setSubmitError(t(lang, 'order.failed'));
+        return;
+      }
       const body = await res.json();
       setPlaced(body);
       try {
@@ -504,14 +525,44 @@ function CartDrawer({ slug, cart, setCart, lang, currency, isRtl, colors, onClos
             {input('name', t(lang, 'order.name'), { required: true })}
             {input('phone', t(lang, 'order.phone'), { required: true, dir: 'ltr' })}
             {form.type === 'DELIVERY' && input('address', t(lang, 'order.address'), { required: true, textarea: true })}
+            {form.type === 'DELIVERY' && zones.length > 0 && (
+              <div style={{ marginTop: '0.7rem' }}>
+                <span style={{ fontSize: '0.85rem', fontWeight: 600 }}>{t(lang, 'order.zone')} *</span>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', marginTop: '0.4rem' }}>
+                  {zones.map((z) => (
+                    <button key={z.id} type="button" onClick={() => setZoneId(z.id)} style={{
+                      display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem',
+                      padding: '0.55rem 0.7rem', borderRadius: 10, cursor: 'pointer', fontWeight: 600,
+                      border: `2px solid ${zoneId === z.id ? colors.accent : colors.fg + '33'}`,
+                      background: zoneId === z.id ? `${colors.accent}14` : 'transparent', color: colors.fg,
+                    }}>
+                      <span>{z.name}{z.etaMinutes ? <span style={{ fontWeight: 400, fontSize: '0.78rem', opacity: 0.6 }}> · ~{z.etaMinutes} {t(lang, 'orders.minutesAgo')}</span> : null}</span>
+                      <span style={{ color: colors.accent }}>{Number(z.fee) === 0 ? t(lang, 'order.free') : formatPrice(Number(z.fee), currency, lang)}</span>
+                    </button>
+                  ))}
+                </div>
+                {errors.zone && <span role="alert" style={{ color: '#c0392b', fontSize: '0.78rem' }}>{errors.zone}</span>}
+                {minOrderShort > 0 && (
+                  <p role="alert" style={{ color: '#c0392b', fontSize: '0.8rem', marginTop: '0.35rem' }}>
+                    {t(lang, 'order.minOrder')} {formatPrice(minOrderShort, currency, lang)}
+                  </p>
+                )}
+              </div>
+            )}
             {input('notes', t(lang, 'order.notes'), { textarea: true })}
             <p style={{ fontSize: '0.8rem', opacity: 0.6, marginTop: '0.7rem' }}>{t(lang, 'order.payOnDelivery')}</p>
             {submitError && <p role="alert" style={{ color: '#c0392b', fontSize: '0.85rem', marginTop: '0.5rem' }}>{submitError}</p>}
+            {deliveryFee > 0 && (
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.88rem', marginTop: '0.7rem', opacity: 0.85 }}>
+                <span>{t(lang, 'order.deliveryFee')}{selectedZone ? ` (${selectedZone.name})` : ''}</span>
+                <span>{formatPrice(deliveryFee, currency, lang)}</span>
+              </div>
+            )}
             <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, marginTop: '0.9rem' }}>
               <span>{t(lang, 'order.total')}</span>
-              <span style={{ color: colors.accent }}>{formatPrice(total, currency, lang)}</span>
+              <span style={{ color: colors.accent }}>{formatPrice(grandTotal, currency, lang)}</span>
             </div>
-            <button type="button" disabled={submitting} onClick={submit} style={{ ...primaryBtn(colors), opacity: submitting ? 0.6 : 1 }}>
+            <button type="button" disabled={submitting || minOrderShort > 0} onClick={submit} style={{ ...primaryBtn(colors), opacity: (submitting || minOrderShort > 0) ? 0.6 : 1 }}>
               {submitting ? t(lang, 'order.placing') : t(lang, 'order.placeOrder')}
             </button>
           </>

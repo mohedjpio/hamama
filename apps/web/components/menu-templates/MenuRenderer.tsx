@@ -13,6 +13,8 @@ export interface PublicMenuData {
     name: string; nameEn?: string | null; nameFr?: string | null;
     description?: string | null; descriptionEn?: string | null; descriptionFr?: string | null;
     slug: string; currency: string; locale: string; logoUrl: string | null;
+    prepMinutes?: number | null;
+    deliveryZones?: Array<{ id: string; name: string; fee: string; minOrder: string; etaMinutes: number | null }>;
   };
   menu: {
     name: string; nameEn?: string | null; nameFr?: string | null;
@@ -748,7 +750,8 @@ export function MenuRenderer({ data, tpl, colors, lang, preview }: {
   }, []);
 
   return (
-    <OrderingLayer slug={restaurant.slug} lang={effectiveLang} currency={restaurant.currency} isRtl={isRtl} colors={colors}>
+    <OrderingLayer slug={restaurant.slug} lang={effectiveLang} currency={restaurant.currency} isRtl={isRtl} colors={colors}
+      delivery={{ prepMinutes: restaurant.prepMinutes ?? null, zones: restaurant.deliveryZones ?? [] }}>
       {(openFor) => {
         const ctx: Ctx = { ...baseCtx, onAdd: (p) => { if (!preview) reportRef.current('product_view', { productId: p.id }); openFor(p); } };
         return (
@@ -791,6 +794,11 @@ export function MenuRenderer({ data, tpl, colors, lang, preview }: {
           <p style={{ color: colors.accent, fontWeight: 700, marginTop: '0.35rem' }}>
             {pickName(menu.name, menu.nameEn, menu.nameFr, effectiveLang)}
           </p>
+          {restaurant.prepMinutes ? (
+            <p style={{ fontSize: '0.8rem', opacity: 0.75, marginTop: '0.3rem' }}>
+              ⏱ {translate(effectiveLang === 'en' ? 'en' : effectiveLang === 'fr' ? 'fr' : 'ar', 'order.prepTime')} ~{restaurant.prepMinutes} {translate(effectiveLang === 'en' ? 'en' : effectiveLang === 'fr' ? 'fr' : 'ar', 'orders.minutesAgo')}
+            </p>
+          ) : null}
           <div style={{ marginTop: '0.7rem' }}>
             <MenuLanguageToggle current={effectiveLang} />
           </div>

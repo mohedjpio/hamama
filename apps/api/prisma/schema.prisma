@@ -124,6 +124,7 @@ model Restaurant {
 
   members    RestaurantMember[]
   settings   RestaurantSetting?
+  deliveryZones DeliveryZone[]
   domains    RestaurantDomain[]
   branches   Branch[]
   menus      Menu[]
@@ -175,7 +176,23 @@ model RestaurantSetting {
   address      String?
   logoUrl      String?
   socialLinks  Json?
+  prepMinutes  Int?    // shown on the public menu; base estimate before delivery
   updatedAt    DateTime @updatedAt @db.Timestamptz
+}
+
+model DeliveryZone {
+  id           String   @id @default(uuid()) @db.Uuid
+  restaurantId String   @db.Uuid
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  name         String
+  fee          Decimal  @db.Decimal(12, 2)
+  minOrder     Decimal  @default(0) @db.Decimal(12, 2)
+  etaMinutes   Int?
+  sortOrder    Int      @default(0)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now()) @db.Timestamptz
+
+  @@index([restaurantId])
 }
 
 model RestaurantDomain {
@@ -605,6 +622,8 @@ model Order {
   customerAddress String?
   customerNotes   String?
   subtotal     Decimal  @db.Decimal(12, 2)
+  deliveryFee  Decimal  @default(0) @db.Decimal(12, 2)
+  deliveryZone String?  // snapshot of the zone name at order time
   total        Decimal  @db.Decimal(12, 2)
   currency     String   @db.Char(3)
   createdAt    DateTime @default(now()) @db.Timestamptz
