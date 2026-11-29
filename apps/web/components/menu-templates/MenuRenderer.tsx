@@ -38,6 +38,8 @@ type Category = PublicMenuData['menu']['categories'][number];
 
 interface Ctx {
   onAdd?: (p: Product) => void;
+  /** Dashboard picker thumbnail: non-interactive, auto-advances the slider. */
+  preview?: boolean;
   tpl: MenuTemplate;
   isRtl: boolean;
   lang: string;
@@ -506,8 +508,31 @@ function OrbitCategory({ c, ctx }: { c: Category; ctx: Ctx }) {
 function SliderCategory({ c, ctx }: { c: Category; ctx: Ctx }) {
   const n = c.products.length;
   const [active, setActive] = useState(0);
+  const [inView, setInView] = useState(false);
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const dragX = useRef<number | null>(null);
   const dragged = useRef(false);
+
+  // Dashboard picker thumbnail: slide on its own so the owner sees the
+  // motion. Only in preview, only in view, never with reduced motion.
+  useEffect(() => {
+    if (!ctx.preview) return;
+    const el = rootRef.current;
+    if (!el) return;
+    const obs = new IntersectionObserver((es) => es.forEach((e) => setInView(e.isIntersecting)), { threshold: 0.3 });
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, [ctx.preview]);
+  useEffect(() => {
+    if (!ctx.preview || n < 2 || !inView) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const id = setInterval(() => {
+      if (document.hidden) return;
+      setActive((a) => (a + 1 >= n ? 0 : a + 1));
+    }, 3000);
+    return () => clearInterval(id);
+  }, [ctx.preview, n, inView]);
+
   if (n === 0) return null;
   const go = (i: number) => setActive(Math.max(0, Math.min(n - 1, i)));
 
@@ -525,7 +550,7 @@ function SliderCategory({ c, ctx }: { c: Category; ctx: Ctx }) {
   const catName = pickName(c.name, c.nameEn, c.nameFr, ctx.lang);
   const ghost = (idx: number) => mediaUrl(c.products[idx]?.images[0]?.url);
   return (
-    <div>
+    <div ref={rootRef}>
       <div role="region" aria-roledescription="carousel" aria-label={catName}
         style={{ overflowX: 'clip', borderRadius: ctx.tpl.radius, touchAction: 'pan-y' }}
         onPointerDown={onPointerDown} onPointerUp={onPointerUp}
@@ -669,17 +694,19 @@ function LiquidCatNav({ categories, colors, lang }: {
   );
 }
 
-export function MenuRenderer({ data, tpl, colors, lang }: {
+export function MenuRenderer({ data, tpl, colors, lang, preview }: {
   data: PublicMenuData;
   tpl: MenuTemplate;
   colors: { bg: string; fg: string; card: string; accent: string };
   /** Display language chosen by the customer (?lang=) or the restaurant default. */
   lang?: string;
+  /** Non-interactive dashboard thumbnail; carousels auto-advance so owners see motion. */
+  preview?: boolean;
 }) {
   const { restaurant, menu } = data;
   const effectiveLang = lang === 'en' || lang === 'fr' ? lang : lang === 'ar' ? 'ar' : restaurant.locale;
   const isRtl = effectiveLang === 'ar';
-  const baseCtx: Ctx = { tpl, isRtl, lang: effectiveLang, currency: restaurant.currency, locale: effectiveLang, colors };
+  const baseCtx: Ctx = { tpl, isRtl, lang: effectiveLang, currency: restaurant.currency, locale: effectiveLang, colors, preview };
   const logo = mediaUrl(restaurant.logoUrl);
   const ornate = tpl.header === 'ornate';
 

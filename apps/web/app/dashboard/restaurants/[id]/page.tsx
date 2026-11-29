@@ -5,6 +5,7 @@ import Nav from '../../../../components/Nav';
 import { API_URL, apiFetch, mediaUrl } from '../../../../lib/api';
 import { formatPrice } from '../../../../lib/format';
 import { MENU_TEMPLATES, getTemplate } from '../../../../lib/templates';
+import { TemplatePreview } from '../../../../components/menu-templates/TemplatePreview';
 import { useI18n } from '../../../../components/I18n';
 import SpotArt from '../../../../components/SpotArt';
 
@@ -483,7 +484,7 @@ export default function MenuBuilderPage() {
           <section className="card" style={{ marginTop: "1.25rem" }}>
             <h2 style={{ fontSize: '1.1rem', marginBottom: '0.75rem' }}>{t('builder.design')}</h2>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(110px, 1fr))', gap: '0.5rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))', gap: '0.6rem' }}>
               {MENU_TEMPLATES.map((tpl) => (
                 <button key={tpl.id} onClick={() => setDesign({ ...design, template: tpl.id })}
                   style={{
@@ -491,12 +492,7 @@ export default function MenuBuilderPage() {
                     borderRadius: 10, padding: '0.5rem', cursor: 'pointer', textAlign: 'center',
                     background: tpl.bg, color: tpl.fg,
                   }}>
-                  <span style={{ display: 'block', height: 34, borderRadius: 6, background: tpl.card, border: `1px solid ${tpl.accent}55`, marginBottom: 6, position: 'relative', overflow: 'hidden' }}>
-                    <span style={{ position: 'absolute', insetInlineStart: 6, top: 6, width: '55%', height: 5, borderRadius: 3, background: tpl.fg, opacity: 0.75 }} />
-                    <span style={{ position: 'absolute', insetInlineEnd: 6, top: 6, width: 14, height: 5, borderRadius: 3, background: tpl.accent }} />
-                    <span style={{ position: 'absolute', insetInlineStart: 6, top: 16, width: '70%', height: 4, borderRadius: 2, background: tpl.fg, opacity: 0.3 }} />
-                    <span style={{ position: 'absolute', insetInlineStart: 6, top: 24, width: '40%', height: 4, borderRadius: 2, background: tpl.fg, opacity: 0.3 }} />
-                  </span>
+                  <TemplatePreview tpl={tpl} lang={locale} />
                   <span style={{ fontSize: '0.82rem', fontWeight: 700 }}>{locale === 'en' ? tpl.nameEn : locale === 'fr' ? (tpl.nameFr ?? tpl.nameEn) : tpl.nameAr}</span>
                 </button>
               ))}

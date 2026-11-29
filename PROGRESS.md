@@ -478,3 +478,9 @@ works without it and nothing in this batch needed it.
 - Colors come from the template color system, not the recordings.
 - Tests: Playwright 29/29 (4 new), jest unit 58/58, jest e2e 96/96.
 - Gaps: slider ghost photos only show for products that have photos; per-slide pastel backgrounds are one accent tint, not a different colour per slide; no mobile-device touch test (mouse/drag only); recordings are 2 short clips so easing curves are approximated.
+
+## Template preview strip + real demo photos
+- Dashboard picker: each template card now shows a LIVE preview (the real MenuRenderer with sample data, scaled down, inert + aria-hidden) instead of the abstract bars. Orbit rotates and the slider auto-advances (preview-only, in-view, not with reduced motion).
+- Demo menu: 14 real food photos from Wikimedia Commons (CC BY / CC BY-SA / CC0, see docs/demo-photo-credits.md), placeholder tiles removed. scripts/seed-demo-photos.sh re-attaches after a reseed.
+- Tests: Playwright full run 30 passed + 2 failed in the new preview spec (test bugs: wrong sample product assertion, missing scroll-into-view). Fixed test-side only, re-ran preview spec: 3/3 passed. No app code changed after the full run. Jest unit 58/58 and e2e 96/96 from earlier this session (no API change since).
+- Gaps: preview uses sample data with letter tiles, not the owner's own products; entrance animations of 11 live menus play on page load (one-time); only Chromium tested.
