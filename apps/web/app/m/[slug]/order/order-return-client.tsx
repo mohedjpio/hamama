@@ -70,11 +70,16 @@ export function OrderReturnClient({ slug, colors, radius, restaurantName, logoUr
       position: 'relative', minHeight: '100vh', background: colors.bg, color: colors.fg,
       overflow: 'hidden', fontFamily: 'system-ui, -apple-system, sans-serif',
     }}>
-      <div aria-hidden style={{ position: 'absolute', inset: 0, color: colors.accent, pointerEvents: 'none' }}>
+      <div aria-hidden className="ort-decor" style={{ position: 'absolute', inset: 0, color: colors.accent, pointerEvents: 'none' }}>
         <SoulBackdrop variant="section" />
       </div>
 
       <style>{`
+        /* keep backdrop decor clear of the title area on narrow screens */
+        @media (max-width: 560px) {
+          .ort-decor .soul-shape:first-child { display: none; }
+          .ort-decor .soul-shape:nth-child(3) { top: 46%; }
+        }
         @media (prefers-reduced-motion: no-preference) {
           .ort-rise { animation: ort-rise 480ms cubic-bezier(.22,1,.36,1) both; }
           .ort-rise-1 { animation-delay: 60ms; }
