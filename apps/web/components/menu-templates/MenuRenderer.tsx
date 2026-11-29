@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { formatPrice } from '../../lib/format';
-import { mediaUrl } from '../../lib/api';
+import { API_URL, mediaUrl } from '../../lib/api';
 import type { MenuTemplate } from '../../lib/templates';
 import { translate } from '../../lib/i18n';
 import MenuLanguageToggle from '../MenuLanguageToggle';
@@ -710,10 +710,47 @@ export function MenuRenderer({ data, tpl, colors, lang, preview }: {
   const logo = mediaUrl(restaurant.logoUrl);
   const ornate = tpl.header === 'ornate';
 
+  // Tell analytics this menu was opened (or scanned via QR), which products
+  // customers tap, and which categories scroll into view. One page-load event
+  // plus interaction events; a daily-rotating anonymous visitor key, never an
+  // identity. Dashboard previews (preview=true) never send events. Failures
+  // are swallowed: analytics must never break the menu.
+  const reportRef = useRef<(type: string, extra?: Record<string, string>) => void>(() => {});
+  reportRef.current = (type, extra) => {
+    try {
+      const day = new Date().toISOString().slice(0, 10);
+      let vk = localStorage.getItem('menusaas_vk') ?? '';
+      if (!vk.startsWith(day)) {
+        vk = `${day}:${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`;
+        localStorage.setItem('menusaas_vk', vk);
+      }
+      const deviceType = window.matchMedia('(max-width: 700px)').matches ? 'mobile' : 'desktop';
+      void fetch(`${API_URL}/public/menus/${restaurant.slug}/events`, {
+        method: 'POST', headers: { 'content-type': 'application/json' }, keepalive: true,
+        body: JSON.stringify({ type, visitorKey: vk, deviceType, ...extra }),
+      }).catch(() => {});
+    } catch { /* analytics must never break the menu */ }
+  };
+  useEffect(() => {
+    if (preview) return;
+    const type = new URLSearchParams(window.location.search).get('ref') === 'qr' ? 'qr_scan' : 'view';
+    reportRef.current(type);
+    // category views: a category counts when its section scrolls into view
+    const seen = new Set<string>();
+    const obs = new IntersectionObserver((es) => es.forEach((e) => {
+      if (!e.isIntersecting) return;
+      const id = e.target.id.replace(/^cat-/, '');
+      if (id && !seen.has(id)) { seen.add(id); reportRef.current('category_view', { categoryId: id }); }
+    }), { threshold: 0.25 });
+    document.querySelectorAll('[id^="cat-"]').forEach((el) => obs.observe(el));
+    return () => obs.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   return (
     <OrderingLayer slug={restaurant.slug} lang={effectiveLang} currency={restaurant.currency} isRtl={isRtl} colors={colors}>
       {(openFor) => {
-        const ctx: Ctx = { ...baseCtx, onAdd: openFor };
+        const ctx: Ctx = { ...baseCtx, onAdd: (p) => { if (!preview) reportRef.current('product_view', { productId: p.id }); openFor(p); } };
         return (
     <div dir={isRtl ? 'rtl' : 'ltr'} lang={effectiveLang} className={`menu-motif menu-soul ${MOTIF[tpl.id] ?? ''}`} style={{
       background: colors.bg, color: colors.fg, minHeight: '100vh',

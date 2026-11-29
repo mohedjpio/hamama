@@ -65,5 +65,9 @@ export default async function PublicMenuPage({
   // Customer's display language: ?lang=ar|en|fr wins, else restaurant default.
   const lang = first(sp.lang);
 
-  return <MenuRenderer data={data} tpl={tpl} colors={colors} lang={lang} />;
+  // Design-override params mean this render is the builder's live preview
+  // iframe, not a customer: analytics events stay off (and carousels can
+  // auto-advance so the owner sees the motion).
+  const isPreview = ['template', 'backgroundColor', 'textColor', 'cardColor', 'primaryColor'].some((k) => sp[k] !== undefined);
+  return <MenuRenderer data={data} tpl={tpl} colors={colors} lang={lang} preview={isPreview} />;
 }

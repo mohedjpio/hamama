@@ -6,6 +6,7 @@ import { API_URL, apiFetch, mediaUrl } from '../../../../lib/api';
 import { formatPrice } from '../../../../lib/format';
 import { MENU_TEMPLATES, getTemplate } from '../../../../lib/templates';
 import { TemplatePreview } from '../../../../components/menu-templates/TemplatePreview';
+import ProductOptionsEditor from '../../../../components/builder/ProductOptionsEditor';
 import { useI18n } from '../../../../components/I18n';
 import SpotArt from '../../../../components/SpotArt';
 
@@ -13,7 +14,9 @@ interface Menu { id: string; name: string; nameEn?: string | null; nameFr?: stri
 interface MenuDetail extends Menu { themeId: string | null; theme: { id: string; settings: Record<string, string> } | null; }
 interface Category { id: string; name: string; nameEn?: string | null; nameFr?: string | null; sortOrder: number; isActive: boolean; }
 interface ProductImage { id: string; url: string; }
-interface Product { id: string; name: string; nameEn?: string | null; nameFr?: string | null; basePrice: string; isAvailable: boolean; images: ProductImage[]; }
+interface Product { id: string; name: string; nameEn?: string | null; nameFr?: string | null; basePrice: string; isAvailable: boolean; images: ProductImage[];
+  variants: { id: string; name: string; price: string }[];
+  modifierGroups: { group: { id: string; name: string; minSelections: number; maxSelections: number; options: { id: string; name: string; priceAdjustment: string }[] } }[]; }
 interface Restaurant {
   id: string; name: string; nameEn?: string | null; nameFr?: string | null;
   description?: string | null; descriptionEn?: string | null; descriptionFr?: string | null;
@@ -34,6 +37,7 @@ export default function MenuBuilderPage() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [categoryId, setCategoryId] = useState('');
   const [products, setProducts] = useState<Product[]>([]);
+  const [optionsFor, setOptionsFor] = useState<string | null>(null);
   const [newMenu, setNewMenu] = useState('');
   const [info, setInfo] = useState({ name: '', nameEn: '', nameFr: '', description: '', descriptionEn: '', descriptionFr: '' });
   const [infoMsg, setInfoMsg] = useState('');
@@ -308,9 +312,14 @@ export default function MenuBuilderPage() {
       <main className="container">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.8rem', flexWrap: 'wrap' }}>
           <h1>{t('builder.title')}</h1>
-          <a href={`/dashboard/restaurants/${restaurantId}/orders`} className="btn btn-primary" style={{ textDecoration: 'none' }}>
-            {t('orders.openOrders')}
-          </a>
+          <div style={{ display: 'flex', gap: '0.5rem' }}>
+            <a href={`/dashboard/restaurants/${restaurantId}/analytics`} className="btn btn-ghost" style={{ textDecoration: 'none' }}>
+              {t('builder.analytics')}
+            </a>
+            <a href={`/dashboard/restaurants/${restaurantId}/orders`} className="btn btn-primary" style={{ textDecoration: 'none' }}>
+              {t('orders.openOrders')}
+            </a>
+          </div>
         </div>
         {!restaurant && (
           <p className="muted" style={{ marginTop: '1.25rem' }}>
@@ -424,7 +433,15 @@ export default function MenuBuilderPage() {
                       disabled={uploadingFor === p.id || p.images.length >= 3}>
                       {uploadingFor === p.id ? t('builder.uploading') : t('builder.addPhoto')}
                     </button>
+                    <button onClick={() => setOptionsFor(optionsFor === p.id ? null : p.id)} className="btn btn-ghost"
+                      aria-expanded={optionsFor === p.id} style={{ padding: '0.35rem 0.8rem', fontSize: '0.9rem' }}>
+                      {t('builder.options')} {p.variants.length + p.modifierGroups.length > 0 && `(${p.variants.length + p.modifierGroups.length})`}
+                    </button>
                   </div>
+                  {optionsFor === p.id && (
+                    <ProductOptionsEditor restaurantId={restaurantId} product={p} token={token} locale={locale}
+                      onChanged={() => void loadProducts()} />
+                  )}
                   {p.images.length > 0 && (
                     <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.5rem', flexWrap: 'wrap' }}>
                       {p.images.map((img) => (

@@ -145,10 +145,10 @@ Paymob:
   Re-run `npm audit` at every release; advisories appear over time.
 - Jest runs in ESM mode (Nest 12 ships ESM-only). The API itself is
   compiled to CJS and runs on Node >= 22.12 (require(esm)). Pin Node 22+.
-- The mailer is a dev log transport (src/auth/mailer.service.ts). A real
-  provider (Resend, SES, ...) must plug in behind the same 2-method
-  interface before real signups can verify email. This is the top
-  launch blocker.
+- The mailer is wired for Resend (src/auth/mailer.service.ts): set
+  RESEND_API_KEY and MAIL_FROM for real sends; with no key it falls back to
+  the dev log transport. The remaining blocker is account-level: a verified
+  sending domain in the owner's Resend account.
 - Paymob live keys require their launch review; sandbox until approved.
 - Single-box load numbers are in PERFORMANCE.md; re-measure on production
   hardware before announcing capacity.

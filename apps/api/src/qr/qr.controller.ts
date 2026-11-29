@@ -12,7 +12,7 @@ import { errors } from '../common/errors';
 export class QrController {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** QR code pointing at the public menu URL: {PUBLIC_WEB_BASE_URL}/m/{slug}. */
+  /** QR code pointing at the public menu URL: {PUBLIC_WEB_BASE_URL}/m/{slug}?ref=qr (ref marks QR scans for analytics). */
   @Get()
   @RestaurantRoles(RestaurantRole.STAFF)
   async qr(
@@ -27,7 +27,7 @@ export class QrController {
     if (!restaurant) throw errors.restaurantNotFound();
 
     const base = (process.env.PUBLIC_WEB_BASE_URL ?? 'http://localhost:3000').replace(/\/$/, '');
-    const url = `${base}/m/${restaurant.slug}`;
+    const url = `${base}/m/${restaurant.slug}?ref=qr`;
 
     if (format === 'svg') {
       const svg = await QRCode.toString(url, { type: 'svg', margin: 2 });

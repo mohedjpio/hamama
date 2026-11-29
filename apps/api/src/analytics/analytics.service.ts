@@ -91,22 +91,44 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
     }
 
     for (const [restaurantId, list] of byRestaurant) {
-      const menuViews = list.filter((e) => e.type === 'view').length;
-      const qrScans = list.filter((e) => e.type === 'qr_scan').length;
-      const visitors = new Set(list.filter((e) => e.visitorKey).map((e) => e.visitorKey));
-      const topProducts = topN(list.filter((e) => e.type === 'product_view' && e.productId).map((e) => e.productId as string));
-      const topCategories = topN(list.filter((e) => e.type === 'category_view' && e.categoryId).map((e) => e.categoryId as string));
-      await this.prisma.dailyAnalytics.upsert({
-        where: { restaurantId_date: { restaurantId, date: start } },
-        update: { menuViews, qrScans, uniqueVisitors: visitors.size, topProducts: topProducts as unknown as Prisma.InputJsonValue, topCategories: topCategories as unknown as Prisma.InputJsonValue },
-        create: { restaurantId, date: start, menuViews, qrScans, uniqueVisitors: visitors.size, topProducts: topProducts as unknown as Prisma.InputJsonValue, topCategories: topCategories as unknown as Prisma.InputJsonValue },
-      });
+      await this.rollupRestaurant(restaurantId, start, list);
     }
     return { restaurants: byRestaurant.size };
   }
 
+  /** Roll up one restaurant's raw events into its DailyAnalytics row for a day. */
+  private async rollupRestaurant(
+    restaurantId: string,
+    start: Date,
+    list: { type: string; productId: string | null; categoryId: string | null; visitorKey: string | null }[],
+  ): Promise<void> {
+    const menuViews = list.filter((e) => e.type === 'view').length;
+    const qrScans = list.filter((e) => e.type === 'qr_scan').length;
+    const visitors = new Set(list.filter((e) => e.visitorKey).map((e) => e.visitorKey));
+    const topProducts = topN(list.filter((e) => e.type === 'product_view' && e.productId).map((e) => e.productId as string));
+    const topCategories = topN(list.filter((e) => e.type === 'category_view' && e.categoryId).map((e) => e.categoryId as string));
+    await this.prisma.dailyAnalytics.upsert({
+      where: { restaurantId_date: { restaurantId, date: start } },
+      update: { menuViews, qrScans, uniqueVisitors: visitors.size, topProducts: topProducts as unknown as Prisma.InputJsonValue, topCategories: topCategories as unknown as Prisma.InputJsonValue },
+      create: { restaurantId, date: start, menuViews, qrScans, uniqueVisitors: visitors.size, topProducts: topProducts as unknown as Prisma.InputJsonValue, topCategories: topCategories as unknown as Prisma.InputJsonValue },
+    });
+  }
+
+  /** Dashboards read right after events land; roll up just this restaurant's
+   *  today first so the owner is never looking at hour-old zeros. Idempotent. */
+  private async rollupTodayFor(restaurantId: string): Promise<void> {
+    const now = new Date();
+    const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+    const events = await this.prisma.menuEvent.findMany({
+      where: { restaurantId, occurredAt: { gte: start } },
+      select: { type: true, productId: true, categoryId: true, visitorKey: true },
+    });
+    await this.rollupRestaurant(restaurantId, start, events);
+  }
+
   /** Dashboard overview: per-day series + totals for the last `days` days. */
   async overview(restaurantId: string, days: number) {
+    await this.rollupTodayFor(restaurantId);
     const since = new Date(Date.now() - days * 24 * 3600 * 1000);
     const rows = await this.prisma.dailyAnalytics.findMany({
       where: { restaurantId, date: { gte: since } },
@@ -138,6 +160,7 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
   }
 
   private async popular(restaurantId: string, days: number, field: 'topProducts' | 'topCategories', kind: 'product' | 'category') {
+    await this.rollupTodayFor(restaurantId);
     const since = new Date(Date.now() - days * 24 * 3600 * 1000);
     const rows = await this.prisma.dailyAnalytics.findMany({
       where: { restaurantId, date: { gte: since } },
