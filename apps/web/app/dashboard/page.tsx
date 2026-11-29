@@ -61,7 +61,7 @@ export default function DashboardPage() {
             <div className="empty" style={{ gridColumn: '1 / -1' }}><SpotArt kind="plate" /><br />{t('dashboard.empty')}</div>
           )}
           {(memberships ?? []).map((m) => (
-            <a key={m.restaurant.id} href={`/dashboard/restaurants/${m.restaurant.id}`}
+            <a key={m.restaurant.id} href={`/dashboard/restaurants/${m.restaurant.id}/overview`}
               className="card" style={{ textDecoration: 'none', color: 'inherit', display: 'block' }}>
               <h3>{m.restaurant.name}</h3>
               <p className="muted small" style={{ marginTop: '0.4rem' }} dir="ltr">/m/{m.restaurant.slug}</p>

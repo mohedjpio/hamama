@@ -162,7 +162,7 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
     const orders = await this.prisma.order.findMany({
       where: { restaurantId, createdAt: { gte: since } },
       select: {
-        status: true, type: true, total: true, createdAt: true,
+        status: true, type: true, total: true, createdAt: true, customerPhone: true,
         items: { select: { productName: true, quantity: true, lineTotal: true } },
       },
     });
@@ -196,6 +196,13 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
       series.push({ date: d, orders: cur.orders, revenue: round(cur.revenue) });
     }
 
+    const perPhone = new Map<string, number>();
+    for (const o of counted) perPhone.set(o.customerPhone, (perPhone.get(o.customerPhone) ?? 0) + 1);
+    const customers = {
+      unique: perPhone.size,
+      returning: [...perPhone.values()].filter((c) => c > 1).length,
+    };
+
     const byProduct = new Map<string, { name: string; quantity: number; revenue: number }>();
     for (const o of counted) {
       for (const it of o.items) {
@@ -224,6 +231,7 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
       peakHoursUtc: peak.map((count, hour) => ({ hour, count })),
       series,
       topProducts,
+      customers,
     };
   }
 

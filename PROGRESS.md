@@ -543,3 +543,22 @@ works without it and nothing in this batch needed it.
 - Customer tracking is polling (15 s), not push/WebSocket.
 - One courier per order (no courier history).
 - WhatsApp link uses `wa.me/<digits>` with the number as the owner typed it — no country-code normalization.
+
+## Batch 6 — Dribbble-style dashboards (owner overview + superadmin) (2026-11-29)
+
+**User asks:** owner dashboard redesigned in the Dribbble reference style (sidebar nav, header search + profile, KPI stat cards, revenue bar chart, donut performance chart, recent orders, customers block, reports), real data only, keeping Arabic RTL + ar/en/fr + all existing features/tests + the site color system. Superadmin dashboard in the same language.
+
+### What exists
+- **Owner overview** at `/dashboard/restaurants/[id]/overview` with a new `OwnerShell` (inline-start sidebar: لوحة التحكم/الطلبات/المنيو/التحليلات + مطاعمي/معاينة المنيو, flips right in RTL, off-canvas with burger on mobile) and header (live search over recent orders by number/name/phone + restaurant chip). Widgets: 4 KPI cards (orders, revenue, avg order, menu views) with honest delta badges vs the previous half-period (no fake ↑100% on a zero baseline); revenue-per-day bar chart; status-breakdown SVG donut with center total + legend; "النهاردة" accent card (today's orders/completed/pending); آخر التقارير card linking to the full analytics report; عملاؤك card (unique + returning customers, new/returning bar); أحدث الطلبات list with status chips. 7/30-day range switch. Empty state when no data. /dashboard restaurant cards now land here.
+- **Superadmin /admin** restyled into the same shell (sidebar with section anchors, KPI cards for restaurants/users/orders/revenue/subscription states). All existing sections, tables, selects and the 14-bucket charts kept — admin-console e2e untouched and green.
+- **API**: `analytics/orders` now returns `customers: { unique, returning }` (distinct customer phones in window; returning = more than one order).
+
+### Tests (real output)
+- Jest **171/171** (27 suites) — analytics e2e extended with customers assertions (unique 2, returning 1).
+- Playwright **11/11** on the dashboard-related specs: new owner-overview suite (2), dashboards (3), admin-console (4), order-tracking (2). Web rebuilt before the run (Playwright uses `next start`).
+- Evidence: b6-owner-overview.png (desktop RTL), b6-owner-overview-mobile.png (390px), b6-admin-dashboard.png, b6-owner-dashboard.mp4 (login → overview → search filter → 7-day switch).
+
+### Known limits
+- Deltas compare the window's two halves; a zero previous half shows "—" instead of a percentage.
+- Recent-orders search covers the latest 50 orders.
+- The owner shell is adopted by the overview page only; builder/orders/analytics pages still use the top Nav (planned follow-up).

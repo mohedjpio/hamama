@@ -219,21 +219,46 @@ export default function AdminPage() {
   }
   if (!overview) return <main className="container">{t('common.loading')}</main>;
 
-  return (
-    <>
-      <Nav />
-      <main className="container" style={{ display: 'grid', gap: '2rem' }}>
-        <h1>{t('admin.title')}</h1>
+  const adminLinks: { href: string; label: string }[] = [
+    { href: '#stats', label: t('admin.title') },
+    { href: '#restaurants', label: t('admin.restaurantsList') },
+    { href: '#coupons', label: t('admin.coupons') },
+    { href: '#users', label: t('admin.usersList') },
+    { href: '#analytics', label: t('admin.analytics') },
+    { href: '#admins', label: t('admin.admins') },
+    { href: '#audit', label: t('admin.auditLog') },
+  ];
 
-        <section className="grid-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }}>
-          <div className="card"><div className="muted small">{t('admin.restaurants')}</div><div style={{ fontSize: '1.8rem', fontWeight: 800 }}>{overview.restaurants}</div></div>
-          <div className="card"><div className="muted small">{t('admin.users')}</div><div style={{ fontSize: '1.8rem', fontWeight: 800 }}>{overview.users}</div></div>
+  return (
+    <div className="oshell">
+      <aside className="oside oside-strip">
+        <a href="/admin" className="oside-brand">
+          <span className="oside-logo" aria-hidden="true">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2 3 7v6c0 5 4 8 9 9 5-1 9-4 9-9V7l-9-5z" /></svg>
+          </span>
+          <span>{t('nav.brand')}</span>
+        </a>
+        <nav className="oside-nav" aria-label={t('admin.title')}>
+          <p className="oside-section">{t('owner.sectionMenu')}</p>
+          {adminLinks.map((l) => <a key={l.href} href={l.href} className="oside-link">{l.label}</a>)}
+          <p className="oside-section">{t('owner.sectionAccount')}</p>
+          <a href="/dashboard" className="oside-link">{t('owner.navRestaurants')}</a>
+        </nav>
+      </aside>
+      <main className="omain ocontent" style={{ display: 'grid', gap: '1.4rem', alignContent: 'start' }}>
+        <h1 style={{ margin: '0.6rem 0 0' }}>{t('admin.title')}</h1>
+
+        <section id="stats" className="kpi-grid">
+          <div className="kpi"><div className="kpi-value">{overview.restaurants}</div><div className="kpi-label">{t('admin.restaurants')}</div></div>
+          <div className="kpi"><div className="kpi-value">{overview.users}</div><div className="kpi-label">{t('admin.users')}</div></div>
+          {platform && <div className="kpi"><div className="kpi-value">{platform.totals.orders}</div><div className="kpi-label">{t('admin.totalOrders')}</div></div>}
+          {platform && <div className="kpi"><div className="kpi-value">{formatPrice(platform.totals.revenue, 'EGP', locale)}</div><div className="kpi-label">{t('admin.totalRevenue')}</div></div>}
           {Object.entries(overview.subscriptionsByStatus).map(([status, count]) => (
-            <div key={status} className="card"><div className="muted small">{subStatusKeys[status] ? t(subStatusKeys[status]) : status}</div><div style={{ fontSize: '1.8rem', fontWeight: 800 }}>{count}</div></div>
+            <div key={status} className="kpi"><div className="kpi-value">{count}</div><div className="kpi-label">{subStatusKeys[status] ? t(subStatusKeys[status]) : status}</div></div>
           ))}
         </section>
 
-        <section className="card">
+        <section id="restaurants" className="card">
           <h2 style={{ marginBottom: '1rem' }}>{t('admin.restaurantsList')}</h2>
           <form onSubmit={(e) => { e.preventDefault(); void load(query); }} style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem' }}>
             <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('admin.searchPlaceholder')}
@@ -272,7 +297,7 @@ export default function AdminPage() {
           </table>
         </section>
 
-        <section className="card">
+        <section id="coupons" className="card">
           <h2 style={{ marginBottom: '1rem' }}>{t('admin.coupons')}</h2>
           <form onSubmit={createCoupon} style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem', flexWrap: 'wrap' }}>
             <input value={couponForm.code} onChange={(e) => setCouponForm({ ...couponForm, code: e.target.value })}
@@ -295,7 +320,7 @@ export default function AdminPage() {
           </ul>
         </section>
 
-        <section className="card">
+        <section id="users" className="card">
           <h2 style={{ marginBottom: '1rem' }}>{t('admin.usersList')}</h2>
           <table className="table">
             <thead><tr><th>{t('admin.email')}</th><th>{t('admin.name')}</th><th>{t('admin.restaurants')}</th><th>{t('admin.verified')}</th></tr></thead>
@@ -309,7 +334,7 @@ export default function AdminPage() {
           </table>
         </section>
 
-        <section className="card">
+        <section id="analytics" className="card">
           <h2 style={{ marginBottom: '1rem' }}>{t('admin.analytics')}</h2>
           {analytics && (
             <>
@@ -372,7 +397,7 @@ export default function AdminPage() {
           )}
         </section>
 
-        <section className="card">
+        <section id="admins" className="card">
           <h2 style={{ marginBottom: '1rem' }}>{t('admin.admins')}</h2>
           <form onSubmit={grantAdmin} style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem', flexWrap: 'wrap' }}>
             <input value={grantForm.email} onChange={(e) => setGrantForm({ ...grantForm, email: e.target.value })}
@@ -419,7 +444,7 @@ export default function AdminPage() {
           )}
         </section>
 
-        <section className="card">
+        <section id="audit" className="card">
           <h2 style={{ marginBottom: '1rem' }}>{t('admin.auditLog')}</h2>
           <ul style={{ listStyle: 'none', display: 'grid', gap: '0.4rem', fontSize: '0.92rem' }}>
             {audit.map((a) => (
@@ -431,6 +456,6 @@ export default function AdminPage() {
           </ul>
         </section>
       </main>
-    </>
+    </div>
   );
 }

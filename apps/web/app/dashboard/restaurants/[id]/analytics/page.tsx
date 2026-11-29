@@ -25,9 +25,9 @@ interface OrderStats {
 }
 const STATUS_COLORS: Record<string, string> = {
   NEW: '#c14e1d', CONFIRMED: '#2563eb', PREPARING: '#b45309',
-  READY: '#15803d', COMPLETED: '#4b5563', CANCELLED: '#9ca3af',
+  READY: '#15803d', OUT_FOR_DELIVERY: '#7c3aed', COMPLETED: '#4b5563', CANCELLED: '#9ca3af',
 };
-const STATUS_KEYS = ['NEW', 'CONFIRMED', 'PREPARING', 'READY', 'COMPLETED', 'CANCELLED'];
+const STATUS_KEYS = ['NEW', 'CONFIRMED', 'PREPARING', 'READY', 'OUT_FOR_DELIVERY', 'COMPLETED', 'CANCELLED'];
 
 export default function AnalyticsPage() {
   const params = useParams<{ id: string }>();

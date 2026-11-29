@@ -34,6 +34,7 @@ describe('Analytics: event ingestion + daily aggregates (e2e)', () => {
       type: 'PICKUP', customerName: 'Cu', customerPhone: phone, items: [{ productId, quantity: qty }],
     }).expect(201);
     await order('01011110000', 2); // 90
+    await order('01011110000', 1); // 45, same returning customer
     await order('01011110001', 1); // 45
     await order('01011110002', 1); // 45, cancelled below
     const list = await t.http.get(`/api/v1/restaurants/${rest.id}/orders`).set(auth).expect(200);
@@ -42,15 +43,16 @@ describe('Analytics: event ingestion + daily aggregates (e2e)', () => {
       .send({ status: 'CANCELLED' }).expect(200);
 
     const stats = await t.http.get(`/api/v1/restaurants/${rest.id}/analytics/orders?days=7`).set(auth).expect(200);
-    expect(stats.body.totals).toEqual({ orders: 2, cancelled: 1, revenue: 135, avgOrderValue: 67.5 });
-    expect(stats.body.statusBreakdown).toMatchObject({ NEW: 2, CANCELLED: 1 });
-    expect(stats.body.typeBreakdown).toEqual({ PICKUP: 3 });
+    expect(stats.body.totals).toEqual({ orders: 3, cancelled: 1, revenue: 180, avgOrderValue: 60 });
+    expect(stats.body.customers).toEqual({ unique: 2, returning: 1 });
+    expect(stats.body.statusBreakdown).toMatchObject({ NEW: 3, CANCELLED: 1 });
+    expect(stats.body.typeBreakdown).toEqual({ PICKUP: 4 });
     expect(stats.body.series).toHaveLength(7);
     const today = new Date().toISOString().slice(0, 10);
-    expect(stats.body.series.find((r: { date: string }) => r.date === today)).toMatchObject({ orders: 2, revenue: 135 });
-    expect(stats.body.topProducts).toEqual([{ name: 'Koshari', quantity: 3, revenue: 135 }]);
+    expect(stats.body.series.find((r: { date: string }) => r.date === today)).toMatchObject({ orders: 3, revenue: 180 });
+    expect(stats.body.topProducts).toEqual([{ name: 'Koshari', quantity: 4, revenue: 180 }]);
     expect(stats.body.peakHoursUtc).toHaveLength(24);
-    expect(stats.body.peakHoursUtc.reduce((a: number, h: { count: number }) => a + h.count, 0)).toBe(3);
+    expect(stats.body.peakHoursUtc.reduce((a: number, h: { count: number }) => a + h.count, 0)).toBe(4);
 
     await t.http.get(`/api/v1/restaurants/${rest.id}/analytics/orders`).expect(401);
   });
