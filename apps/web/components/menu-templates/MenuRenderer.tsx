@@ -5,6 +5,7 @@ import { API_URL, mediaUrl } from '../../lib/api';
 import type { MenuTemplate } from '../../lib/templates';
 import { translate } from '../../lib/i18n';
 import MenuLanguageToggle from '../MenuLanguageToggle';
+import ThemeGlow from '../ThemeGlow';
 import { AddButton, OrderingLayer } from './ordering';
 import ZoomableImage from './ZoomableImage';
 
@@ -993,6 +994,7 @@ export function MenuRenderer({ data, tpl, colors, lang, preview }: {
       background: colors.bg, color: colors.fg, minHeight: '100vh',
       ['--menu-accent' as string]: colors.accent,
     }}>
+      <ThemeGlow accent={colors.accent} />
       <div aria-hidden className="menu-soul-art" style={{ color: colors.accent }}>
         <svg className="soul-shape soul-drift-a" style={{ position: 'absolute', insetInlineStart: '6%', top: '16%' }} width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round">
           <path d="M5 2v7a2 2 0 0 0 2 2 2 2 0 0 0 2-2V2" /><path d="M7 2v20" />

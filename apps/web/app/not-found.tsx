@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import SoulBackdrop from '../components/SoulBackdrop';
+import ThemeGlow from '../components/ThemeGlow';
 
 /**
  * Styled 404 — also the page a customer sees for a bad, unpublished or
@@ -14,6 +15,7 @@ export default function NotFound() {
       display: 'grid', placeItems: 'center', padding: '2rem 1rem',
     }}>
       <div aria-hidden style={{ position: 'absolute', inset: 0, color: '#b5622e', pointerEvents: 'none' }}>
+        <ThemeGlow accent="#b5622e" />
         <SoulBackdrop variant="hero" />
       </div>
       <style>{`

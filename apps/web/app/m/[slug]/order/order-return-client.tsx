@@ -4,6 +4,7 @@ import { API_URL, mediaUrl } from '../../../../lib/api';
 import { translate, LOCALES, type Locale } from '../../../../lib/i18n';
 import { OrderStatus } from '../../../../components/menu-templates/ordering';
 import SoulBackdrop from '../../../../components/SoulBackdrop';
+import ThemeGlow from '../../../../components/ThemeGlow';
 
 const LAST_ORDER_KEY = (slug: string) => `menusaas-last-order:${slug}`;
 
@@ -71,6 +72,7 @@ export function OrderReturnClient({ slug, colors, radius, restaurantName, logoUr
       overflow: 'hidden', fontFamily: 'system-ui, -apple-system, sans-serif',
     }}>
       <div aria-hidden className="ort-decor" style={{ position: 'absolute', inset: 0, color: colors.accent, pointerEvents: 'none' }}>
+        <ThemeGlow accent={colors.accent} />
         <SoulBackdrop variant="section" />
       </div>
 

@@ -835,3 +835,19 @@ body::after {
 .blendy-wipe-id { display: flex; flex-direction: column; align-items: center; gap: 0.6rem; color: #fff; }
 .blendy-wipe-logo { width: 72px; height: 72px; border-radius: 50%; object-fit: cover; border: 3px solid rgba(255,255,255,0.85); }
 .blendy-wipe-name { font-size: 1.5rem; font-weight: 900; letter-spacing: 0.01em; text-shadow: 0 2px 14px rgba(0,0,0,0.25); }
+
+/* ---------- Theme-derived ambient glow ---------- */
+/* Big soft accent-tinted light pools drifting behind the content. The color
+   is mixed from each restaurant's accent, so the background always belongs
+   to the brand. Transform-only motion; static under reduced motion. */
+.theme-glow { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
+.theme-glow > span { position: absolute; border-radius: 50%; will-change: transform; }
+.theme-glow-a { width: 58vmax; height: 58vmax; inset-inline-start: -20vmax; top: -16vmax; animation: glow-drift-a 38s ease-in-out infinite; }
+.theme-glow-b { width: 50vmax; height: 50vmax; inset-inline-end: -18vmax; top: 30%; animation: glow-drift-b 52s ease-in-out infinite; }
+.theme-glow-c { width: 42vmax; height: 42vmax; inset-inline-start: 20%; bottom: -20vmax; animation: glow-drift-c 64s ease-in-out infinite; }
+@keyframes glow-drift-a { 0%,100% { transform: translate(0,0) scale(1); } 50% { transform: translate(6vmax,4vmax) scale(1.12); } }
+@keyframes glow-drift-b { 0%,100% { transform: translate(0,0) scale(1); } 50% { transform: translate(-5vmax,-6vmax) scale(0.92); } }
+@keyframes glow-drift-c { 0%,100% { transform: translate(0,0) scale(1); } 50% { transform: translate(4vmax,-3vmax) scale(1.08); } }
+@media (prefers-reduced-motion: reduce) {
+  .theme-glow-a, .theme-glow-b, .theme-glow-c { animation: none; }
+}

@@ -94,6 +94,41 @@ test.describe('public menu soul (real browser + real API + real DB)', () => {
     expect(anims.section).toBe('none');
     expect(anims.shape).toBe('none');
     expect(anims.scroll).toBe('auto');
+    const glowAnim = await page.evaluate(() =>
+      getComputedStyle(document.querySelector('.theme-glow > span')!).animationName);
+    expect(glowAnim).toBe('none'); // glow pools stay put under reduced motion
     await ctx.close();
+  });
+
+  test('ambient theme glow: accent-tinted pools drift behind the menu', async ({ page }) => {
+    await page.goto(`/m/${slug}`);
+    await expect(page.locator('.theme-glow > span')).toHaveCount(3);
+    const glow = await page.evaluate(() => {
+      const el = document.querySelector('.theme-glow > span')!;
+      const cs = getComputedStyle(el);
+      return { anim: cs.animationName, bg: cs.backgroundImage };
+    });
+    expect(glow.anim).toBe('glow-drift-a');
+    expect(glow.bg).toContain('radial-gradient');
+    // computed style serializes color-mix() to a resolved color(); 0.16 alpha
+    // proves the accent mix made it through
+    expect(glow.bg).toMatch(/color\(srgb [\d.]+ [\d.]+ [\d.]+ \/ 0\.22\)/);
+    await page.waitForTimeout(900); // entrance animation settles before the shot
+    await page.screenshot({ path: '/downloads/glow-1-menu-desktop.png' });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: '/downloads/glow-2-menu-mobile.png', fullPage: true });
+    await page.setViewportSize({ width: 1280, height: 720 });
+  });
+
+  test('glow follows each theme: dark + oriental template previews', async ({ page }) => {
+    // ?template= is the supported owner-preview path (no save needed)
+    await page.goto(`/m/${slug}?template=modern-dark`);
+    await expect(page.locator('.theme-glow > span')).toHaveCount(3);
+    await page.waitForTimeout(900);
+    await page.screenshot({ path: '/downloads/glow-3-menu-dark.png' });
+    await page.goto(`/m/${slug}?template=oriental`);
+    await page.waitForTimeout(900);
+    await page.screenshot({ path: '/downloads/glow-4-menu-oriental.png' });
   });
 });
