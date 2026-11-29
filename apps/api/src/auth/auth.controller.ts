@@ -10,6 +10,7 @@ import {
   RegisterDto,
   ResetPasswordDto,
   VerifyEmailDto,
+  TwoFactorLoginDto,
 } from './dto/auth.dto';
 
 @Controller('auth')
@@ -29,6 +30,17 @@ export class AuthController {
   @HttpCode(200)
   login(@Body() dto: LoginDto, @Req() req: Request) {
     return this.auth.login(dto, {
+      userAgent: req.headers['user-agent'],
+      ip: req.ip,
+    });
+  }
+
+  @Public()
+  @UseGuards(AuthRateLimitGuard)
+  @Post('login/2fa')
+  @HttpCode(200)
+  loginTwoFactor(@Body() dto: TwoFactorLoginDto, @Req() req: Request) {
+    return this.auth.loginTwoFactor(dto, {
       userAgent: req.headers['user-agent'],
       ip: req.ip,
     });

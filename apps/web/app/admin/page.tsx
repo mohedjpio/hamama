@@ -47,6 +47,18 @@ interface Coupon {
   _count: { redemptions: number };
 }
 
+interface PlatformAdminRow {
+  userId: string; email: string; name: string; since: string; totpEnabled: boolean;
+  role: { id: string; name: string; permissions: string[] } | null;
+}
+interface RoleRow { id: string; name: string; permissions: string[]; admins: number; }
+interface PlanRow { id: string; code: string; name: string; monthlyPrice: string; }
+interface AnalyticsData {
+  days: number;
+  daily: Array<{ date: string; signups: number; restaurants: number; menuViews: number; qrScans: number }>;
+  totals: { signups: number; restaurants: number; menuViews: number; qrScans: number };
+}
+
 const subStatusKeys: Record<string, string> = {
   TRIAL: 'admin.sub_TRIAL', ACTIVE: 'admin.sub_ACTIVE', PAST_DUE: 'admin.sub_PAST_DUE',
   SUSPENDED: 'admin.sub_SUSPENDED', CANCELED: 'admin.sub_CANCELED', EXPIRED: 'admin.sub_EXPIRED',
@@ -63,19 +75,37 @@ export default function AdminPage() {
   const [query, setQuery] = useState('');
   const [couponForm, setCouponForm] = useState({ code: '', percentOff: '' });
   const [error, setError] = useState('');
+  const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
+  const [admins, setAdmins] = useState<PlatformAdminRow[]>([]);
+  const [roles, setRoles] = useState<RoleRow[]>([]);
+  const [plans, setPlans] = useState<PlanRow[]>([]);
+  const [grantForm, setGrantForm] = useState({ email: '', roleId: '' });
+  const [myUserId, setMyUserId] = useState('');
+  const [totp, setTotp] = useState<{ secret: string; uri: string } | null>(null);
+  const [totpCodeInput, setTotpCodeInput] = useState('');
+  const [planPick, setPlanPick] = useState<Record<string, string>>({});
 
   const token = () => localStorage.getItem('accessToken')!;
 
   const load = useCallback(async (q = '') => {
     try {
-      const [o, r, u, a, c] = await Promise.all([
+      const [o, r, u, a, c, an, ad, ro, pl] = await Promise.all([
         apiFetch<Overview>('/admin/overview', { token: token() }),
         apiFetch<AdminRestaurant[]>(`/admin/restaurants${q ? `?query=${encodeURIComponent(q)}` : ''}`, { token: token() }),
         apiFetch<AdminUser[]>('/admin/users', { token: token() }),
         apiFetch<AuditEntry[]>('/admin/audit-log?take=20', { token: token() }),
         apiFetch<Coupon[]>('/admin/coupons', { token: token() }),
+        apiFetch<AnalyticsData>('/admin/analytics?days=14', { token: token() }),
+        apiFetch<PlatformAdminRow[]>('/admin/admins', { token: token() }),
+        apiFetch<RoleRow[]>('/admin/roles', { token: token() }),
+        apiFetch<PlanRow[]>('/admin/plans', { token: token() }),
       ]);
       setOverview(o); setRestaurants(r); setUsers(u); setAudit(a); setCoupons(c);
+      setAnalytics(an); setAdmins(ad); setRoles(ro); setPlans(pl);
+      const me = u.find((x) => ad.some((y) => y.email === x.email) && x.email);
+      const stored = localStorage.getItem('userEmail');
+      if (stored) setMyUserId(ad.find((y) => y.email === stored)?.userId ?? '');
+      else if (me) setMyUserId(me.id);
     } catch (e) {
       const status = (e as { status?: number }).status;
       if (status === 401) router.push('/login');
@@ -111,6 +141,56 @@ export default function AdminPage() {
 
   async function deactivateCoupon(id: string) {
     await apiFetch(`/admin/coupons/${id}/deactivate`, { method: 'POST', token: token(), body: JSON.stringify({}) });
+    void load(query);
+  }
+
+  async function extendTrial(id: string) {
+    const raw = window.prompt(t('admin.extendTrialPrompt'), '14');
+    if (!raw) return;
+    await apiFetch(`/admin/restaurants/${id}/extend-trial`, { method: 'POST', token: token(), body: JSON.stringify({ days: Number(raw) }) });
+    void load(query);
+  }
+
+  async function changePlan(id: string) {
+    const planId = planPick[id];
+    if (!planId) return;
+    await apiFetch(`/admin/restaurants/${id}/change-plan`, { method: 'POST', token: token(), body: JSON.stringify({ planId }) });
+    void load(query);
+  }
+
+  async function activateSub(id: string) {
+    await apiFetch(`/admin/restaurants/${id}/activate`, { method: 'POST', token: token(), body: JSON.stringify({}) });
+    void load(query);
+  }
+
+  async function grantAdmin(e: React.FormEvent) {
+    e.preventDefault();
+    await apiFetch('/admin/admins', { method: 'POST', token: token(), body: JSON.stringify(grantForm) });
+    setGrantForm({ email: '', roleId: '' });
+    void load(query);
+  }
+
+  async function revokeAdmin(userId: string) {
+    await apiFetch(`/admin/admins/${userId}/revoke`, { method: 'POST', token: token(), body: JSON.stringify({}) });
+    void load(query);
+  }
+
+  async function totpSetup() {
+    const res = await apiFetch<{ secret: string; uri: string }>('/admin/2fa/setup', { method: 'POST', token: token(), body: JSON.stringify({}) });
+    setTotp(res); setTotpCodeInput('');
+  }
+
+  async function totpEnable(e: React.FormEvent) {
+    e.preventDefault();
+    await apiFetch('/admin/2fa/enable', { method: 'POST', token: token(), body: JSON.stringify({ code: totpCodeInput }) });
+    setTotp(null); setTotpCodeInput('');
+    void load(query);
+  }
+
+  async function totpDisable() {
+    const code = window.prompt(t('admin.totpDisablePrompt'));
+    if (!code) return;
+    await apiFetch('/admin/2fa/disable', { method: 'POST', token: token(), body: JSON.stringify({ code }) });
     void load(query);
   }
 
@@ -158,10 +238,22 @@ export default function AdminPage() {
                   <td>{r.owner?.email ?? '-'}</td>
                   <td>{r.subscription?.plan ?? '-'}</td>
                   <td>{r.subscription?.status ? (subStatusKeys[r.subscription.status] ? t(subStatusKeys[r.subscription.status]) : r.subscription.status) : '-'}</td>
-                  <td>
+                  <td style={{ display: 'flex', gap: '0.4rem', alignItems: 'center', flexWrap: 'wrap' }}>
                     {r.subscription?.status === 'SUSPENDED'
                       ? <button onClick={() => void unsuspend(r.id)} className="btn btn-ghost" style={{ padding: '0.3rem 0.8rem', fontSize: '0.88rem', color: 'var(--success)' }}>{t('admin.unsuspend')}</button>
                       : <button onClick={() => void suspend(r.id)} className="btn btn-ghost" style={{ padding: '0.3rem 0.8rem', fontSize: '0.88rem', color: 'var(--danger)' }}>{t('admin.suspend')}</button>}
+                    <button onClick={() => void extendTrial(r.id)} className="btn btn-ghost" style={{ padding: '0.3rem 0.8rem', fontSize: '0.88rem' }}>{t('admin.extendTrial')}</button>
+                    {r.subscription?.status !== 'ACTIVE' && (
+                      <button onClick={() => void activateSub(r.id)} className="btn btn-ghost" style={{ padding: '0.3rem 0.8rem', fontSize: '0.88rem', color: 'var(--success)' }}>{t('admin.activate')}</button>
+                    )}
+                    <select value={planPick[r.id] ?? ''} onChange={(e) => setPlanPick({ ...planPick, [r.id]: e.target.value })}
+                      style={{ fontSize: '0.85rem', padding: '0.25rem 0.4rem', maxWidth: 130 }} aria-label={t('admin.changePlan')}>
+                      <option value="">{t('admin.changePlan')}</option>
+                      {plans.map((pl) => <option key={pl.id} value={pl.id}>{pl.name}</option>)}
+                    </select>
+                    {planPick[r.id] && (
+                      <button onClick={() => void changePlan(r.id)} className="btn btn-ghost" style={{ padding: '0.3rem 0.7rem', fontSize: '0.85rem' }}>{t('common.save')}</button>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -204,6 +296,78 @@ export default function AdminPage() {
               ))}
             </tbody>
           </table>
+        </section>
+
+        <section className="card">
+          <h2 style={{ marginBottom: '1rem' }}>{t('admin.analytics')}</h2>
+          {analytics && (
+            <>
+              <div style={{ display: 'flex', gap: '1.5rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
+                <div><span className="muted small">{t('admin.totalSignups')}</span><div style={{ fontSize: '1.4rem', fontWeight: 800 }}>{analytics.totals.signups}</div></div>
+                <div><span className="muted small">{t('admin.totalRestaurants')}</span><div style={{ fontSize: '1.4rem', fontWeight: 800 }}>{analytics.totals.restaurants}</div></div>
+                <div><span className="muted small">{t('admin.totalMenuViews')}</span><div style={{ fontSize: '1.4rem', fontWeight: 800 }}>{analytics.totals.menuViews}</div></div>
+                <div><span className="muted small">{t('admin.totalQrScans')}</span><div style={{ fontSize: '1.4rem', fontWeight: 800 }}>{analytics.totals.qrScans}</div></div>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'flex-end', gap: 3, height: 90 }} role="img" aria-label={t('admin.analytics')}>
+                {analytics.daily.map((d) => {
+                  const max = Math.max(1, ...analytics.daily.map((x) => x.menuViews));
+                  const h = Math.max(3, Math.round((d.menuViews / max) * 80));
+                  return <div key={d.date} title={`${d.date}: ${d.menuViews} ${t('admin.views')}, ${d.signups} ${t('admin.signups')}`}
+                    style={{ flex: 1, height: h, background: 'var(--accent)', borderRadius: '3px 3px 0 0', opacity: d.menuViews ? 0.9 : 0.25 }} />;
+                })}
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between' }} className="muted small">
+                <span>{analytics.daily[0]?.date}</span><span>{analytics.daily[analytics.daily.length - 1]?.date}</span>
+              </div>
+            </>
+          )}
+        </section>
+
+        <section className="card">
+          <h2 style={{ marginBottom: '1rem' }}>{t('admin.admins')}</h2>
+          <form onSubmit={grantAdmin} style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem', flexWrap: 'wrap' }}>
+            <input value={grantForm.email} onChange={(e) => setGrantForm({ ...grantForm, email: e.target.value })}
+              placeholder={t('admin.adminEmailPlaceholder')} required type="email" style={{ width: 240 }} />
+            <select value={grantForm.roleId} onChange={(e) => setGrantForm({ ...grantForm, roleId: e.target.value })} required style={{ padding: '0.4rem' }}>
+              <option value="">{t('admin.pickRole')}</option>
+              {roles.map((r) => <option key={r.id} value={r.id}>{r.name} ({r.permissions.length})</option>)}
+            </select>
+            <button className="btn btn-primary" style={{ padding: '0.45rem 1rem' }}>{t('admin.grantAdmin')}</button>
+          </form>
+          <table className="table">
+            <thead><tr><th>{t('admin.owner')}</th><th>{t('admin.role')}</th><th>2FA</th><th /></tr></thead>
+            <tbody>
+              {admins.map((a) => (
+                <tr key={a.userId}>
+                  <td>{a.name} <span className="muted small">{a.email}</span></td>
+                  <td>{a.role?.name ?? '-'}</td>
+                  <td>{a.totpEnabled ? t('admin.totpOn') : t('admin.totpOff')}</td>
+                  <td>{a.userId !== myUserId && (
+                    <button onClick={() => void revokeAdmin(a.userId)} className="btn btn-ghost" style={{ padding: '0.3rem 0.8rem', fontSize: '0.85rem', color: 'var(--danger)' }}>{t('admin.revoke')}</button>
+                  )}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <h3 style={{ margin: '1.2rem 0 0.5rem', fontSize: '1rem' }}>{t('admin.myTwoFactor')}</h3>
+          {admins.find((a) => a.userId === myUserId)?.totpEnabled ? (
+            <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'center' }}>
+              <span className="muted small">{t('admin.totpOn')}</span>
+              <button onClick={() => void totpDisable()} className="btn btn-ghost" style={{ padding: '0.3rem 0.8rem', fontSize: '0.85rem', color: 'var(--danger)' }}>{t('admin.totpDisable')}</button>
+            </div>
+          ) : totp ? (
+            <form onSubmit={totpEnable} style={{ display: 'grid', gap: '0.6rem', maxWidth: 460 }}>
+              <p className="muted small">{t('admin.totpScanHint')}</p>
+              <code style={{ display: 'block', padding: '0.6rem', background: 'var(--bg)', borderRadius: 8, wordBreak: 'break-all', fontSize: '0.85rem' }}>{totp.secret}</code>
+              <div style={{ display: 'flex', gap: '0.5rem' }}>
+                <input value={totpCodeInput} onChange={(e) => setTotpCodeInput(e.target.value)} placeholder="123456"
+                  inputMode="numeric" pattern="[0-9]{6}" required style={{ width: 120 }} aria-label="2FA code" />
+                <button className="btn btn-primary" style={{ padding: '0.4rem 1rem' }}>{t('admin.totpVerifyEnable')}</button>
+              </div>
+            </form>
+          ) : (
+            <button onClick={() => void totpSetup()} className="btn btn-ghost" style={{ padding: '0.4rem 1rem' }}>{t('admin.totpStartSetup')}</button>
+          )}
         </section>
 
         <section className="card">

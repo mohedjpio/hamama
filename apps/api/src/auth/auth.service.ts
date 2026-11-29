@@ -6,7 +6,17 @@ import { AppConfig, APP_CONFIG } from '../config';
 import { errors } from '../common/errors';
 import { TokenService, TokenPair, sha256 } from './token.service';
 import { MailerService } from './mailer.service';
-import { LoginDto, RegisterDto } from './dto/auth.dto';
+import { LoginDto, RegisterDto, TwoFactorLoginDto } from './dto/auth.dto';
+import { CacheService } from '../cache/cache.service';
+import { verifyTotp } from '../common/totp.util';
+
+/** Pending 2FA logins live 5 minutes in the cache, one-shot. */
+const TFA_KEY = (token: string) => `admin-2fa-pending:${token}`;
+const TFA_TTL_MS = 5 * 60 * 1000;
+
+export type LoginResult =
+  | (TokenPair & { user: { id: string; email: string; name: string } })
+  | { requiresTwoFactor: true; twoFactorToken: string };
 
 @Injectable()
 export class AuthService {
@@ -14,6 +24,7 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly tokens: TokenService,
     private readonly mailer: MailerService,
+    private readonly cache: CacheService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
@@ -44,12 +55,40 @@ export class AuthService {
     return { id: user.id, email: user.email, name: user.name };
   }
 
-  async login(dto: LoginDto, meta: { userAgent?: string; ip?: string }): Promise<TokenPair & { user: { id: string; email: string; name: string } }> {
+  async login(dto: LoginDto, meta: { userAgent?: string; ip?: string }): Promise<LoginResult> {
     const user = await this.prisma.user.findUnique({ where: { email: dto.email } });
     if (!user) throw errors.invalidCredentials();
     const ok = await bcrypt.compare(dto.password, user.passwordHash);
     if (!ok) throw errors.invalidCredentials();
 
+    // Platform admins with TOTP enabled must prove the second factor before
+    // any session exists. The pending token identifies the user for one try.
+    const admin = await this.prisma.platformAdmin.findUnique({ where: { userId: user.id } });
+    if (admin?.totpEnabled && admin.totpSecret) {
+      const twoFactorToken = randomBytes(24).toString('hex');
+      await this.cache.set(TFA_KEY(twoFactorToken), user.id, TFA_TTL_MS);
+      return { requiresTwoFactor: true, twoFactorToken };
+    }
+
+    return this.finishLogin(user, meta);
+  }
+
+  async loginTwoFactor(dto: TwoFactorLoginDto, meta: { userAgent?: string; ip?: string }) {
+    const userId = await this.cache.get<string>(TFA_KEY(dto.twoFactorToken));
+    if (!userId) throw errors.invalidCredentials();
+    const admin = await this.prisma.platformAdmin.findUnique({
+      where: { userId }, include: { user: true },
+    });
+    if (!admin?.totpEnabled || !admin.totpSecret) throw errors.invalidCredentials();
+    if (!verifyTotp(admin.totpSecret, dto.code)) throw errors.invalidCredentials();
+    await this.cache.invalidate(TFA_KEY(dto.twoFactorToken));
+    return this.finishLogin(admin.user, meta);
+  }
+
+  private async finishLogin(
+    user: { id: string; email: string; name: string },
+    meta: { userAgent?: string; ip?: string },
+  ): Promise<TokenPair & { user: { id: string; email: string; name: string } }> {
     const session = await this.prisma.session.create({
       data: { userId: user.id, userAgent: meta.userAgent, ip: meta.ip },
     });

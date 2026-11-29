@@ -10,7 +10,10 @@ interface ApiPayload extends PublicMenuData {
 
 async function loadMenu(slug: string): Promise<ApiPayload | null> {
   try {
-    const res = await fetch(`${API_URL}/public/menus/${slug}`, { next: { revalidate: 60 } });
+    // Freshness is owned by the API's own cache, which is invalidated on
+    // every mutation (publish, edits, suspension). A blind 60s Next cache on
+    // top would keep suspended/unpublished menus visible after the fact.
+    const res = await fetch(`${API_URL}/public/menus/${slug}`, { cache: 'no-store' });
     if (!res.ok) return null;
     return (await res.json()) as ApiPayload;
   } catch {

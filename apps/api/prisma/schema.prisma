@@ -510,11 +510,13 @@ model Refund {
 // ---------------- Platform admin ----------------
 
 model PlatformAdmin {
-  userId    String   @id @db.Uuid
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  roleId    String?  @db.Uuid
-  role      PlatformRole? @relation(fields: [roleId], references: [id])
-  createdAt DateTime @default(now()) @db.Timestamptz
+  userId       String   @id @db.Uuid
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  roleId       String?  @db.Uuid
+  role         PlatformRole? @relation(fields: [roleId], references: [id])
+  totpSecret   String?
+  totpEnabled  Boolean  @default(false)
+  createdAt    DateTime @default(now()) @db.Timestamptz
 }
 
 model PlatformRole {

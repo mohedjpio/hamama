@@ -68,4 +68,87 @@ export class AdminController {
   audit(@Query('take', new DefaultValuePipe(50), ParseIntPipe) take: number) {
     return this.admin.auditLog(Math.min(take, 200));
   }
+
+  // ---------- Platform admins & roles ----------
+
+  @Get('admins')
+  @AdminPermission('admins.manage')
+  admins() {
+    return this.admin.listAdmins();
+  }
+
+  @Post('admins')
+  @AdminPermission('admins.manage')
+  grantAdmin(@Req() req: AdminRequest, @Body() body: { email: string; roleId: string }) {
+    return this.admin.grantAdmin(req.platformAdmin.userId, body.email, body.roleId);
+  }
+
+  @Post('admins/:userId/revoke')
+  @AdminPermission('admins.manage')
+  revokeAdmin(@Req() req: AdminRequest, @Param('userId', ParseUUIDPipe) userId: string) {
+    return this.admin.revokeAdmin(req.platformAdmin.userId, userId);
+  }
+
+  @Get('roles')
+  @AdminPermission('admins.manage')
+  roles() {
+    return this.admin.listRoles();
+  }
+
+  @Post('roles')
+  @AdminPermission('admins.manage')
+  createRole(@Req() req: AdminRequest, @Body() body: { name: string; permissions: string[] }) {
+    return this.admin.createRole(req.platformAdmin.userId, body.name, body.permissions ?? []);
+  }
+
+  // ---------- Admin 2FA (self-service for the signed-in admin) ----------
+
+  @Post('2fa/setup')
+  totpSetup(@Req() req: AdminRequest) {
+    return this.admin.totpSetup(req.platformAdmin.userId);
+  }
+
+  @Post('2fa/enable')
+  totpEnable(@Req() req: AdminRequest, @Body() body: { code: string }) {
+    return this.admin.totpEnable(req.platformAdmin.userId, body.code);
+  }
+
+  @Post('2fa/disable')
+  totpDisable(@Req() req: AdminRequest, @Body() body: { code: string }) {
+    return this.admin.totpDisable(req.platformAdmin.userId, body.code);
+  }
+
+  // ---------- Subscription actions ----------
+
+  @Get('plans')
+  @AdminPermission('restaurants.read')
+  plans() {
+    return this.admin.listPlans();
+  }
+
+  @Post('restaurants/:id/extend-trial')
+  @AdminPermission('restaurants.suspend')
+  extendTrial(@Param('id', ParseUUIDPipe) id: string, @Req() req: AdminRequest, @Body() body: { days: number }) {
+    return this.admin.extendTrial(id, req.platformAdmin.userId, Number(body?.days));
+  }
+
+  @Post('restaurants/:id/change-plan')
+  @AdminPermission('restaurants.suspend')
+  changePlan(@Param('id', ParseUUIDPipe) id: string, @Req() req: AdminRequest, @Body() body: { planId: string }) {
+    return this.admin.changePlan(id, req.platformAdmin.userId, body.planId);
+  }
+
+  @Post('restaurants/:id/activate')
+  @AdminPermission('restaurants.suspend')
+  activate(@Param('id', ParseUUIDPipe) id: string, @Req() req: AdminRequest) {
+    return this.admin.activateSubscription(id, req.platformAdmin.userId);
+  }
+
+  // ---------- Platform analytics ----------
+
+  @Get('analytics')
+  @AdminPermission('restaurants.read')
+  analytics(@Query('days', new DefaultValuePipe(14), ParseIntPipe) days: number) {
+    return this.admin.analytics(days);
+  }
 }

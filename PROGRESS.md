@@ -323,3 +323,56 @@ grounded in what menu-psychology research says.
   except the lightbox chunk); full-page transfer ~293KB with 6 photos.
 - Before/after sheets: classic ar/en, chalkboard, grid, reduced-motion,
   sticky-nav mid-scroll, lightbox; menu-soul-motion.gif shows entrance + drift.
+
+## Admin hardening batch (superadmin complete)
+
+User asked for the superadmin to be complete after the readiness audit.
+
+### What was added
+- Suspend now takes the public menu offline: public-menu.service gates on the
+  latest subscription status (TRIAL/ACTIVE/PAST_DUE only); suspend/unsuspend/
+  extend-trial/activate invalidate the public menu cache. Also removed the
+  Next.js `revalidate: 60` on the public menu fetch — a blind 60s cache on top
+  of the API cache kept suspended/unpublished menus visible after the fact
+  (caught by the new Playwright test, fixed to `cache: 'no-store'`; the API
+  cache with proper invalidation remains the perf layer).
+- Platform admin management: GET/POST /admin/admins, POST /admin/admins/:id/revoke
+  (self-revoke blocked), GET/POST /admin/roles, all behind a new
+  'admins.manage' permission, all audited.
+- Subscription actions: GET /admin/plans, extend-trial (days, revives EXPIRED),
+  change-plan, activate (30d period). All audited + cache-invalidating.
+- Platform analytics: GET /admin/analytics?days=N (signups, new restaurants,
+  menu views, QR scans per day + totals); admin UI shows totals + a 14-day
+  CSS bar chart.
+- Admin 2FA (TOTP, RFC 6238, pure node:crypto, no deps): PlatformAdmin
+  totpSecret/totpEnabled (prisma migration admin_2fa), self-service
+  setup/enable/disable endpoints, login returns a 5-minute one-shot
+  requiresTwoFactor challenge (cache-stored) and POST /auth/login/2fa
+  completes it; login page has the code step (ar/en/fr).
+- Admin UI: analytics section, admins management section (grant/revoke,
+  per-admin 2FA status), 2FA setup card with secret entry flow, subscription
+  controls per restaurant row (suspend/unsuspend, extend trial, activate,
+  change plan).
+
+### Verification (all run this batch)
+- API: tsc PASS; FULL jest suite 147/147 PASS across 23 suites, incl. 9
+  admin e2e tests (5 new: public-menu-offline on suspend, admin grant/revoke
+  with self-revoke blocked, subscription actions, analytics buckets, full 2FA
+  flow with wrong-code rejection and one-shot challenge tokens).
+- Web: tsc PASS; FULL Playwright suite 23/23 PASS incl. NEW
+  e2e/admin-console.spec.ts (4 tests: console sections render, suspend from UI
+  takes public menu offline and unsuspend restores it through the customer
+  page, extend-trial via UI lands in the audit log, 2FA enable in console then
+  login demands the authenticator code).
+- Live UI exercise with screenshots: admin-v2-01..07 (overview+controls,
+  analytics, admins+2FA, 2FA setup, enabled state, login 2FA step, customer
+  404 while suspended).
+
+### Honest gaps
+- Menu-view analytics show 0 until the DailyAnalytics aggregation job runs
+  (signups/restaurants populate live; views need the cron/aggregation wired
+  in deployment, or on-demand aggregation).
+- The customer-facing offline state is the raw Next 404 page (unstyled); a
+  branded "restaurant unavailable" page is a cosmetic next step.
+- 2FA secrets are entered manually (no QR image in the UI yet; otpauth URI is
+  returned by the API). No backup codes.

@@ -2,10 +2,15 @@ import { Injectable } from '@nestjs/common';
 import { Prisma, SubscriptionStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { errors } from '../common/errors';
+import { CacheService, PUBLIC_MENU_KEY } from '../cache/cache.service';
+import { generateTotpSecret, totpUri, verifyTotp } from '../common/totp.util';
 
 @Injectable()
 export class AdminService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly cache: CacheService,
+  ) {}
 
   async overview() {
     const [restaurants, users, subscriptions] = await Promise.all([
@@ -55,6 +60,7 @@ export class AdminService {
       data: { status: 'SUSPENDED' },
     });
     await this.audit(adminId, 'restaurants.suspend', 'restaurant', restaurantId, { reason: reason ?? null, from: sub.status });
+    await this.invalidatePublicMenu(restaurantId);
     return { id: updated.id, restaurantId, status: updated.status };
   }
 
@@ -69,6 +75,7 @@ export class AdminService {
       : 'EXPIRED';
     const updated = await this.prisma.subscription.update({ where: { id: sub.id }, data: { status: next } });
     await this.audit(adminId, 'restaurants.unsuspend', 'restaurant', restaurantId, { to: next });
+    await this.invalidatePublicMenu(restaurantId);
     return { id: updated.id, restaurantId, status: updated.status };
   }
 
@@ -126,6 +133,179 @@ export class AdminService {
     const coupon = await this.prisma.coupon.update({ where: { id: couponId }, data: { isActive: false } });
     await this.audit(adminId, 'coupons.deactivate', 'coupon', coupon.id, { code: coupon.code });
     return coupon;
+  }
+
+  // ---------- Platform admins & roles ----------
+
+  async listAdmins() {
+    const rows = await this.prisma.platformAdmin.findMany({
+      include: {
+        user: { select: { id: true, email: true, name: true, createdAt: true } },
+        role: { select: { id: true, name: true, permissions: { select: { action: true } } } },
+      },
+      orderBy: { createdAt: 'asc' },
+    });
+    return rows.map((a) => ({
+      userId: a.userId,
+      email: a.user.email,
+      name: a.user.name,
+      since: a.createdAt,
+      totpEnabled: a.totpEnabled,
+      role: a.role ? { id: a.role.id, name: a.role.name, permissions: a.role.permissions.map((p) => p.action) } : null,
+    }));
+  }
+
+  async grantAdmin(adminId: string, email: string, roleId: string) {
+    const user = await this.prisma.user.findUnique({ where: { email } });
+    if (!user) throw errors.badRequest('USER_NOT_FOUND', 'No user with this email');
+    const role = await this.prisma.platformRole.findUnique({ where: { id: roleId } });
+    if (!role) throw errors.badRequest('ROLE_NOT_FOUND', 'No role with this id');
+    const row = await this.prisma.platformAdmin.upsert({
+      where: { userId: user.id },
+      update: { roleId },
+      create: { userId: user.id, roleId },
+    });
+    await this.audit(adminId, 'admins.grant', 'user', user.id, { email, role: role.name });
+    return { userId: row.userId, roleId: row.roleId };
+  }
+
+  async revokeAdmin(adminId: string, userId: string) {
+    if (adminId === userId) throw errors.badRequest('CANNOT_REVOKE_SELF', 'You cannot revoke your own admin access');
+    const existing = await this.prisma.platformAdmin.findUnique({ where: { userId } });
+    if (!existing) throw errors.badRequest('NOT_AN_ADMIN', 'This user is not a platform admin');
+    await this.prisma.platformAdmin.delete({ where: { userId } });
+    await this.audit(adminId, 'admins.revoke', 'user', userId, {});
+    return { revoked: true };
+  }
+
+  async listRoles() {
+    const roles = await this.prisma.platformRole.findMany({
+      include: { permissions: { select: { action: true } }, _count: { select: { admins: true } } },
+      orderBy: { name: 'asc' },
+    });
+    return roles.map((r) => ({ id: r.id, name: r.name, permissions: r.permissions.map((p) => p.action), admins: r._count.admins }));
+  }
+
+  async createRole(adminId: string, name: string, permissions: string[]) {
+    const role = await this.prisma.platformRole.create({
+      data: { name, permissions: { create: permissions.map((action) => ({ action })) } },
+    });
+    await this.audit(adminId, 'admins.role_create', 'role', role.id, { name, permissions });
+    return { id: role.id, name: role.name };
+  }
+
+  // ---------- Admin 2FA (TOTP) ----------
+
+  async totpSetup(adminId: string) {
+    const admin = await this.prisma.platformAdmin.findUnique({ where: { userId: adminId }, include: { user: true } });
+    if (!admin) throw errors.badRequest('NOT_ADMIN', 'Not a platform admin');
+    const secret = generateTotpSecret();
+    await this.prisma.platformAdmin.update({ where: { userId: adminId }, data: { totpSecret: secret, totpEnabled: false } });
+    return { secret, uri: totpUri(secret, admin.user.email) };
+  }
+
+  async totpEnable(adminId: string, code: string) {
+    const admin = await this.prisma.platformAdmin.findUnique({ where: { userId: adminId } });
+    if (!admin?.totpSecret) throw errors.badRequest('TOTP_NOT_SET_UP', 'Run setup first');
+    if (!verifyTotp(admin.totpSecret, code)) throw errors.badRequest('TOTP_INVALID', 'Invalid code');
+    await this.prisma.platformAdmin.update({ where: { userId: adminId }, data: { totpEnabled: true } });
+    await this.audit(adminId, 'admins.2fa_enable', 'user', adminId, {});
+    return { enabled: true };
+  }
+
+  async totpDisable(adminId: string, code: string) {
+    const admin = await this.prisma.platformAdmin.findUnique({ where: { userId: adminId } });
+    if (!admin?.totpEnabled || !admin.totpSecret) throw errors.badRequest('TOTP_NOT_ENABLED', '2FA is not enabled');
+    if (!verifyTotp(admin.totpSecret, code)) throw errors.badRequest('TOTP_INVALID', 'Invalid code');
+    await this.prisma.platformAdmin.update({ where: { userId: adminId }, data: { totpEnabled: false, totpSecret: null } });
+    await this.audit(adminId, 'admins.2fa_disable', 'user', adminId, {});
+    return { enabled: false };
+  }
+
+  // ---------- Subscription actions ----------
+
+  async listPlans() {
+    return this.prisma.plan.findMany({ where: { isActive: true }, orderBy: { monthlyPrice: 'asc' } });
+  }
+
+  async extendTrial(restaurantId: string, adminId: string, days: number) {
+    if (!Number.isInteger(days) || days < 1 || days > 365) throw errors.badRequest('BAD_DAYS', 'Days must be 1-365');
+    const sub = await this.latestSubscription(restaurantId);
+    const base = sub.trialEndsAt && sub.trialEndsAt > new Date() ? sub.trialEndsAt : new Date();
+    const trialEndsAt = new Date(base.getTime() + days * 24 * 3600 * 1000);
+    const updated = await this.prisma.subscription.update({
+      where: { id: sub.id },
+      data: { trialEndsAt, status: sub.status === 'EXPIRED' ? 'TRIAL' : sub.status },
+    });
+    await this.audit(adminId, 'subscriptions.extend_trial', 'restaurant', restaurantId, { days, trialEndsAt });
+    await this.invalidatePublicMenu(restaurantId);
+    return { id: updated.id, status: updated.status, trialEndsAt: updated.trialEndsAt };
+  }
+
+  async changePlan(restaurantId: string, adminId: string, planId: string) {
+    const plan = await this.prisma.plan.findUnique({ where: { id: planId } });
+    if (!plan || !plan.isActive) throw errors.badRequest('PLAN_NOT_FOUND', 'No active plan with this id');
+    const sub = await this.latestSubscription(restaurantId);
+    const updated = await this.prisma.subscription.update({ where: { id: sub.id }, data: { planId } });
+    await this.audit(adminId, 'subscriptions.change_plan', 'restaurant', restaurantId, { from: sub.planId, to: planId, plan: plan.name });
+    return { id: updated.id, planId: updated.planId };
+  }
+
+  async activateSubscription(restaurantId: string, adminId: string) {
+    const sub = await this.latestSubscription(restaurantId);
+    const now = new Date();
+    const periodEnd = new Date(now.getTime() + 30 * 24 * 3600 * 1000);
+    const updated = await this.prisma.subscription.update({
+      where: { id: sub.id },
+      data: { status: 'ACTIVE', currentPeriodStart: now, currentPeriodEnd: periodEnd },
+    });
+    await this.audit(adminId, 'subscriptions.activate', 'restaurant', restaurantId, { currentPeriodEnd: periodEnd });
+    await this.invalidatePublicMenu(restaurantId);
+    return { id: updated.id, status: updated.status, currentPeriodEnd: updated.currentPeriodEnd };
+  }
+
+  // ---------- Platform analytics ----------
+
+  async analytics(days: number) {
+    const capped = Math.min(Math.max(days, 1), 90);
+    const since = new Date();
+    since.setUTCHours(0, 0, 0, 0);
+    since.setUTCDate(since.getUTCDate() - (capped - 1));
+
+    const [users, restaurants, views] = await Promise.all([
+      this.prisma.user.findMany({ where: { createdAt: { gte: since } }, select: { createdAt: true } }),
+      this.prisma.restaurant.findMany({ where: { createdAt: { gte: since } }, select: { createdAt: true } }),
+      this.prisma.dailyAnalytics.findMany({ where: { date: { gte: since } }, select: { date: true, menuViews: true, qrScans: true } }),
+    ]);
+
+    const day = (d: Date) => d.toISOString().slice(0, 10);
+    const buckets = new Map<string, { date: string; signups: number; restaurants: number; menuViews: number; qrScans: number }>();
+    for (let i = 0; i < capped; i++) {
+      const d = new Date(since.getTime() + i * 24 * 3600 * 1000);
+      buckets.set(day(d), { date: day(d), signups: 0, restaurants: 0, menuViews: 0, qrScans: 0 });
+    }
+    for (const u of users) buckets.get(day(u.createdAt))!.signups++;
+    for (const r of restaurants) buckets.get(day(r.createdAt))!.restaurants++;
+    for (const v of views) {
+      const b = buckets.get(day(v.date));
+      if (b) { b.menuViews += v.menuViews; b.qrScans += v.qrScans; }
+    }
+    const daily = [...buckets.values()];
+    return {
+      days: capped,
+      daily,
+      totals: {
+        signups: daily.reduce((a, b) => a + b.signups, 0),
+        restaurants: daily.reduce((a, b) => a + b.restaurants, 0),
+        menuViews: daily.reduce((a, b) => a + b.menuViews, 0),
+        qrScans: daily.reduce((a, b) => a + b.qrScans, 0),
+      },
+    };
+  }
+
+  private async invalidatePublicMenu(restaurantId: string) {
+    const r = await this.prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { slug: true } });
+    if (r) await this.cache.invalidate(PUBLIC_MENU_KEY(r.slug));
   }
 
   private async latestSubscription(restaurantId: string) {

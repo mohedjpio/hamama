@@ -138,6 +138,7 @@ export async function makePlatformAdmin(prisma: PrismaService, userId: string): 
           { action: 'users.read' },
           { action: 'audit.read' },
           { action: 'coupons.manage' },
+          { action: 'admins.manage' },
         ],
       },
     },

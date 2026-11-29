@@ -30,6 +30,18 @@ export class LoginDto {
   password!: string;
 }
 
+export class TwoFactorLoginDto {
+  @IsString()
+  @MinLength(16)
+  @MaxLength(128)
+  twoFactorToken!: string;
+
+  @IsString()
+  @MinLength(6)
+  @MaxLength(8)
+  code!: string;
+}
+
 export class RefreshDto {
   @IsString()
   refreshToken!: string;
