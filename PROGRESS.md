@@ -522,3 +522,24 @@ works without it and nothing in this batch needed it.
 - Web: public checkout zone picker with per-zone fee/eta, fee row in totals, min-order gate (warning + disabled submit), prep-time chip on menu header; owner dashboard delivery card (prep time + zone add/hide/delete); owner orders page shows zone name + fee line; customer gets fee/zone in the placed-order response. ar/en/fr.
 - Tests: 9 new jest e2e (delivery-zones.e2e-spec.ts), 3 new Playwright (delivery-zones.spec.ts). Full suite: jest 167/167, Playwright 43/43.
 - Known: zone list rows reuse the form label for min order ("حد أدنى للطلب (اختياري): 100") — cosmetic.
+
+## Batch 5a — customer order tracking + courier (2026-11-29, HEAD post-commit)
+
+**User asks:** customer sees live status steps (sent → confirmed → preparing → ready → out for delivery → delivered); owner can attach an optional courier (name + phone) to a delivery order; customer sees call/WhatsApp buttons only while the order is out for delivery.
+
+### What exists
+- **Data + API**: new `OUT_FOR_DELIVERY` status (transitions CONFIRMED→PREPARING→READY→OUT_FOR_DELIVERY→COMPLETED for delivery; pickup still completes from READY). `Order.courierName` (optional) + `Order.courierPhone` (optional). Owner endpoint `PATCH /restaurants/:id/orders/:orderId/courier` (owner/staff JWT). Phone validated digits-only, 8–15 chars, otherwise `COURIER_PHONE_INVALID`.
+- **Privacy**: the public guest tracking lookup (`GET /r/:slug/orders/lookup?orderNumber&phone`, already gated by order number + exact customer phone, same 404 either way) returns courier fields **only while status = OUT_FOR_DELIVERY**; before and after it returns `courierName: null, courierPhone: null`. No owner settings, analytics or staff lists are exposed on any public route.
+- **Customer page**: live tracking sheet (opened from the "تتبع طلبك" chip or order confirmation) with a step timeline — current step filled, pending greyed; pickup orders skip the out-for-delivery step; auto-refresh every 15 s until the order reaches a final state. While out for delivery: courier card with courier name (when set), اتصل بالمندوب (`tel:`) and واتساب (`wa.me`) buttons. ar/en/fr.
+- **Owner orders page**: inline courier editor (name optional + mobile + حفظ المندوب) on delivery orders, and a "خرج للتوصيل" action once an order is READY. Status colors include OUT_FOR_DELIVERY (purple #7c3aed).
+- **Docs**: CLAUDE.md endpoints + feature lists, README features, CHANGELOG entry.
+
+### Tests (real output)
+- Jest **171/171 passing** (12 suites) — includes new order-tracking suite: courier field validation (rejects letters, too short/long), 404 on unknown order, privacy gating (courier null at CONFIRMED, exposed at OUT_FOR_DELIVERY, hidden again after COMPLETED).
+- Playwright: order-tracking suite 2/2 green (stepper renders + courier actions appear only when out for delivery); customer-order spec updated for the new "اتبعت" label; full fresh pass pending.
+- Evidence: b5a-tracking-customer.png (mobile stepper + courier card), b5a-owner-orders-courier.png (owner courier editor).
+
+### Known limits
+- Customer tracking is polling (15 s), not push/WebSocket.
+- One courier per order (no courier history).
+- WhatsApp link uses `wa.me/<digits>` with the number as the owner typed it — no country-code normalization.
