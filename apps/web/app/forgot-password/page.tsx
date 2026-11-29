@@ -30,31 +30,29 @@ export default function ForgotPasswordPage() {
   return (
     <>
       <Nav />
-      <main style={{ maxWidth: 420 }}>
+      <main className="container-narrow">
+        <div className="card card-lift" style={{ padding: "2rem" }}>
         <h1>نسيت كلمة السر</h1>
         {sent ? (
-          <p style={{ marginTop: '1.5rem', lineHeight: 1.8 }}>
+          <p className="alert-ok" style={{ marginTop: '1.5rem', lineHeight: 1.8 }}>
             لو البريد ده مسجل عندنا، وصلك رابط إعادة التعيين. الرابط صالح لمدة ساعة.
             لو لم يصلك، تأكد من مجلد الرسائل غير المرغوبة.
           </p>
         ) : (
-          <form onSubmit={submit} style={{ display: 'grid', gap: '0.75rem', marginTop: '1.5rem' }}>
+          <form onSubmit={submit} className="form-stack" style={{ marginTop: "1.5rem" }}>
             <input required type="email" placeholder="البريد الإلكتروني" value={email}
-              onChange={(e) => setEmail(e.target.value)} style={inputStyle} />
-            <button className="cta" disabled={busy} style={{ border: 0, cursor: 'pointer' }}>
+              onChange={(e) => setEmail(e.target.value)} />
+            <button className="btn btn-primary btn-block" disabled={busy}>
               {busy ? '...' : 'أرسل رابط إعادة التعيين'}
             </button>
           </form>
         )}
-        <p style={{ marginTop: '1rem', color: '#93a1b0' }}>
-          تذكرتها؟ <a href="/login" style={{ color: '#e2552f' }}>دخول</a>
+        <p className="muted small" style={{ marginTop: '1rem' }}>
+          تذكرتها؟ <a href="/login">دخول</a>
         </p>
+        </div>
       </main>
     </>
   );
 }
 
-const inputStyle: React.CSSProperties = {
-  padding: '0.7rem', borderRadius: 8, border: '1px solid #2b3a49',
-  background: '#131a22', color: '#e7edf3', fontSize: '1rem',
-};

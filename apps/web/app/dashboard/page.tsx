@@ -9,6 +9,8 @@ interface Membership {
   restaurant: { id: string; name: string; slug: string };
 }
 
+const roleNames: Record<string, string> = { OWNER: 'مالك', MANAGER: 'مدير', STAFF: 'موظف' };
+
 export default function DashboardPage() {
   const router = useRouter();
   const [memberships, setMemberships] = useState<Membership[]>([]);
@@ -39,27 +41,27 @@ export default function DashboardPage() {
   return (
     <>
       <Nav />
-      <main>
+      <main className="container">
         <h1>مطاعمي</h1>
-        <ul style={{ marginTop: '1.5rem', listStyle: 'none' }}>
+        <p className="lead">اختر مطعمًا لإدارة منيوه، أو أنشئ مطعمًا جديدًا.</p>
+
+        <div className="grid-3" style={{ marginTop: '2rem' }}>
           {memberships.map((m) => (
-            <li key={m.restaurant.id} style={{ marginBottom: '0.75rem' }}>
-              <a href={`/dashboard/restaurants/${m.restaurant.id}`} style={{ color: '#e2552f', fontSize: '1.1rem' }}>
-                {m.restaurant.name}
-              </a>
-              <span style={{ color: '#93a1b0', marginInlineStart: '0.75rem' }}>
-                /m/{m.restaurant.slug} - {m.role}
-              </span>
-            </li>
+            <a key={m.restaurant.id} href={`/dashboard/restaurants/${m.restaurant.id}`}
+              className="card" style={{ textDecoration: 'none', color: 'inherit', display: 'block' }}>
+              <h3>{m.restaurant.name}</h3>
+              <p className="muted small" style={{ marginTop: '0.4rem' }} dir="ltr">/m/{m.restaurant.slug}</p>
+              <span className="badge" style={{ marginTop: '0.8rem' }}>{roleNames[m.role] ?? m.role}</span>
+            </a>
           ))}
-        </ul>
-        <form onSubmit={createRestaurant} style={{ display: 'flex', gap: '0.5rem', marginTop: '2rem' }}>
+        </div>
+
+        <form onSubmit={createRestaurant} className="card" style={{ display: 'flex', gap: '0.6rem', marginTop: '2rem', alignItems: 'center' }}>
           <input required placeholder="اسم مطعم جديد" value={name}
-            onChange={(e) => setName(e.target.value)}
-            style={{ padding: '0.6rem', borderRadius: 8, border: '1px solid #2b3a49', background: '#131a22', color: '#e7edf3' }} />
-          <button className="cta" style={{ border: 0, cursor: 'pointer' }}>إنشاء</button>
+            onChange={(e) => setName(e.target.value)} style={{ flex: 1 }} />
+          <button className="btn btn-primary">إنشاء</button>
         </form>
-        {error && <p style={{ color: '#ff7a5c' }}>{error}</p>}
+        {error && <p className="alert-error" style={{ marginTop: '0.75rem' }}>{error}</p>}
       </main>
     </>
   );

@@ -138,3 +138,36 @@
 - Playwright: new e2e/auth-pages.spec.ts (3 tests, real browser + real API;
   tokens are fished from the dev-log mailer output). Total 7/7 pass; jest
   17 suites / 91 tests unchanged and green; web build passes.
+
+## Design system batch / "unslop" pass (2026-11-29)
+- Full design critique + redesign across marketing, auth, dashboard, menu
+  builder, admin console and the public menu. Replaced the generic
+  dark+orange theme with a warm paper light theme (terracotta accent,
+  cream background, deep ink text).
+- Shared design system in apps/web/app/globals.css: tokens (colors, radii,
+  shadows, spacing) plus component classes (.card, .btn/.btn-primary/
+  .btn-ghost, .badge, .pill, .table, details-based FAQ accordions,
+  .menu-mock hero mock). Cairo font (Arabic-first) via next/font/google.
+- New shared components: components/Nav.tsx (sticky, SVG logo mark, links
+  collapse under 720px) and components/Footer.tsx.
+- Rewrote pages: home (was leftover "Phase 1 scaffold" dev copy; now hero +
+  CSS menu mock + features grid + how-it-works steps + CTA), features,
+  pricing (two real plan cards, badge no longer stretches full-width), faq
+  (accordions, was a bare bullet list), contact (was a bare bullet list).
+- Auth pages (login/register/forgot/reset/verify) moved to the shared card
+  layout with class-based inputs (were inline-style chaos).
+- Dashboard: restaurant cards + create form restyled (test selectors kept:
+  placeholder "اسم مطعم جديد", button "إنشاء").
+- Menu builder: pills/cards layout; ALL e2e selectors preserved (placeholders
+  "منيو جديد"/"قسم جديد"/"اسم المنتج"/"السعر", buttons "+"/"إضافة"/"نشر"/
+  "إلغاء النشر"/"رمز QR", "الحالة: {status}").
+- Admin console: was Tailwind classes with no Tailwind installed (rendered
+  unstyled); rewritten to .card/.table classes, error text "ليس مدير منصة"
+  preserved.
+- Public menu m/[slug]: cards, typography, category accent rule, theme
+  variables; root body > div[dir] structure and async params kept;
+  formatPrice now trims trailing .00 so whole amounts render cleanly.
+- Verified visually with real screenshots (desktop + 390px mobile, Arabic),
+  before/after pairs for home, pricing, public menu, login, menu builder.
+- Tests after the redesign: Playwright 7/7 pass, jest 17 suites / 91 tests
+  pass, next build (Next 16) 14 pages, tsc --noEmit clean.

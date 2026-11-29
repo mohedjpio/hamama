@@ -1,20 +1,35 @@
 import Nav from '../../components/Nav';
+import Footer from '../../components/Footer';
+
+const items = [
+  { t: 'منيو ثنائي اللغة', d: 'عربي وإنجليزي لكل صنف وقسم، مع اتجاه RTL كامل تلقائيًا.' },
+  { t: 'رمز QR فوري', d: 'QR جاهز للطباعة على الطاولات فور إنشاء المطعم.' },
+  { t: 'صور وأسعار وتنويعات', d: 'صور متعددة، أحجام بأسعار مختلفة، وإضافات مدفوعة لكل منتج.' },
+  { t: 'إدارة من الموبايل', d: 'لوحة تحكم بسيطة تعمل من أي موبايل بدون تطبيق.' },
+  { t: 'نشر بضغطة واحدة', d: 'جهّز تعديلاتك بهدوء ثم انشرها دفعة واحدة؛ العميل لا يرى المسودات.' },
+  { t: 'إخفاء الأصناف النافدة', d: 'عطّل صنفًا مؤقتًا بدون حذفه، ويختفي من المنيو فورًا.' },
+  { t: 'تخصيص المظهر', d: 'ألوان وشعار مطعمك على صفحة المنيو العامة.' },
+  { t: 'بدون تطبيق للعميل', d: 'المنيو صفحة ويب سريعة تعمل على أي موبايل.' },
+  { t: 'تحليلات المشاهدات', d: 'عدد مشاهدات المنيو يوميًا (قيد التطوير).' },
+];
 
 export default function Page() {
   return (
     <>
       <Nav />
-      <main>
+      <main className="container">
         <h1>المميزات</h1>
-        <ul style={{ marginTop: "1.5rem", paddingInlineStart: "1.25rem" }}>
-      <li key={"0"} style={{ marginBottom: "0.75rem", color: "#c6d0da" }}>منيو رقمي بالعربي والإنجليزي مع دعم كامل للاتجاه RTL</li>
-      <li key={"1"} style={{ marginBottom: "0.75rem", color: "#c6d0da" }}>رمز QR فوري لكل مطعم</li>
-      <li key={"2"} style={{ marginBottom: "0.75rem", color: "#c6d0da" }}>صور وأسعار وتنويعات وإضافات لكل منتج</li>
-      <li key={"3"} style={{ marginBottom: "0.75rem", color: "#c6d0da" }}>لوحة تحكم سهلة لإدارة المنيو من الموبايل</li>
-      <li key={"4"} style={{ marginBottom: "0.75rem", color: "#c6d0da" }}>نشر وإلغاء نشر بضغطة واحدة</li>
-      <li key={"5"} style={{ marginBottom: "0.75rem", color: "#c6d0da" }}>تحليلات مشاهدات المنيو (قريبًا)</li>
-        </ul>
+        <p className="lead">كل ما يحتاجه مطعمك لمنيو رقمي يشتغل من أول يوم.</p>
+        <div className="grid-3" style={{ marginTop: '2.5rem' }}>
+          {items.map((f) => (
+            <div className="card" key={f.t}>
+              <h3>{f.t}</h3>
+              <p className="muted" style={{ marginTop: '0.4rem' }}>{f.d}</p>
+            </div>
+          ))}
+        </div>
       </main>
+      <Footer />
     </>
   );
 }

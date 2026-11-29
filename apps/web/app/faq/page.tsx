@@ -1,18 +1,31 @@
 import Nav from '../../components/Nav';
+import Footer from '../../components/Footer';
+
+const faqs = [
+  { q: 'هل يحتاج عميلي لتحميل تطبيق؟', a: 'لا. المنيو يعمل من المتصفح مباشرة عبر رمز QR أو الرابط، على أي موبايل.' },
+  { q: 'هل يدعم العربي؟', a: 'نعم، عربي وإنجليزي مع دعم كامل للاتجاه من اليمين لليسار.' },
+  { q: 'كيف أحدّث الأسعار؟', a: 'من لوحة التحكم على موبايلك. التعديل يظهر للعملاء فور النشر.' },
+  { q: 'ماذا لو نفد صنف عندي؟', a: 'عطّله بضغطة واحدة من لوحة التحكم ويختفي من المنيو مؤقتًا، بدون حذفه.' },
+  { q: 'هل أستطيع إلغاء الاشتراك؟', a: 'نعم، في أي وقت من لوحة التحكم. يبقى المنيو متاحًا حتى نهاية دورة الفوترة.' },
+  { q: 'هل يمكنني تجربة الخدمة قبل الدفع؟', a: 'نعم، 14 يومًا مجانًا وبدون إدخال بطاقة.' },
+];
 
 export default function Page() {
   return (
     <>
       <Nav />
-      <main>
+      <main className="container" style={{ maxWidth: 760 }}>
         <h1>الأسئلة الشائعة</h1>
-        <ul style={{ marginTop: "1.5rem", paddingInlineStart: "1.25rem" }}>
-      <li key={"0"} style={{ marginBottom: "0.75rem", color: "#c6d0da" }}>هل يحتاج عميلي لتطبيق؟ لا، المنيو يعمل من المتصفح مباشرة عبر رمز QR.</li>
-      <li key={"1"} style={{ marginBottom: "0.75rem", color: "#c6d0da" }}>هل يدعم العربي؟ نعم، عربي وإنجليزي مع RTL كامل.</li>
-      <li key={"2"} style={{ marginBottom: "0.75rem", color: "#c6d0da" }}>كيف أحدّث الأسعار؟ من لوحة التحكم، والتعديل يظهر فورًا.</li>
-      <li key={"3"} style={{ marginBottom: "0.75rem", color: "#c6d0da" }}>هل أستطيع إلغاء الاشتراك؟ نعم في أي وقت من لوحة التحكم.</li>
-        </ul>
+        <div style={{ marginTop: '2rem' }}>
+          {faqs.map((f) => (
+            <details className="faq" key={f.q}>
+              <summary>{f.q}</summary>
+              <p>{f.a}</p>
+            </details>
+          ))}
+        </div>
       </main>
+      <Footer />
     </>
   );
 }

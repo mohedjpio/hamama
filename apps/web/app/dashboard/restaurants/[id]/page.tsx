@@ -105,72 +105,72 @@ export default function MenuBuilderPage() {
   return (
     <>
       <Nav />
-      <main>
+      <main className="container">
         <h1>محرر المنيو</h1>
 
-        <section style={card}>
-          <h2 style={h2}>المنيوهات</h2>
+        <section className="card" style={{ marginTop: "1.25rem" }}>
+          <h2 style={{ fontSize: '1.1rem', marginBottom: '0.75rem' }}>المنيوهات</h2>
           <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
             {menus.map((m) => (
               <button key={m.id} onClick={() => { setMenuId(m.id); setCategoryId(''); }}
-                style={chip(m.id === menuId)}>
+                className={'pill' + (m.id === menuId ? ' active' : '')}>
                 {m.name} {m.status === 'PUBLISHED' ? '●' : ''}
               </button>
             ))}
             <form onSubmit={addMenu} style={{ display: 'flex', gap: '0.5rem' }}>
-              <input value={newMenu} onChange={(e) => setNewMenu(e.target.value)} placeholder="منيو جديد" style={input} required />
-              <button style={btn}>+</button>
+              <input value={newMenu} onChange={(e) => setNewMenu(e.target.value)} placeholder="منيو جديد" style={{ width: 180 }} required />
+              <button className="btn btn-ghost" style={{ padding: '0.45rem 0.9rem' }}>+</button>
             </form>
           </div>
           {currentMenu && (
-            <div style={{ marginTop: '0.75rem', display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-              <span style={{ color: '#93a1b0' }}>الحالة: {currentMenu.status}</span>
+            <div style={{ marginTop: '0.75rem', display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
+              <span className={currentMenu.status === 'PUBLISHED' ? 'badge' : 'muted small'}>الحالة: {currentMenu.status}</span>
               {currentMenu.status === 'PUBLISHED'
-                ? <button onClick={unpublish} style={btn}>إلغاء النشر</button>
-                : <button onClick={publish} style={btn}>نشر</button>}
-              <button onClick={loadQr} style={btn}>رمز QR</button>
+                ? <button onClick={unpublish} className="btn btn-ghost" style={{ padding: '0.45rem 0.9rem' }}>إلغاء النشر</button>
+                : <button onClick={publish} className="btn btn-primary" style={{ padding: '0.45rem 0.9rem' }}>نشر</button>}
+              <button onClick={loadQr} className="btn btn-ghost" style={{ padding: '0.45rem 0.9rem' }}>رمز QR</button>
             </div>
           )}
           {qrUrl && <img src={qrUrl} alt="QR" width={160} style={{ marginTop: '0.75rem', background: '#fff', borderRadius: 8 }} />}
         </section>
 
         {menuId && (
-          <section style={card}>
-            <h2 style={h2}>الأقسام</h2>
+          <section className="card" style={{ marginTop: "1.25rem" }}>
+            <h2 style={{ fontSize: '1.1rem', marginBottom: '0.75rem' }}>الأقسام</h2>
             <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
               {categories.map((c) => (
-                <button key={c.id} onClick={() => setCategoryId(c.id)} style={chip(c.id === categoryId)}>
+                <button key={c.id} onClick={() => setCategoryId(c.id)} className={'pill' + (c.id === categoryId ? ' active' : '')}>
                   {c.name}{!c.isActive ? ' (مخفي)' : ''}
                 </button>
               ))}
               <form onSubmit={addCategory} style={{ display: 'flex', gap: '0.5rem' }}>
-                <input value={newCategory} onChange={(e) => setNewCategory(e.target.value)} placeholder="قسم جديد" style={input} required />
-                <button style={btn}>+</button>
+                <input value={newCategory} onChange={(e) => setNewCategory(e.target.value)} placeholder="قسم جديد" style={{ width: 180 }} required />
+                <button className="btn btn-ghost" style={{ padding: '0.45rem 0.9rem' }}>+</button>
               </form>
             </div>
           </section>
         )}
 
         {categoryId && (
-          <section style={card}>
-            <h2 style={h2}>المنتجات</h2>
+          <section className="card" style={{ marginTop: "1.25rem" }}>
+            <h2 style={{ fontSize: '1.1rem', marginBottom: '0.75rem' }}>المنتجات</h2>
             <ul style={{ listStyle: 'none' }}>
               {products.map((p) => (
-                <li key={p.id} style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', padding: '0.5rem 0', borderBottom: '1px solid #22303e' }}>
-                  <span style={{ flex: 1, textDecoration: p.isAvailable ? 'none' : 'line-through' }}>{p.name}</span>
-                  <span style={{ color: '#93a1b0' }}>{p.basePrice}</span>
-                  <button onClick={() => toggleAvailability(p)} style={btn}>
+                <li key={p.id} style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', padding: '0.6rem 0', borderBottom: '1px solid var(--border)' }}>
+                  <span style={{ flex: 1, textDecoration: p.isAvailable ? 'none' : 'line-through', color: p.isAvailable ? 'inherit' : 'var(--muted)' }}>{p.name}</span>
+                  <span className="muted">{p.basePrice}</span>
+                  <button onClick={() => toggleAvailability(p)} className="btn btn-ghost" style={{ padding: '0.35rem 0.8rem', fontSize: '0.9rem' }}>
                     {p.isAvailable ? 'إخفاء' : 'إظهار'}
                   </button>
                 </li>
               ))}
             </ul>
-            <form onSubmit={addProduct} style={{ display: 'flex', gap: '0.5rem', marginTop: '0.75rem' }}>
+            <form onSubmit={addProduct} style={{ display: 'flex', gap: '0.5rem', marginTop: '0.9rem', flexWrap: 'wrap' }}>
               <input value={newProduct.name} onChange={(e) => setNewProduct({ ...newProduct, name: e.target.value })}
-                placeholder="اسم المنتج" style={input} required />
+                placeholder="اسم المنتج" style={{ flex: 1, minWidth: 160 }} required />
               <input value={newProduct.price} onChange={(e) => setNewProduct({ ...newProduct, price: e.target.value })}
-                placeholder="السعر" type="number" step="0.01" min="0" style={{ ...input, width: 110 }} required />
-              <button style={btn}>إضافة</button>
+                placeholder="السعر" type="number" step="0.01" min="0" style={{ width: 110 }} required />
+              <button className="btn btn-primary" style={{ padding: '0.45rem 0.9rem' }}>إضافة</button>
             </form>
           </section>
         )}
@@ -179,12 +179,3 @@ export default function MenuBuilderPage() {
   );
 }
 
-const card: React.CSSProperties = { background: '#131a22', borderRadius: 12, padding: '1.25rem', marginTop: '1.25rem' };
-const h2: React.CSSProperties = { fontSize: '1.1rem', marginBottom: '0.75rem' };
-const input: React.CSSProperties = { padding: '0.5rem', borderRadius: 8, border: '1px solid #2b3a49', background: '#0b0f14', color: '#e7edf3' };
-const btn: React.CSSProperties = { padding: '0.45rem 0.9rem', borderRadius: 8, border: '1px solid #2b3a49', background: '#1b2631', color: '#e7edf3', cursor: 'pointer' };
-const chip = (active: boolean): React.CSSProperties => ({
-  ...btn,
-  background: active ? '#e2552f' : '#1b2631',
-  border: active ? '1px solid #e2552f' : '1px solid #2b3a49',
-});

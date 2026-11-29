@@ -1,14 +1,22 @@
 export default function Nav() {
   return (
-    <nav style={{ display: 'flex', gap: '1.25rem', padding: '1rem 1.5rem', borderBottom: '1px solid #22303e', alignItems: 'center', flexWrap: 'wrap' }}>
-      <a href="/" style={{ color: '#e2552f', fontWeight: 800, textDecoration: 'none', fontSize: '1.15rem' }}>منيو SaaS</a>
-      <a href="/features" style={{ color: '#93a1b0', textDecoration: 'none' }}>المميزات</a>
-      <a href="/pricing" style={{ color: '#93a1b0', textDecoration: 'none' }}>الأسعار</a>
-      <a href="/faq" style={{ color: '#93a1b0', textDecoration: 'none' }}>الأسئلة الشائعة</a>
-      <a href="/contact" style={{ color: '#93a1b0', textDecoration: 'none' }}>تواصل</a>
-      <span style={{ flex: 1 }} />
-      <a href="/login" style={{ color: '#e7edf3', textDecoration: 'none' }}>دخول</a>
-      <a href="/register" className="cta" style={{ padding: '0.45rem 1rem' }}>ابدأ مجانًا</a>
+    <nav className="nav">
+      <a href="/" className="brand">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <rect x="3" y="3" width="18" height="18" rx="4" stroke="#c14e1d" strokeWidth="2" />
+          <path d="M8 9h8M8 13h8M8 17h5" stroke="#c14e1d" strokeWidth="2" strokeLinecap="round" />
+        </svg>
+        منيو SaaS
+      </a>
+      <span className="nav-links">
+        <a href="/features">المميزات</a>
+        <a href="/pricing">الأسعار</a>
+        <a href="/faq">الأسئلة الشائعة</a>
+        <a href="/contact">تواصل</a>
+      </span>
+      <span className="spacer" />
+      <a href="/login">دخول</a>
+      <a href="/register" className="btn btn-primary" style={{ padding: '0.45rem 1rem' }}>ابدأ مجانًا</a>
     </nav>
   );
 }

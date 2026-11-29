@@ -27,24 +27,23 @@ function VerifyResult() {
 
   if (state === 'ok') {
     return (
-      <p role="status" style={{ marginTop: '1.5rem', lineHeight: 1.8 }}>
+      <p role="status" className="alert-ok" style={{ marginTop: '1.5rem', lineHeight: 1.8 }}>
         تم تأكيد بريدك الإلكتروني بنجاح. يمكنك الآن{' '}
-        <a href="/login" style={{ color: '#e2552f' }}>تسجيل الدخول</a>.
+        <a href="/login">تسجيل الدخول</a>.
       </p>
     );
   }
   if (state === 'busy') return <p style={{ marginTop: '1.5rem' }}>جارٍ التأكيد...</p>;
   return (
-    <div style={{ marginTop: '1.5rem', display: 'grid', gap: '0.75rem' }}>
+    <div className="form-stack" style={{ marginTop: '1.5rem' }}>
       {state === 'fail' && (
-        <p role="alert" style={{ color: '#ff7a5c' }}>
+        <p role="alert" className="alert-error">
           الرابط غير صالح أو منتهي. الصق الرمز من البريد أو سجّل من جديد.
         </p>
       )}
       <input placeholder="رمز التأكيد من البريد" value={token}
-        onChange={(e) => setToken(e.target.value)} style={inputStyle} />
-      <button className="cta" onClick={() => void verify(token)} disabled={!token}
-        style={{ border: 0, cursor: 'pointer' }}>
+        onChange={(e) => setToken(e.target.value)} />
+      <button className="btn btn-primary btn-block" onClick={() => void verify(token)} disabled={!token}>
         تأكيد
       </button>
     </div>
@@ -55,17 +54,15 @@ export default function VerifyEmailPage() {
   return (
     <>
       <Nav />
-      <main style={{ maxWidth: 420 }}>
+      <main className="container-narrow">
+        <div className="card card-lift" style={{ padding: "2rem" }}>
         <h1>تأكيد البريد الإلكتروني</h1>
         <Suspense fallback={<p style={{ marginTop: '1.5rem' }}>...</p>}>
           <VerifyResult />
         </Suspense>
+        </div>
       </main>
     </>
   );
 }
 
-const inputStyle: React.CSSProperties = {
-  padding: '0.7rem', borderRadius: 8, border: '1px solid #2b3a49',
-  background: '#131a22', color: '#e7edf3', fontSize: '1rem',
-};

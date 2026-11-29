@@ -33,30 +33,28 @@ export default function LoginPage() {
   return (
     <>
       <Nav />
-      <main style={{ maxWidth: 420 }}>
+      <main className="container-narrow">
+        <div className="card card-lift" style={{ padding: "2rem" }}>
         <h1>دخول</h1>
-        <form onSubmit={submit} style={{ display: 'grid', gap: '0.75rem', marginTop: '1.5rem' }}>
+        <form onSubmit={submit} className="form-stack" style={{ marginTop: "1.5rem" }}>
           <input required type="email" placeholder="البريد الإلكتروني" value={email}
-            onChange={(e) => setEmail(e.target.value)} style={inputStyle} />
+            onChange={(e) => setEmail(e.target.value)} />
           <input required type="password" placeholder="كلمة السر" value={password}
-            onChange={(e) => setPassword(e.target.value)} style={inputStyle} />
-          {error && <p style={{ color: '#ff7a5c' }}>{error}</p>}
-          <button className="cta" disabled={busy} style={{ border: 0, cursor: 'pointer' }}>
+            onChange={(e) => setPassword(e.target.value)} />
+          {error && <p className="alert-error">{error}</p>}
+          <button className="btn btn-primary btn-block" disabled={busy}>
             {busy ? '...' : 'دخول'}
           </button>
         </form>
-        <p style={{ marginTop: '1rem', color: '#93a1b0' }}>
-          <a href="/forgot-password" style={{ color: '#e2552f' }}>نسيت كلمة السر؟</a>
+        <p className="muted small" style={{ marginTop: '1rem' }}>
+          <a href="/forgot-password">نسيت كلمة السر؟</a>
         </p>
-        <p style={{ marginTop: '0.5rem', color: '#93a1b0' }}>
-          ليس لديك حساب؟ <a href="/register" style={{ color: '#e2552f' }}>سجّل الآن</a>
+        <p className="muted small" style={{ marginTop: '0.5rem' }}>
+          ليس لديك حساب؟ <a href="/register">سجّل الآن</a>
         </p>
+        </div>
       </main>
     </>
   );
 }
 
-const inputStyle: React.CSSProperties = {
-  padding: '0.7rem', borderRadius: 8, border: '1px solid #2b3a49',
-  background: '#131a22', color: '#e7edf3', fontSize: '1rem',
-};

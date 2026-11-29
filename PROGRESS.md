@@ -133,3 +133,12 @@ fallback). Resend free tier needs the user's own verified domain.
 7 Playwright + 91 jest pass. The email flow is now end-to-end: register ->
 verify email -> login; forgot -> reset -> login. Remaining for launch:
 user's own accounts (Resend domain, Supabase, hosts) per DEPLOYMENT.md.
+
+## Design batch (2026-11-29)
+"Unslop" redesign pass done: shared design system (tokens, Cairo font,
+component classes), every page restyled, admin's dead Tailwind classes
+replaced. Verified by inspecting real desktop + 390px Arabic screenshots.
+7 Playwright + 91 jest + build all green. No functional changes; all e2e
+selectors preserved. Remaining for launch is unchanged: user's own accounts
+(Resend domain, Supabase, hosts) per DEPLOYMENT.md. Possible future polish:
+user-uploaded logo/photo assets, dark mode variant.

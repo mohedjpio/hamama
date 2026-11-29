@@ -1,15 +1,18 @@
 import type { Metadata } from 'next';
+import { Cairo } from 'next/font/google';
 import './globals.css';
 
+const cairo = Cairo({ subsets: ['arabic', 'latin'], weight: ['400', '600', '700', '800'] });
+
 export const metadata: Metadata = {
-  title: 'MenuSaaS - Digital menus for restaurants and cafes',
+  title: 'منيو SaaS - قوائم طعام رقمية للمطاعم والكافيهات',
   description:
-    'Create, publish, and share beautiful digital menus with QR codes. Arabic and English, no app required for your customers.',
+    'أنشئ منيو رقمي احترافي لمطعمك، خصّص تصميمه، وانشره برمز QR. عربي وإنجليزي، وعملاؤك يتصفحون من المتصفح مباشرة.',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ar" dir="rtl">
+    <html lang="ar" dir="rtl" className={cairo.className}>
       <body>{children}</body>
     </html>
   );

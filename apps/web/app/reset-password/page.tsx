@@ -34,17 +34,17 @@ function ResetForm() {
   }
 
   return (
-    <form onSubmit={submit} style={{ display: 'grid', gap: '0.75rem', marginTop: '1.5rem' }}>
+    <form onSubmit={submit} className="form-stack" style={{ marginTop: "1.5rem" }}>
       {!tokenFromUrl && (
         <input required placeholder="الرمز من البريد" value={token}
-          onChange={(e) => setToken(e.target.value)} style={inputStyle} />
+          onChange={(e) => setToken(e.target.value)} />
       )}
       <input required type="password" placeholder="كلمة السر الجديدة" value={password}
-        onChange={(e) => setPassword(e.target.value)} style={inputStyle} />
+        onChange={(e) => setPassword(e.target.value)} />
       <input required type="password" placeholder="تأكيد كلمة السر" value={confirm}
-        onChange={(e) => setConfirm(e.target.value)} style={inputStyle} />
-      {error && <p role="alert" style={{ color: '#ff7a5c' }}>{error}</p>}
-      <button className="cta" disabled={busy} style={{ border: 0, cursor: 'pointer' }}>
+        onChange={(e) => setConfirm(e.target.value)} />
+      {error && <p role="alert" className="alert-error">{error}</p>}
+      <button className="btn btn-primary btn-block" disabled={busy}>
         {busy ? '...' : 'تعيين كلمة السر'}
       </button>
     </form>
@@ -55,20 +55,18 @@ export default function ResetPasswordPage() {
   return (
     <>
       <Nav />
-      <main style={{ maxWidth: 420 }}>
+      <main className="container-narrow">
+        <div className="card card-lift" style={{ padding: "2rem" }}>
         <h1>إعادة تعيين كلمة السر</h1>
         <Suspense fallback={<p style={{ marginTop: '1.5rem' }}>...</p>}>
           <ResetForm />
         </Suspense>
-        <p style={{ marginTop: '1rem', color: '#93a1b0' }}>
-          <a href="/forgot-password" style={{ color: '#e2552f' }}>طلب رابط جديد</a>
+        <p className="muted small" style={{ marginTop: '1rem' }}>
+          <a href="/forgot-password">طلب رابط جديد</a>
         </p>
+        </div>
       </main>
     </>
   );
 }
 
-const inputStyle: React.CSSProperties = {
-  padding: '0.7rem', borderRadius: 8, border: '1px solid #2b3a49',
-  background: '#131a22', color: '#e7edf3', fontSize: '1rem',
-};

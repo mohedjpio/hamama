@@ -1,17 +1,29 @@
 import Nav from '../../components/Nav';
+import Footer from '../../components/Footer';
 
 export default function Page() {
   return (
     <>
       <Nav />
-      <main>
+      <main className="container" style={{ maxWidth: 640 }}>
         <h1>تواصل معنا</h1>
-        <ul style={{ marginTop: "1.5rem", paddingInlineStart: "1.25rem" }}>
-      <li key={"0"} style={{ marginBottom: "0.75rem", color: "#c6d0da" }}>البريد: support@example.com</li>
-      <li key={"1"} style={{ marginBottom: "0.75rem", color: "#c6d0da" }}>واتساب: +20 100 000 0000</li>
-      <li key={"2"} style={{ marginBottom: "0.75rem", color: "#c6d0da" }}>الإسكندرية، مصر</li>
-        </ul>
+        <p className="lead">نسرد عادة خلال يوم عمل واحد.</p>
+        <div className="card" style={{ marginTop: '2rem', display: 'grid', gap: '1rem' }}>
+          <div>
+            <h3>البريد الإلكتروني</h3>
+            <p><a href="mailto:support@example.com">support@example.com</a></p>
+          </div>
+          <div>
+            <h3>واتساب</h3>
+            <p className="muted" dir="ltr" style={{ textAlign: 'start' }}>+20 100 000 0000</p>
+          </div>
+          <div>
+            <h3>الموقع</h3>
+            <p className="muted">الإسكندرية، مصر</p>
+          </div>
+        </div>
       </main>
+      <Footer />
     </>
   );
 }

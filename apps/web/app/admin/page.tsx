@@ -107,102 +107,108 @@ export default function AdminPage() {
 
   if (error) {
     return (
-      <main className="mx-auto max-w-3xl p-6">
+      <>
         <Nav />
-        <p className="mt-10 rounded bg-red-50 p-4 text-red-700">{error}</p>
-      </main>
+        <main className="container-narrow">
+          <div className="card" style={{ marginTop: '2rem' }}>
+            <p className="alert-error">{error}</p>
+          </div>
+        </main>
+      </>
     );
   }
-  if (!overview) return <main className="p-6">جار التحميل…</main>;
+  if (!overview) return <main className="container">جار التحميل…</main>;
 
   return (
-    <main className="mx-auto max-w-5xl space-y-8 p-6">
+    <>
       <Nav />
-      <h1 className="text-2xl font-bold">لوحة تحكم المنصة</h1>
+      <main className="container" style={{ display: 'grid', gap: '2rem' }}>
+        <h1>لوحة تحكم المنصة</h1>
 
-      <section className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <div className="rounded border p-4"><div className="text-sm text-gray-500">مطاعم</div><div className="text-2xl font-bold">{overview.restaurants}</div></div>
-        <div className="rounded border p-4"><div className="text-sm text-gray-500">مستخدمون</div><div className="text-2xl font-bold">{overview.users}</div></div>
-        {Object.entries(overview.subscriptionsByStatus).map(([status, count]) => (
-          <div key={status} className="rounded border p-4"><div className="text-sm text-gray-500">{status}</div><div className="text-2xl font-bold">{count}</div></div>
-        ))}
-      </section>
-
-      <section>
-        <h2 className="mb-2 text-lg font-semibold">المطاعم</h2>
-        <form onSubmit={(e) => { e.preventDefault(); void load(query); }} className="mb-3 flex gap-2">
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="بحث بالاسم أو الرابط"
-            className="w-64 rounded border px-3 py-1" />
-          <button className="rounded bg-gray-900 px-4 py-1 text-white">بحث</button>
-        </form>
-        <table className="w-full text-sm">
-          <thead><tr className="border-b text-right"><th>الاسم</th><th>المالك</th><th>الخطة</th><th>الحالة</th><th /></tr></thead>
-          <tbody>
-            {restaurants.map((r) => (
-              <tr key={r.id} className="border-b">
-                <td className="py-2">{r.name} <span className="text-gray-400">/m/{r.slug}</span></td>
-                <td>{r.owner?.email ?? '-'}</td>
-                <td>{r.subscription?.plan ?? '-'}</td>
-                <td>{r.subscription?.status ?? '-'}</td>
-                <td>
-                  {r.subscription?.status === 'SUSPENDED'
-                    ? <button onClick={() => void unsuspend(r.id)} className="rounded bg-green-600 px-3 py-1 text-white">رفع الإيقاف</button>
-                    : <button onClick={() => void suspend(r.id)} className="rounded bg-red-600 px-3 py-1 text-white">إيقاف</button>}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </section>
-
-      <section>
-        <h2 className="mb-2 text-lg font-semibold">الكوبونات</h2>
-        <form onSubmit={createCoupon} className="mb-3 flex gap-2">
-          <input value={couponForm.code} onChange={(e) => setCouponForm({ ...couponForm, code: e.target.value })}
-            placeholder="CODE" required className="rounded border px-3 py-1" />
-          <input value={couponForm.percentOff} onChange={(e) => setCouponForm({ ...couponForm, percentOff: e.target.value })}
-            placeholder="نسبة الخصم %" required type="number" min="1" max="100" className="w-32 rounded border px-3 py-1" />
-          <button className="rounded bg-gray-900 px-4 py-1 text-white">إنشاء</button>
-        </form>
-        <ul className="space-y-1 text-sm">
-          {coupons.map((c) => (
-            <li key={c.id} className="flex items-center gap-3">
-              <span className="font-mono">{c.code}</span>
-              <span>{c.percentOff != null ? `${c.percentOff}%` : `${c.amountOff} EGP`}</span>
-              <span className="text-gray-400">استخدام {c._count.redemptions}</span>
-              {c.isActive
-                ? <button onClick={() => void deactivateCoupon(c.id)} className="text-red-600 underline">تعطيل</button>
-                : <span className="text-gray-400">معطل</span>}
-            </li>
+        <section className="grid-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }}>
+          <div className="card"><div className="muted small">مطاعم</div><div style={{ fontSize: '1.8rem', fontWeight: 800 }}>{overview.restaurants}</div></div>
+          <div className="card"><div className="muted small">مستخدمون</div><div style={{ fontSize: '1.8rem', fontWeight: 800 }}>{overview.users}</div></div>
+          {Object.entries(overview.subscriptionsByStatus).map(([status, count]) => (
+            <div key={status} className="card"><div className="muted small">{status}</div><div style={{ fontSize: '1.8rem', fontWeight: 800 }}>{count}</div></div>
           ))}
-        </ul>
-      </section>
+        </section>
 
-      <section>
-        <h2 className="mb-2 text-lg font-semibold">المستخدمون</h2>
-        <table className="w-full text-sm">
-          <thead><tr className="border-b text-right"><th>البريد</th><th>الاسم</th><th>مطاعم</th><th>موثق</th></tr></thead>
-          <tbody>
-            {users.map((u) => (
-              <tr key={u.id} className="border-b">
-                <td className="py-1">{u.email}</td><td>{u.name}</td><td>{u.restaurants}</td><td>{u.emailVerified ? 'نعم' : 'لا'}</td>
-              </tr>
+        <section className="card">
+          <h2 style={{ marginBottom: '1rem' }}>المطاعم</h2>
+          <form onSubmit={(e) => { e.preventDefault(); void load(query); }} style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem' }}>
+            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="بحث بالاسم أو الرابط"
+              style={{ width: 260 }} />
+            <button className="btn btn-ghost" style={{ padding: '0.45rem 1rem' }}>بحث</button>
+          </form>
+          <table className="table">
+            <thead><tr><th>الاسم</th><th>المالك</th><th>الخطة</th><th>الحالة</th><th /></tr></thead>
+            <tbody>
+              {restaurants.map((r) => (
+                <tr key={r.id}>
+                  <td>{r.name} <span className="muted small">/m/{r.slug}</span></td>
+                  <td>{r.owner?.email ?? '-'}</td>
+                  <td>{r.subscription?.plan ?? '-'}</td>
+                  <td>{r.subscription?.status ?? '-'}</td>
+                  <td>
+                    {r.subscription?.status === 'SUSPENDED'
+                      ? <button onClick={() => void unsuspend(r.id)} className="btn btn-ghost" style={{ padding: '0.3rem 0.8rem', fontSize: '0.88rem', color: 'var(--success)' }}>رفع الإيقاف</button>
+                      : <button onClick={() => void suspend(r.id)} className="btn btn-ghost" style={{ padding: '0.3rem 0.8rem', fontSize: '0.88rem', color: 'var(--danger)' }}>إيقاف</button>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+
+        <section className="card">
+          <h2 style={{ marginBottom: '1rem' }}>الكوبونات</h2>
+          <form onSubmit={createCoupon} style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem', flexWrap: 'wrap' }}>
+            <input value={couponForm.code} onChange={(e) => setCouponForm({ ...couponForm, code: e.target.value })}
+              placeholder="CODE" required style={{ width: 160 }} />
+            <input value={couponForm.percentOff} onChange={(e) => setCouponForm({ ...couponForm, percentOff: e.target.value })}
+              placeholder="نسبة الخصم %" required type="number" min="1" max="100" style={{ width: 130 }} />
+            <button className="btn btn-primary" style={{ padding: '0.45rem 1rem' }}>إنشاء</button>
+          </form>
+          <ul style={{ listStyle: 'none', display: 'grid', gap: '0.5rem' }}>
+            {coupons.map((c) => (
+              <li key={c.id} style={{ display: 'flex', alignItems: 'center', gap: '0.9rem', borderBottom: '1px solid var(--border)', paddingBottom: '0.5rem' }}>
+                <strong style={{ fontFamily: 'monospace' }}>{c.code}</strong>
+                <span>{c.percentOff != null ? `${c.percentOff}%` : `${c.amountOff} ج.م.`}</span>
+                <span className="muted small">استخدام {c._count.redemptions}</span>
+                {c.isActive
+                  ? <button onClick={() => void deactivateCoupon(c.id)} className="btn btn-ghost" style={{ padding: '0.2rem 0.7rem', fontSize: '0.85rem', color: 'var(--danger)' }}>تعطيل</button>
+                  : <span className="muted small">معطل</span>}
+              </li>
             ))}
-          </tbody>
-        </table>
-      </section>
+          </ul>
+        </section>
 
-      <section>
-        <h2 className="mb-2 text-lg font-semibold">سجل الإجراءات</h2>
-        <ul className="space-y-1 text-sm">
-          {audit.map((a) => (
-            <li key={a.id}>
-              <span className="text-gray-400">{new Date(a.createdAt).toLocaleString('ar-EG')}</span>{' '}
-              {a.adminEmail} — {a.action} على {a.targetType} {a.targetId?.slice(0, 8)}
-            </li>
-          ))}
-        </ul>
-      </section>
-    </main>
+        <section className="card">
+          <h2 style={{ marginBottom: '1rem' }}>المستخدمون</h2>
+          <table className="table">
+            <thead><tr><th>البريد</th><th>الاسم</th><th>مطاعم</th><th>موثق</th></tr></thead>
+            <tbody>
+              {users.map((u) => (
+                <tr key={u.id}>
+                  <td>{u.email}</td><td>{u.name}</td><td>{u.restaurants}</td><td>{u.emailVerified ? 'نعم' : 'لا'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+
+        <section className="card">
+          <h2 style={{ marginBottom: '1rem' }}>سجل الإجراءات</h2>
+          <ul style={{ listStyle: 'none', display: 'grid', gap: '0.4rem', fontSize: '0.92rem' }}>
+            {audit.map((a) => (
+              <li key={a.id}>
+                <span className="muted">{new Date(a.createdAt).toLocaleString('ar-EG')}</span>{' '}
+                {a.adminEmail} — {a.action} على {a.targetType} {a.targetId?.slice(0, 8)}
+              </li>
+            ))}
+          </ul>
+        </section>
+      </main>
+    </>
   );
 }
