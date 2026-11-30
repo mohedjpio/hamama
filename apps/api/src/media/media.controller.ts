@@ -1,6 +1,5 @@
 import {
-  BadRequestException, Controller, Delete, Get, Inject, Param, ParseUUIDPipe,
-  Post, Query, UploadedFile, UseGuards, UseInterceptors,
+  BadRequestException, Controller, Delete, Get, Inject, Post, Query, UploadedFile, UseGuards, UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { RestaurantRole } from '@prisma/client';

@@ -94,7 +94,6 @@ export default function OrdersPage() {
   useEffect(() => {
     apiFetch<{ name: string; slug: string }>(`/restaurants/${restaurantId}`, { token: token() })
       .then(setRestMeta).catch(() => {});
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [restaurantId]);
 
   const [orders, setOrders] = useState<Order[] | null>(null);
@@ -178,7 +177,6 @@ export default function OrdersPage() {
       finally { setLive(false); }
     })();
     return () => { ctrl.abort(); clearTimeout(toastTimer); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [restaurantId]);
 
   // Poll for new orders every 20s; paused when the tab is hidden.

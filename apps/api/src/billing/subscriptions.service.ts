@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Plan, Prisma, RestaurantRole, Subscription, SubscriptionStatus } from '@prisma/client';
+import { Plan, Subscription, SubscriptionStatus } from '@prisma/client';
 import { AdminPrismaService } from '../prisma/admin-prisma.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { errors } from '../common/errors';

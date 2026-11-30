@@ -61,7 +61,6 @@ test.describe('owner overview dashboard (real browser + real API + real DB)', ()
     // dashboard header: translucent glass over the page, not a flat slab
     const headerBg = await page.evaluate(() => {
       const cs = getComputedStyle(document.querySelector('.oheader')!);
-      const wk = (cs as CSSStyleDeclaration & { webkitBackdropFilter?: string }).webkitBackdropFilter;
       return { bg: cs.backgroundColor,
         bf: cs.getPropertyValue('backdrop-filter'),
         wkbf: cs.getPropertyValue('-webkit-backdrop-filter'),

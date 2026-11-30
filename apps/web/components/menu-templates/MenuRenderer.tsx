@@ -482,7 +482,6 @@ function BlendyHero({ products, ctx, restaurantName, restaurantLogo }: {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const id = setInterval(() => { if (!document.hidden) go(active + 1); }, 2600);
     return () => clearInterval(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [n, paused, active]);
   useEffect(() => () => { if (wipeTimer.current) clearTimeout(wipeTimer.current); }, []);
 
@@ -983,7 +982,6 @@ export function MenuRenderer({ data, tpl, colors, lang, preview }: {
     }), { threshold: 0.25 });
     document.querySelectorAll('[id^="cat-"]').forEach((el) => obs.observe(el));
     return () => obs.disconnect();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   return (

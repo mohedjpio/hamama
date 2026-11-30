@@ -59,8 +59,6 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
       return tenantStore.run({ tx, restaurantId }, fn);
     });
   }
-
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   override $transaction(arg: any, options?: any): Promise<any> {
     const ctx = tenantStore.getStore();
     if (ctx) {

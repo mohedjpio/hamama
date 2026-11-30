@@ -128,7 +128,6 @@ export function OrderReturnClient({ slug, colors, radius, restaurantName, logoUr
         {/* restaurant header */}
         <header className={mounted ? 'ort-rise ort-rise-1' : undefined} style={{ textAlign: 'center', marginTop: '1.4rem' }}>
           {logo ? (
-            // eslint-disable-next-line @next/next/no-img-element
             <img src={logo} alt={restaurantName} style={{ width: 64, height: 64, borderRadius: '50%', objectFit: 'cover', border: `3px solid ${colors.accent}55` }} />
           ) : (
             <div aria-hidden style={{

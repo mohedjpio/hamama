@@ -74,7 +74,7 @@ describe('Delivery zones (e2e)', () => {
   });
 
   it('rejects zones of another restaurant (404, not cross-tenant edit)', async () => {
-    const { owner, zoneA } = await setup();
+    const { zoneA } = await setup();
     const other = await registerAndLogin(t.http, 'other@zones.com', 'Other');
     const otherRest = await createRestaurant(t.http, other.accessToken, 'Other Place');
     const res = await t.http.patch(`/api/v1/restaurants/${otherRest.id}/delivery-zones/${zoneA!.id}`)

@@ -5,7 +5,7 @@ const WEB = 'http://localhost:3100';
 const email = process.env.OWNER_EMAIL;
 const rid = process.env.RID;
 
-const login = await (await fetch(`${API}/auth/login`, {
+await (await fetch(`${API}/auth/login`, {
   method: 'POST', headers: { 'content-type': 'application/json' },
   body: JSON.stringify({ email, password: 'password123' }),
 })).json();

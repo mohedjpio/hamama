@@ -6,7 +6,7 @@ let ctx = await b.newContext({ viewport: { width: 390, height: 844 } });
 await ctx.addCookies([{ name: 'menusaas_locale', value: 'ar', url: 'http://localhost:3100' }]);
 let p = await ctx.newPage();
 let bytes = 0;
-p.on('response', async (r) => { try { bytes += (await r.body()).length; } catch {} });
+p.on('response', async (r) => { try { bytes += (await r.body()).length; } catch { /* byte counting is best-effort */ } });
 await p.goto('http://localhost:3100/m/mtam-alnyl', { waitUntil: 'networkidle' });
 const anim = await p.evaluate(() => {
   const sec = document.querySelector('.menu-soul section');

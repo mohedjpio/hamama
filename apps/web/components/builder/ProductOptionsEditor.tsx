@@ -39,7 +39,7 @@ export default function ProductOptionsEditor({ restaurantId, product, token, loc
     apiFetch<Group[]>(`/restaurants/${restaurantId}/modifier-groups`, { token: token() })
       .then(setGroups)
       .catch(() => setGroups([]));
-  useEffect(() => { void loadGroups(); /* eslint-disable-line react-hooks/exhaustive-deps */ }, [restaurantId]);
+  useEffect(() => { void loadGroups(); }, [restaurantId]);
 
   const run = async (fn: () => Promise<unknown>, ok: string) => {
     setBusy(true); setMsg('');

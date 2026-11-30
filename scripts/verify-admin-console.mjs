@@ -35,7 +35,6 @@ const pub2 = await p.request.get('http://localhost:3001/api/v1/public/menus/mtam
 out.publicAfterUnsuspend = pub2.status();
 
 // create a coupon
-const codeInput = p.locator('input').filter({ hasNot: p.locator('[type=number]') });
 await p.locator('form input').first().fill('AHLAN25');
 await p.locator('form input[type=number]').first().fill('25');
 await p.locator('section:has(input[placeholder="CODE"]) form button').click();

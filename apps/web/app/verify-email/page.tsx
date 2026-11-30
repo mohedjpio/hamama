@@ -24,7 +24,6 @@ function VerifyResult() {
 
   useEffect(() => {
     if (tokenFromUrl) void verify(tokenFromUrl);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tokenFromUrl]);
 
   if (state === 'ok') {

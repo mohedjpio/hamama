@@ -1,6 +1,5 @@
 import {
-  Body, Controller, Get, Headers, HttpCode, Param, ParseUUIDPipe,
-  Post, Query, UseGuards,
+  Body, Controller, Get, HttpCode, Post, Query, UseGuards,
 } from '@nestjs/common';
 import { RestaurantRole } from '@prisma/client';
 import { BillingService } from './billing.service';

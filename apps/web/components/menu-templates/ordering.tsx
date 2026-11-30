@@ -300,7 +300,6 @@ function OptionsModal({ p, lang, currency, colors, onClose, onAdd }: {
           <div className="ob-hero">
             <div key={selKey} className="ob-glow" aria-hidden
               style={{ background: `radial-gradient(circle, ${glowColor} 0%, transparent 70%)` }} />
-            {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={heroImg} alt={p.images[0].altText ?? name(p)} />
           </div>
         )}
@@ -634,7 +633,6 @@ function primaryBtn(colors: Props['colors']): React.CSSProperties {
 
 /* ---------------- Order status (confirmation + returning customer) ---------------- */
 
-const STATUS_KEYS = ['NEW', 'CONFIRMED', 'PREPARING', 'READY', 'COMPLETED', 'CANCELLED'] as const;
 
 interface OrderLookup {
   status: string; type: 'DELIVERY' | 'PICKUP';
@@ -662,7 +660,7 @@ export function OrderStatus({ slug, orderNumber, phone, lang, colors, onPaymentS
       setLoading(false);
     }
   };
-  useEffect(() => { void refresh(); /* eslint-disable-line react-hooks/exhaustive-deps */ }, [orderNumber]);
+  useEffect(() => { void refresh(); }, [orderNumber]);
 
   // Live follow: poll while the order is still moving.
   const done = order?.status === 'COMPLETED' || order?.status === 'CANCELLED';
@@ -673,7 +671,6 @@ export function OrderStatus({ slug, orderNumber, phone, lang, colors, onPaymentS
     if (done) return;
     const id = setInterval(() => { void refresh(); }, paymentMoving ? 3000 : 15000);
     return () => clearInterval(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [done, orderNumber, paymentMoving]);
 
   const status = order?.status ?? null;

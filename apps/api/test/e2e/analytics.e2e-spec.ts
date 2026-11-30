@@ -109,12 +109,18 @@ describe('Analytics: event ingestion + daily aggregates (e2e)', () => {
 
   it('R-6: ingestion is rate-limited per IP (61st event in a minute -> 429)', async () => {
     const { rest } = await publishedMenu();
-    let last = 0;
-    for (let i = 0; i < 61; i++) {
-      const res = await t.http.post(`/api/v1/public/menus/${rest.slug}/events`).send({ type: 'view' });
-      last = res.status;
-    }
-    expect(last).toBe(429);
+    await t.rateLimit.resetAll(); // window starts now, not during an earlier test
+    // Fire concurrently: Redis INCR is atomic, so exactly 60 pass and 1 is
+    // rejected. A sequential loop can exceed the 60s window under full-suite
+    // load (the key expires mid-loop and the count resets) - that was the
+    // historical flake, not a product bug.
+    const results = await Promise.all(
+      Array.from({ length: 61 }, () =>
+        t.http.post(`/api/v1/public/menus/${rest.slug}/events`).send({ type: 'view' })),
+    );
+    // Ingestion acknowledges with 202 (queued), not 201.
+    expect(results.filter((r) => r.status === 202)).toHaveLength(60);
+    expect(results.filter((r) => r.status === 429)).toHaveLength(1);
   });
 
   it('T-060: API responses carry security headers (helmet)', async () => {

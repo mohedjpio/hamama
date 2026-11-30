@@ -58,7 +58,6 @@ export default function AnalyticsPage() {
       if ((e as { status?: number }).status === 401) { router.push('/login'); return; }
       setError(t('errors.GENERIC'));
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [restaurantId, days]);
   useEffect(() => { void load(); }, [load]);
 

@@ -50,7 +50,7 @@ test.describe('options editor + analytics (real browser + real API + real DB)', 
     await expect(page.getByText('جبنة زيادة').first()).toBeVisible();
   });
 
-  test('menu sends view + product events; builder preview sends none; QR URL marks scans', async ({ page, request }) => {
+  test('menu sends view + product events; builder preview sends none; QR URL marks scans', async ({ page }) => {
     const types: string[] = [];
     page.on('request', (r) => {
       if (r.url().includes('/events')) types.push(JSON.parse(r.postData() ?? '{}').type);

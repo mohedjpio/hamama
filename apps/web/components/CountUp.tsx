@@ -43,7 +43,6 @@ export default function CountUp({
     }, { threshold: 0.4 });
     io.observe(el);
     return () => io.disconnect();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value, intl]);
 
   return <span ref={ref}>{display}{suffix}</span>;

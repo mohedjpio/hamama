@@ -47,7 +47,6 @@ export default function DishTyper({
     };
     later(() => { setIndex(0); typeDish(0); }, 2400);
     return () => { timers.current.forEach(clearTimeout); timers.current = []; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [items.map((i) => i.name).join('|'), locale]);
 
   return (

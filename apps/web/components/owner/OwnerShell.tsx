@@ -67,7 +67,6 @@ export default function OwnerShell({
   useEffect(() => {
     apiFetch<Membership[]>('/restaurants', { token: token() })
       .then(setMemberships).catch(() => {});
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const pollNew = useCallback(async () => {
@@ -75,7 +74,6 @@ export default function OwnerShell({
       const list = await apiFetch<unknown[]>(`/restaurants/${restaurantId}/orders?status=NEW&limit=50`, { token: token() });
       setNewOrders(list.length);
     } catch { /* keep last count */ }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [restaurantId]);
   useEffect(() => {
     void pollNew();

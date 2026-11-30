@@ -86,7 +86,6 @@ export default function TypingText({
     };
     later(step, pauseMs);
     return () => { timers.current.forEach(clearTimeout); timers.current = []; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phrases.join(''), locale]);
 
   return (

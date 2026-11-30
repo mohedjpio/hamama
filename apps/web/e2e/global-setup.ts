@@ -4,7 +4,6 @@ import { createServer, Server } from 'node:http';
 import path from 'node:path';
 
 declare global {
-  // eslint-disable-next-line no-var
   var __SERVERS__: ChildProcess[] | undefined;
 }
 

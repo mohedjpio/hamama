@@ -35,9 +35,8 @@ export class BillingService {
     // Optional coupon: validated + redeemed at checkout (D-020). The webhook's
     // amount check compares against the discounted invoice amount, so the
     // discount is what Paymob must actually charge.
-    let coupon: { id: string; code: string } | null = null;
     if (dto.couponCode) {
-      coupon = await this.redeemCoupon(restaurantId, dto.couponCode);
+      const coupon = await this.redeemCoupon(restaurantId, dto.couponCode);
       const c = await this.prisma.client.coupon.findUniqueOrThrow({ where: { id: coupon.id } });
       const base = Number(amount);
       const discounted = c.percentOff != null
