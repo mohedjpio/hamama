@@ -1,6 +1,6 @@
 import { CallHandler, ExecutionContext, Injectable, NestInterceptor } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { Observable } from 'rxjs';
+import { lastValueFrom, Observable } from 'rxjs';
 import { PrismaService } from '../../prisma/prisma.service';
 
 // NestJS marks @Sse() handlers with this metadata key (not exported publicly).
@@ -41,27 +41,21 @@ export class TenantInterceptor implements NestInterceptor {
       return created as unknown as Observable<unknown>;
     }
 
+    // Resolve the handler value INSIDE the tenant transaction, commit, and
+    // only then emit the response. Emitting before the commit lets the next
+    // request overtake it under event-loop load, so it reads pre-commit
+    // state (nested create 404s, double-cancel 201s, stale delete counts -
+    // the historical full-suite flake cluster).
     return new Observable<unknown>((subscriber) => {
       this.prisma
-        .withTenant(restaurantId, async () => {
-          await new Promise<void>((resolve, reject) => {
-            next.handle().subscribe({
-              next: (v) => subscriber.next(v),
-              error: (e) => {
-                subscriber.error(e);
-                reject(e);
-              },
-              complete: () => {
-                subscriber.complete();
-                resolve();
-              },
-            });
-          });
-        })
-        .catch((err) => {
-          // withTenant rejected before/around streaming (e.g. tx failure).
-          subscriber.error(err);
-        });
+        .withTenant(restaurantId, async () => lastValueFrom(next.handle()))
+        .then(
+          (value) => {
+            subscriber.next(value);
+            subscriber.complete();
+          },
+          (err) => subscriber.error(err),
+        );
     });
   }
 }
