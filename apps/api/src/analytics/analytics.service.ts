@@ -2,10 +2,28 @@ import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/commo
 import { Prisma } from '@prisma/client';
 import { AdminPrismaService } from '../prisma/admin-prisma.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { CacheService } from '../cache/cache.service';
 import { errors } from '../common/errors';
 import { IngestEventDto } from './dto/events.dto';
 
 const ROLLUP_INTERVAL_MS = 60 * 60 * 1000;
+
+/** Owner order/revenue stats: heavy aggregate, safe to serve slightly stale. */
+export const ORDERS_STATS_KEY = (restaurantId: string, days: number) => `analytics:orders:${restaurantId}:${days}`;
+export const ORDERS_STATS_TTL_MS = Number(process.env.ORDERS_STATS_CACHE_TTL_MS ?? 45_000);
+
+/** The dashboard contract for GET /restaurants/:id/analytics/orders. */
+export interface OrdersStats {
+  days: number;
+  currency: string;
+  totals: { orders: number; cancelled: number; revenue: number; avgOrderValue: number };
+  statusBreakdown: Record<string, number>;
+  typeBreakdown: Record<string, number>;
+  peakHoursUtc: { hour: number; count: number }[];
+  series: { date: string; orders: number; revenue: number }[];
+  topProducts: { name: string; quantity: number; revenue: number }[];
+  customers: { unique: number; returning: number };
+}
 
 interface TopEntry {
   id: string;
@@ -20,6 +38,7 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
   constructor(
     private readonly prisma: PrismaService,
     private readonly adminDb: AdminPrismaService,
+    private readonly cache: CacheService,
   ) {}
 
   onModuleInit(): void {
@@ -162,37 +181,95 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
    * hours are UTC (restaurants carry no timezone yet). Item names are the
    * order-time snapshots, so deleted products still read correctly.
    */
-  async ordersStats(restaurantId: string, days: number) {
+  async ordersStats(restaurantId: string, days: number): Promise<OrdersStats> {
+    const key = ORDERS_STATS_KEY(restaurantId, days);
+    const cached = await this.cache.get<OrdersStats>(key);
+    if (cached) return cached;
+    const stats = await this.computeOrdersStats(restaurantId, days);
+    await this.cache.set(key, stats, ORDERS_STATS_TTL_MS);
+    return stats;
+  }
+
+  /**
+   * Order + revenue analytics for the owner dashboard. Revenue counts every
+   * non-cancelled order at its final total (all server-side priced). Peak
+   * hours are UTC (restaurants carry no timezone yet). Item names are the
+   * order-time snapshots, so deleted products still read correctly.
+   *
+   * Aggregation happens in Postgres (GROUP BY), not in Node: the earlier
+   * implementation loaded every order in the window with its items and summed
+   * them in JavaScript, which cost ~1s at 16k orders and returned 500s under
+   * concurrent owners. The response shape is unchanged.
+   */
+  private async computeOrdersStats(restaurantId: string, days: number): Promise<OrdersStats> {
     const since = new Date(Date.now() - days * 24 * 3600 * 1000);
-    const restaurant = await this.prisma.client.restaurant.findUnique({ where: { id: restaurantId }, select: { currency: true } });
-    const orders = await this.prisma.client.order.findMany({
-      where: { restaurantId, createdAt: { gte: since } },
-      select: {
-        status: true, type: true, total: true, createdAt: true, customerPhone: true,
-        items: { select: { productName: true, quantity: true, lineTotal: true } },
-      },
-    });
-    const counted = orders.filter((o) => o.status !== 'CANCELLED');
+    const db = this.prisma.client;
+    const where = { restaurantId, createdAt: { gte: since } };
     const round = (n: number) => Math.round(n * 100) / 100;
-    const revenue = counted.reduce((a, o) => a + Number(o.total), 0);
+
+    const [restaurant, statusRows, typeRows, hourRows, dayRows, customerRows, productRows] = await Promise.all([
+      db.restaurant.findUnique({ where: { id: restaurantId }, select: { currency: true } }),
+      db.order.groupBy({ by: ['status'], where, _count: { _all: true }, _sum: { total: true } }),
+      db.order.groupBy({ by: ['type'], where, _count: { _all: true } }),
+      db.$queryRaw<{ hour: number; count: number }[]>`
+        SELECT EXTRACT(HOUR FROM ("createdAt" AT TIME ZONE 'UTC'))::int AS hour,
+               COUNT(*)::int AS count
+        FROM "Order"
+        WHERE "restaurantId" = ${restaurantId}::uuid AND "createdAt" >= ${since}
+        GROUP BY 1`,
+      db.$queryRaw<{ date: string; orders: number; revenue: string }[]>`
+        SELECT to_char("createdAt" AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS date,
+               COUNT(*) FILTER (WHERE status <> 'CANCELLED')::int AS orders,
+               COALESCE(SUM(total) FILTER (WHERE status <> 'CANCELLED'), 0)::text AS revenue
+        FROM "Order"
+        WHERE "restaurantId" = ${restaurantId}::uuid AND "createdAt" >= ${since}
+        GROUP BY 1`,
+      db.$queryRaw<{ unique: number; returning: number }[]>`
+        SELECT COUNT(*)::int AS unique,
+               COUNT(*) FILTER (WHERE c > 1)::int AS returning
+        FROM (
+          SELECT "customerPhone", COUNT(*) AS c
+          FROM "Order"
+          WHERE "restaurantId" = ${restaurantId}::uuid AND "createdAt" >= ${since}
+            AND status <> 'CANCELLED'
+          GROUP BY 1
+        ) t`,
+      db.$queryRaw<{ name: string; quantity: number; revenue: string }[]>`
+        SELECT i."productName" AS name,
+               SUM(i.quantity)::int AS quantity,
+               SUM(i."lineTotal")::text AS revenue
+        FROM "OrderItem" i
+        JOIN "Order" o ON o.id = i."orderId"
+        WHERE o."restaurantId" = ${restaurantId}::uuid AND o."createdAt" >= ${since}
+          AND o.status <> 'CANCELLED'
+        GROUP BY 1
+        ORDER BY SUM(i.quantity) DESC, 1 ASC
+        LIMIT 10`,
+    ]);
 
     const statusBreakdown: Record<string, number> = {};
     const typeBreakdown: Record<string, number> = {};
+    let counted = 0;
+    let cancelled = 0;
+    let revenue = 0;
+    for (const row of statusRows) {
+      statusBreakdown[row.status] = row._count._all;
+      if (row.status === 'CANCELLED') {
+        cancelled += row._count._all;
+      } else {
+        counted += row._count._all;
+        revenue += Number(row._sum.total ?? 0);
+      }
+    }
+    for (const row of typeRows) typeBreakdown[row.type] = row._count._all;
+
     const peak = new Array<number>(24).fill(0);
-    for (const o of orders) {
-      statusBreakdown[o.status] = (statusBreakdown[o.status] ?? 0) + 1;
-      typeBreakdown[o.type] = (typeBreakdown[o.type] ?? 0) + 1;
-      peak[o.createdAt.getUTCHours()]++;
+    for (const row of hourRows) {
+      if (row.hour >= 0 && row.hour < 24) peak[row.hour] = row.count;
     }
 
     const byDay = new Map<string, { orders: number; revenue: number }>();
-    for (const o of counted) {
-      const d = o.createdAt.toISOString().slice(0, 10);
-      const cur = byDay.get(d) ?? { orders: 0, revenue: 0 };
-      cur.orders++;
-      cur.revenue += Number(o.total);
-      byDay.set(d, cur);
-    }
+    for (const row of dayRows) byDay.set(row.date, { orders: row.orders, revenue: Number(row.revenue) });
     const series: { date: string; orders: number; revenue: number }[] = [];
     const today = new Date();
     today.setUTCHours(0, 0, 0, 0);
@@ -202,42 +279,21 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
       series.push({ date: d, orders: cur.orders, revenue: round(cur.revenue) });
     }
 
-    const perPhone = new Map<string, number>();
-    for (const o of counted) perPhone.set(o.customerPhone, (perPhone.get(o.customerPhone) ?? 0) + 1);
-    const customers = {
-      unique: perPhone.size,
-      returning: [...perPhone.values()].filter((c) => c > 1).length,
-    };
-
-    const byProduct = new Map<string, { name: string; quantity: number; revenue: number }>();
-    for (const o of counted) {
-      for (const it of o.items) {
-        const cur = byProduct.get(it.productName) ?? { name: it.productName, quantity: 0, revenue: 0 };
-        cur.quantity += it.quantity;
-        cur.revenue += Number(it.lineTotal);
-        byProduct.set(it.productName, cur);
-      }
-    }
-    const topProducts = [...byProduct.values()]
-      .sort((a, b) => b.quantity - a.quantity)
-      .slice(0, 10)
-      .map((p) => ({ name: p.name, quantity: p.quantity, revenue: round(p.revenue) }));
-
     return {
       days,
       currency: restaurant?.currency ?? 'EGP',
       totals: {
-        orders: counted.length,
-        cancelled: orders.length - counted.length,
+        orders: counted,
+        cancelled,
         revenue: round(revenue),
-        avgOrderValue: counted.length ? round(revenue / counted.length) : 0,
+        avgOrderValue: counted ? round(revenue / counted) : 0,
       },
       statusBreakdown,
       typeBreakdown,
       peakHoursUtc: peak.map((count, hour) => ({ hour, count })),
       series,
-      topProducts,
-      customers,
+      topProducts: productRows.map((p) => ({ name: p.name, quantity: p.quantity, revenue: round(Number(p.revenue)) })),
+      customers: { unique: customerRows[0]?.unique ?? 0, returning: customerRows[0]?.returning ?? 0 },
     };
   }
 

@@ -34,7 +34,7 @@ export function buildOptions(levels, holdSeconds) {
   for (const nm of NAMES) {
     thresholds[`http_req_duration{name:${nm}}`] = ['p(95)>=0'];
   }
-  for (const code of [200, 201, 202, 400, 404, 429, 500]) {
+  for (const code of [200, 201, 202, 400, 401, 404, 429, 500]) {
     thresholds[`http_status{code:${code}}`] = ['count>=0'];
   }
   for (const cls of ['2xx', '3xx', '4xx', '5xx']) {
@@ -85,7 +85,7 @@ export function report(data, levels, holdSeconds, label) {
     lines.push(pad(nm, 30) + padL(Math.round(d.count || 0), 8) + padL(num(d.med), 9) + padL(num(d['p(95)']), 9) + padL(num(d['p(99)']), 9));
   }
   const codes = [];
-  for (const code of [200, 201, 202, 400, 404, 429, 500]) {
+  for (const code of [200, 201, 202, 400, 401, 404, 429, 500]) {
     const c = ((m[`http_status{code:${code}}`] || {}).values || {}).count;
     if (c) codes.push(`${code}:${c}`);
   }

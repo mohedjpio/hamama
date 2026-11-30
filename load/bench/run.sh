@@ -24,6 +24,11 @@ APP_URL="postgresql://menusaas_app:${APP_PW}@localhost:5433/menusaas"
 
 psqlq() { psql -h 127.0.0.1 -p 5433 -U postgres -d menusaas -Atc "$1"; }
 
+# The bench rotates the RLS role password (production boot refuses the migration
+# default). Put the default back on exit so jest/e2e can authenticate again.
+restore_role() { psqlq "ALTER ROLE menusaas_app WITH PASSWORD 'menusaas_app'" > /dev/null 2>&1; }
+trap restore_role EXIT
+
 start_pg() {
   rm -f .embedded-postgres/data/postmaster.pid /tmp/.s.PGSQL.5433*
   node scripts/db-start.mjs > /tmp/db.log 2>&1 &
@@ -75,6 +80,13 @@ case "${1:-}" in
     fi
     start_api || exit 1
     cat /tmp/health.json; echo
+    if [ -n "${LOGIN_EMAIL:-}" ]; then
+      TOKEN=$(curl -s -m 5 -X POST http://127.0.0.1:3001/api/v1/auth/login \
+        -H 'content-type: application/json' \
+        -d "{\"email\":\"$LOGIN_EMAIL\",\"password\":\"$LOGIN_PASS\"}" | jq -r .accessToken)
+      export TOKEN
+      echo "token refreshed: ${TOKEN:0:12}..."
+    fi
     if [ -n "${POOL_SAMPLE:-}" ]; then
       rm -f "/tmp/pool-${TAG:-run}.txt"
       (

@@ -161,3 +161,28 @@ RID=<id> TOKEN=<jwt> TAG=dash LEVELS=1,2,4,8 HOLD=8 ./load/bench/run.sh bench da
 PUBLIC_MENU_CACHE_TTL_MS=1 TAG=menu-cold LEVELS=1,2,4,8 HOLD=8 ./load/bench/run.sh bench menu.js
 ./load/bench/run.sh ratelimit                   # single-IP order limit
 ```
+
+## 8. Follow-up measured: analytics/orders as SQL + 45 s cache
+
+`AnalyticsService.ordersStats` now aggregates in Postgres (`groupBy` for status
+and type, one SQL statement each for peak hours, daily series, unique/returning
+customers and top products) instead of loading every order with its items into
+Node, and the payload is cached per restaurant+days for 45 s
+(`ORDERS_STATS_CACHE_TTL_MS`). Response shape is unchanged.
+
+Same scenario, same dataset (~18k orders), same sandbox, before vs after:
+
+| owners | p95 before | p95 after | 500s before | 500s after |
+| --- | --- | --- | --- | --- |
+| 1 | 371 ms | 52 ms | 0% | 0% |
+| 2 | 788 ms | 101 ms | 0% | 0% |
+| 4 | 1573 ms | 149 ms | 0% | 0% |
+| 8 | 2644 ms | 280 ms | 3.75% | 0% |
+| 16 | 2788 ms | 646 ms | 19.5% | 0% |
+
+Throughput went from ~10 to ~66 requests/s (about 4x the page loads) and the
+endpoint itself from p50 866 ms / p95 2644 ms to p50 15 ms / p95 167 ms.
+
+With the fix in place the slowest remaining calls are `analytics/overview`
+(p50 106 ms, p95 588 ms) and the orders list (p50 61 ms, p95 500 ms); they were
+not part of this change.
