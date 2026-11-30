@@ -88,7 +88,6 @@ if (cats.length === 0) {
       token, body: { groupId: group.id },
     });
   }
-  cats = arr(ok(await req('GET', `/restaurants/${rid}/menus/${menu.id}/categories`, { token }), 'list categories'), 'categories');
 }
 
 // 5. Publish (tolerate "already published").

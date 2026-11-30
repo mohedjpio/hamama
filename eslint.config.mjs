@@ -41,7 +41,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['scripts/**/*.mjs', '*.mjs', 'apps/**/jest.config.js', 'apps/web/next.config.mjs', 'test/load/**/*.js', 'load/**/*.js'],
+    files: ['scripts/**/*.mjs', '*.mjs', 'apps/**/jest.config.js', 'apps/web/next.config.mjs', 'test/load/**/*.js', 'load/**/*.js', 'load/**/*.mjs'],
     languageOptions: {
       globals: {
         process: 'readonly', Buffer: 'readonly', console: 'readonly', URL: 'readonly', fetch: 'readonly',
