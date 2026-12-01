@@ -3,6 +3,11 @@ import Footer from '../components/Footer';
 import TypingText from '../components/TypingText';
 import DishTyper from '../components/DishTyper';
 import SoulBackdrop from '../components/SoulBackdrop';
+import Aurora from '../components/Aurora';
+import Ticker from '../components/Ticker';
+import Reveal from '../components/Reveal';
+import Spotlight from '../components/Spotlight';
+import Tilt from '../components/Tilt';
 import { translate } from '../lib/i18n';
 import { getServerLocale } from '../lib/i18n/server';
 
@@ -20,6 +25,7 @@ export default async function LandingPage() {
   const steps = [1, 2, 3].map((i) => ({ title: t(`home.s${i}t`), text: t(`home.s${i}d`) }));
   const names = t('home.mockItems').split('|');
   const prices = t('home.mockPrices').split('|');
+  const tickerWords = t('home.tickerWords').split('|');
   const typingPhrases = t('home.typingPhrases').split('|');
   const mockPairs = names.map((n, i) => ({ name: n, price: `${prices[i]} ${t('home.mockCurrency')}` }));
 
@@ -28,19 +34,21 @@ export default async function LandingPage() {
       <Nav />
       <main className="container">
         <section className="hero has-soul">
+          <Aurora />
           <SoulBackdrop variant="hero" parallax={34} />
           <div>
             <p className="hero-eyebrow">{t('home.eyebrow')}</p>
-            <h1>
+            <h1 className="hero-h1">
               {t('home.titlePrefix')}{' '}
               <TypingText phrases={typingPhrases} locale={locale} className="hero-typing" />
             </h1>
             <p className="lead">{t('home.lead')}</p>
             <div className="hero-actions">
-              <a className="btn btn-primary" href="/register">{t('home.ctaStart')}</a>
+              <a className="btn btn-primary btn-shine" href="/register">{t('home.ctaStart')}</a>
               <a className="btn btn-ghost" href="/pricing">{t('home.ctaPricing')}</a>
             </div>
           </div>
+          <Tilt className="tilt-wrap">
           <div className="menu-mock" aria-hidden="true">
             <div className="menu-mock-head">
               <strong>{t('home.mockRestaurant')}</strong>
@@ -57,21 +65,26 @@ export default async function LandingPage() {
               </div>
             ))}
           </div>
+          </Tilt>
         </section>
+
+        <Ticker items={tickerWords} />
 
         <section className="section section-tone has-soul">
           <SoulBackdrop variant="section" />
           <h2 className="section-title">{t('home.featuresTitle')}</h2>
           <p className="section-sub">{t('home.featuresSub')}</p>
           <div className="grid-3">
-            {features.map((f) => (
-              <div className="card" key={f.title}>
+            {features.map((f, i) => (
+              <Reveal delay={i * 110} key={f.title}>
+              <Spotlight className="card spot-card">
                 <span className="icon-chip">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d={f.icon} /></svg>
                 </span>
                 <h3>{f.title}</h3>
                 <p className="muted" style={{ marginTop: '0.4rem' }}>{f.text}</p>
-              </div>
+              </Spotlight>
+              </Reveal>
             ))}
           </div>
         </section>
@@ -80,21 +93,25 @@ export default async function LandingPage() {
           <h2 className="section-title">{t('home.howTitle')}</h2>
           <p className="section-sub">{t('home.howSub')}</p>
           <div className="steps">
-            {steps.map((s) => (
-              <div className="step card" key={s.title}>
+            {steps.map((s, i) => (
+              <Reveal delay={i * 120} key={s.title}>
+              <div className="step card">
                 <h3>{s.title}</h3>
                 <p className="muted" style={{ marginTop: '0.4rem' }}>{s.text}</p>
               </div>
+              </Reveal>
             ))}
           </div>
         </section>
 
         <section className="section" style={{ textAlign: 'center' }}>
-          <div className="card card-lift" style={{ padding: '2.5rem' }}>
+          <Reveal>
+          <div className="card card-lift cta-final" style={{ padding: '2.5rem' }}>
             <h2>{t('home.finalTitle')}</h2>
             <p className="muted" style={{ margin: '0.6rem 0 1.5rem' }}>{t('home.finalText')}</p>
-            <a className="btn btn-primary" href="/register">{t('home.ctaStart')}</a>
+            <a className="btn btn-primary btn-shine" href="/register">{t('home.ctaStart')}</a>
           </div>
+          </Reveal>
         </section>
       </main>
       <Footer />

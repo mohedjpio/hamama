@@ -46,6 +46,7 @@ export default {
     s3t: 'Publiez et collez le QR code', s3d: 'En un geste, votre menu est en ligne sur votre propre lien',
     finalTitle: 'Prêt à créer le menu de votre restaurant ?',
     finalText: 'Essai gratuit de 14 jours. Sans carte bancaire, résiliable à tout moment.',
+    tickerWords: 'Trois langues|QR instantané|Mises à jour en direct|Sans application|14 jours gratuits|Votre marque, votre style|Sur tous les téléphones',
   },
   features: {
     title: 'Fonctionnalités', sub: 'Tout ce qu’il faut à votre restaurant pour un menu numérique qui marche dès le premier jour',

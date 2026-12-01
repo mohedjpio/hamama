@@ -46,6 +46,7 @@ export default {
     s3t: 'Publish and stick the QR', s3d: 'One tap and the menu is live on your own link',
     finalTitle: 'Ready to build your restaurant menu?',
     finalText: 'Free 14-day trial. No card, cancel anytime.',
+    tickerWords: 'Three languages|Instant QR|Live updates|No app needed|14-day free trial|Your brand, your look|Works on any phone',
   },
   features: {
     title: 'Features', sub: 'Everything your restaurant needs for a digital menu that works from day one',
