@@ -1171,3 +1171,4 @@ body::after {
   .oside, .oside-toggle, .oside-lbl, .oside-toggle svg, .oside-link::after, .oside-upgrade::after { transition: none !important; }
   .oside-badge { animation: none; }
 }
+.af-card .af-field input:focus-visible { outline: none; }
