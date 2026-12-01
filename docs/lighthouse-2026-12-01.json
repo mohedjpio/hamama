@@ -1,0 +1,42 @@
+{
+ "landing": {
+  "perf": 75,
+  "a11y": 95,
+  "bp": 96,
+  "FCP": "0.9 s",
+  "LCP": "3.2 s",
+  "TBT": "740 ms",
+  "CLS": "0",
+  "SI": "1.8 s",
+  "failedA11y": [
+   "color-contrast"
+  ]
+ },
+ "login": {
+  "perf": 83,
+  "a11y": 96,
+  "bp": 96,
+  "FCP": "1.0 s",
+  "LCP": "1.0 s",
+  "TBT": "700 ms",
+  "CLS": "0.007",
+  "SI": "1.6 s",
+  "failedA11y": [
+   "color-contrast"
+  ]
+ },
+ "public-menu": {
+  "perf": 67,
+  "a11y": 94,
+  "bp": 96,
+  "FCP": "1.0 s",
+  "LCP": "3.8 s",
+  "TBT": "1,040 ms",
+  "CLS": "0",
+  "SI": "1.6 s",
+  "failedA11y": [
+   "aria-hidden-focus",
+   "landmark-one-main"
+  ]
+ }
+}
