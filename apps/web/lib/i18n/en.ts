@@ -85,6 +85,7 @@ export default {
     email: 'Email', whatsapp: 'WhatsApp', location: 'Location', locationValue: 'Alexandria, Egypt',
   },
   auth: {
+    welcomeBack: 'Welcome back!', welcomeBackText: 'Already a member? Log in with your details and pick up where you left off.', helloFriend: 'Hello, friend!', helloFriendText: 'Create your account and put your restaurant menu online in minutes.', showPassword: 'Show password', hidePassword: 'Hide password',
     loginTitle: 'Log in', email: 'Email', password: 'Password',
     loginBtn: 'Log in', forgot: 'Forgot your password?', noAccount: 'No account yet?', registerNow: 'Sign up',
     twoFactorHint: 'Enter the code from your authenticator app to finish signing in:', twoFactorBtn: 'Verify and sign in', badTwoFactor: 'Invalid code. Try again.',

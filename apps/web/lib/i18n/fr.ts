@@ -85,6 +85,7 @@ export default {
     email: 'E-mail', whatsapp: 'WhatsApp', location: 'Adresse', locationValue: 'Alexandrie, Égypte',
   },
   auth: {
+    welcomeBack: 'Bon retour !', welcomeBackText: 'Déjà membre ? Connectez-vous et reprenez où vous en étiez.', helloFriend: 'Bonjour, ami !', helloFriendText: 'Créez votre compte et mettez le menu de votre restaurant en ligne en quelques minutes.', showPassword: 'Afficher le mot de passe', hidePassword: 'Masquer le mot de passe',
     loginTitle: 'Connexion', email: 'E-mail', password: 'Mot de passe',
     loginBtn: 'Connexion', forgot: 'Mot de passe oublié ?', noAccount: 'Pas encore de compte ?', registerNow: 'Inscrivez-vous',
     twoFactorHint: 'Saisissez le code de votre application d’authentification :', twoFactorBtn: 'Vérifier et se connecter', badTwoFactor: 'Code invalide. Réessayez.',

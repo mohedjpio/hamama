@@ -85,6 +85,7 @@ export default {
     email: 'البريد الإلكتروني', whatsapp: 'واتساب', location: 'الموقع', locationValue: 'الإسكندرية، مصر',
   },
   auth: {
+    welcomeBack: 'أهلاً بعودتك!', welcomeBackText: 'عندك حساب بالفعل؟ سجّل دخولك ببياناتك وكمّل شغلك.', helloFriend: 'أهلاً يا صديقي!', helloFriendText: 'اعمل حسابك وابدأ منيو مطعمك في دقايق.', showPassword: 'إظهار كلمة السر', hidePassword: 'إخفاء كلمة السر',
     loginTitle: 'دخول', email: 'البريد الإلكتروني', password: 'كلمة السر',
     loginBtn: 'دخول', forgot: 'نسيت كلمة السر؟', noAccount: 'ليس لديك حساب؟', registerNow: 'سجّل الآن',
     twoFactorHint: 'أدخل الكود من تطبيق المصادقة لإتمام الدخول:', twoFactorBtn: 'تأكيد الدخول', badTwoFactor: 'الكود غير صحيح. حاول مرة أخرى.',

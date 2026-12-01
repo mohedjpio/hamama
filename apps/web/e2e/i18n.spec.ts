@@ -38,8 +38,8 @@ test.describe('i18n (real browser + real API)', () => {
     await expect(page.locator('h1')).toHaveText('Connexion');
     await page.getByPlaceholder('E-mail').fill('nobody@test.com');
     await page.getByPlaceholder('Mot de passe').fill('wrongpassword1');
-    await page.locator('button.btn-primary').click();
-    await expect(page.locator('.alert-error')).toContainText('incorrect');
+    await page.locator('.af-submit').click();
+    await expect(page.locator('p[role=alert]')).toContainText('incorrect');
   });
 
   test('public menu toggle switches language/direction with fallback; ?lang is URL-aware', async ({ page, request }) => {
