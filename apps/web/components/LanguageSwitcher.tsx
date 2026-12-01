@@ -1,6 +1,6 @@
 'use client';
 import { useI18n, setClientLocale } from './I18n';
-import { LOCALES } from '../lib/i18n';
+import { LOCALES } from '../lib/i18n/core';
 
 const LABELS: Record<string, string> = { ar: 'عربي', en: 'EN', fr: 'FR' };
 

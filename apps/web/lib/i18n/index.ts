@@ -2,19 +2,8 @@ import ar from './ar';
 import en from './en';
 import fr from './fr';
 
-export const LOCALES = ['ar', 'en', 'fr'] as const;
-export type Locale = (typeof LOCALES)[number];
-
-export const LOCALE_COOKIE = 'menusaas_locale';
-
-export function isLocale(value: unknown): value is Locale {
-  return typeof value === 'string' && (LOCALES as readonly string[]).includes(value);
-}
-
-export function dirOf(locale: Locale): 'rtl' | 'ltr' {
-  return locale === 'ar' ? 'rtl' : 'ltr';
-}
-
+export * from './core';
+import { LOCALES, Locale } from './core';
 export const catalogs: Record<Locale, Record<string, unknown>> = { ar, en, fr };
 
 /** Dot-path lookup ("nav.login") with fallback: locale -> ar -> the key itself. */

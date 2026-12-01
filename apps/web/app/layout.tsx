@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { Readex_Pro } from 'next/font/google';
 import './globals.css';
-import { dirOf } from '../lib/i18n';
+import { catalogs, dirOf } from '../lib/i18n';
 import { getServerLocale } from '../lib/i18n/server';
 import { I18nProvider } from '../components/I18n';
 
@@ -18,7 +18,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang={locale} dir={dirOf(locale)} className={readex.className}>
       <body>
-        <I18nProvider locale={locale}>{children}</I18nProvider>
+        <I18nProvider locale={locale} catalog={catalogs[locale]}>{children}</I18nProvider>
       </body>
     </html>
   );
