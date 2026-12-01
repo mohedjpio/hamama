@@ -8,6 +8,11 @@ import Ticker from '../components/Ticker';
 import Reveal from '../components/Reveal';
 import Spotlight from '../components/Spotlight';
 import Tilt from '../components/Tilt';
+import ScrollProgress from '../components/ScrollProgress';
+import Magnetic from '../components/Magnetic';
+import SplitTitle from '../components/SplitTitle';
+import FloatChips from '../components/FloatChips';
+import CountUp from '../components/CountUp';
 import { translate } from '../lib/i18n';
 import { getServerLocale } from '../lib/i18n/server';
 
@@ -27,15 +32,19 @@ export default async function LandingPage() {
   const prices = t('home.mockPrices').split('|');
   const tickerWords = t('home.tickerWords').split('|');
   const typingPhrases = t('home.typingPhrases').split('|');
+  const statNums = t('home.statNums').split('|').map(Number);
+  const statLabels = t('home.statLabels').split('|');
   const mockPairs = names.map((n, i) => ({ name: n, price: `${prices[i]} ${t('home.mockCurrency')}` }));
 
   return (
     <>
+      <ScrollProgress />
       <Nav />
       <main className="container">
         <section className="hero has-soul">
           <Aurora />
           <SoulBackdrop variant="hero" parallax={34} />
+          <FloatChips />
           <div>
             <p className="hero-eyebrow">{t('home.eyebrow')}</p>
             <h1 className="hero-h1">
@@ -44,8 +53,8 @@ export default async function LandingPage() {
             </h1>
             <p className="lead">{t('home.lead')}</p>
             <div className="hero-actions">
-              <a className="btn btn-primary btn-shine" href="/register">{t('home.ctaStart')}</a>
-              <a className="btn btn-ghost" href="/pricing">{t('home.ctaPricing')}</a>
+              <Magnetic><a className="btn btn-primary btn-shine" href="/register">{t('home.ctaStart')}</a></Magnetic>
+              <Magnetic><a className="btn btn-ghost" href="/pricing">{t('home.ctaPricing')}</a></Magnetic>
             </div>
           </div>
           <Tilt className="tilt-wrap">
@@ -54,25 +63,27 @@ export default async function LandingPage() {
               <strong>{t('home.mockRestaurant')}</strong>
               <div className="muted small">{t('home.mockMenu')}</div>
             </div>
-            <div className="menu-mock-item">
-              <DishTyper items={mockPairs} priceClass="menu-mock-price" locale={locale} />
-            </div>
-            {names.slice(1).map((n, i) => (
-              <div className="menu-mock-item" key={n}>
-                <span>{n}</span>
-                <span className="menu-mock-dots" />
-                <span className="menu-mock-price">{prices[i + 1]} {t('home.mockCurrency')}</span>
-              </div>
-            ))}
+            <DishTyper items={mockPairs} priceClass="menu-mock-price" locale={locale} />
           </div>
           </Tilt>
         </section>
 
         <Ticker items={tickerWords} />
 
+        <section className="stats">
+          {statNums.map((n, i) => (
+            <Reveal delay={i * 100} key={statLabels[i]}>
+              <div className="stat">
+                <div className="stat-num"><CountUp value={n} locale={locale} durationMs={1400} /></div>
+                <div className="muted">{statLabels[i]}</div>
+              </div>
+            </Reveal>
+          ))}
+        </section>
+
         <section className="section section-tone has-soul">
           <SoulBackdrop variant="section" />
-          <h2 className="section-title">{t('home.featuresTitle')}</h2>
+          <SplitTitle className="section-title" text={t('home.featuresTitle')} />
           <p className="section-sub">{t('home.featuresSub')}</p>
           <div className="grid-3">
             {features.map((f, i) => (
@@ -90,7 +101,7 @@ export default async function LandingPage() {
         </section>
 
         <section className="section section-dots">
-          <h2 className="section-title">{t('home.howTitle')}</h2>
+          <SplitTitle className="section-title" text={t('home.howTitle')} />
           <p className="section-sub">{t('home.howSub')}</p>
           <div className="steps">
             {steps.map((s, i) => (
@@ -107,9 +118,9 @@ export default async function LandingPage() {
         <section className="section" style={{ textAlign: 'center' }}>
           <Reveal>
           <div className="card card-lift cta-final" style={{ padding: '2.5rem' }}>
-            <h2>{t('home.finalTitle')}</h2>
+            <SplitTitle text={t('home.finalTitle')} />
             <p className="muted" style={{ margin: '0.6rem 0 1.5rem' }}>{t('home.finalText')}</p>
-            <a className="btn btn-primary btn-shine" href="/register">{t('home.ctaStart')}</a>
+            <Magnetic strength={0.25}><a className="btn btn-primary btn-shine" href="/register">{t('home.ctaStart')}</a></Magnetic>
           </div>
           </Reveal>
         </section>

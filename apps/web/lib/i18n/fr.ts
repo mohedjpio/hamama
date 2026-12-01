@@ -47,6 +47,8 @@ export default {
     finalTitle: 'Prêt à créer le menu de votre restaurant ?',
     finalText: 'Essai gratuit de 14 jours. Sans carte bancaire, résiliable à tout moment.',
     tickerWords: 'Trois langues|QR instantané|Mises à jour en direct|Sans application|14 jours gratuits|Votre marque, votre style|Sur tous les téléphones',
+    statNums: '3|14|1',
+    statLabels: 'Langues du menu|Jours d\'essai gratuits|QR code par restaurant',
   },
   features: {
     title: 'Fonctionnalités', sub: 'Tout ce qu’il faut à votre restaurant pour un menu numérique qui marche dès le premier jour',

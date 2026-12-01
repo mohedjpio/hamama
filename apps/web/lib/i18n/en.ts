@@ -47,6 +47,8 @@ export default {
     finalTitle: 'Ready to build your restaurant menu?',
     finalText: 'Free 14-day trial. No card, cancel anytime.',
     tickerWords: 'Three languages|Instant QR|Live updates|No app needed|14-day free trial|Your brand, your look|Works on any phone',
+    statNums: '3|14|1',
+    statLabels: 'Menu languages|Free trial days|QR code per restaurant',
   },
   features: {
     title: 'Features', sub: 'Everything your restaurant needs for a digital menu that works from day one',
