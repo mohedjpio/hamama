@@ -1172,3 +1172,16 @@ body::after {
   .oside-badge { animation: none; }
 }
 .af-card .af-field input:focus-visible { outline: none; }
+
+/* Analytics page motion */
+.ocontent .a-card { animation: o-card 0.7s var(--ease) calc(var(--o-delay) + 0.1s + var(--i, 0) * 80ms) backwards; transition: transform 0.3s var(--ease), box-shadow 0.3s var(--ease), border-color 0.3s var(--ease); }
+.ocontent .a-card:hover { transform: translateY(-3px); box-shadow: 0 14px 32px rgba(120, 52, 18, 0.12); border-color: var(--accent); }
+.a-stack { display: flex; height: 10px; border-radius: 999px; overflow: hidden; gap: 2px; margin-bottom: 0.7rem; background: var(--border); }
+.a-stack > i { display: block; min-width: 6px; transform-origin: left center; animation: o-bar-x 0.9s var(--ease) calc(var(--o-delay) + 0.5s + var(--si, 0) * 90ms) backwards; }
+[dir='rtl'] .a-stack > i { transform-origin: right center; }
+.pill { transition: background 0.25s var(--ease), color 0.25s var(--ease), transform 0.2s var(--ease); }
+.pill:active { transform: scale(0.94); }
+@media (prefers-reduced-motion: reduce) {
+  .ocontent .a-card, .a-stack > i, .o-bar { animation: none !important; transition: none !important; }
+  .ocontent .a-card:hover { transform: none; }
+}

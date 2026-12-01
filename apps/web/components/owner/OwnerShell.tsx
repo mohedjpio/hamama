@@ -44,7 +44,7 @@ interface Membership { role: string; restaurant: { id: string; name: string; slu
 
 export default function OwnerShell({
   restaurantId, restaurantName, slug, active, children,
-  searchValue, onSearch,
+  searchValue, onSearch, pathKey,
 }: {
   restaurantId: string;
   restaurantName: string;
@@ -53,11 +53,21 @@ export default function OwnerShell({
   children: React.ReactNode;
   searchValue?: string;
   onSearch?: (q: string) => void;
+  pathKey?: string;
 }) {
   const { t } = useI18n();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [splash] = useState(() => shouldSplash());
+  // the shell is persistent: once the opening has played, later page changes must not wait on it
+  const [opening, setOpening] = useState(splash);
+  useEffect(() => {
+    if (!splash) return;
+    const id = setTimeout(() => setOpening(false), 3600);
+    return () => clearTimeout(id);
+  }, [splash]);
+  const firstPath = useRef(pathKey);
+  useEffect(() => { if (pathKey !== firstPath.current) setOpening(false); }, [pathKey]);
   const [collapsed, setCollapsed] = useState(() => {
     try { return typeof window !== 'undefined' && localStorage.getItem('menusaas_sidebar_collapsed') === '1'; } catch { return false; }
   });
@@ -122,7 +132,7 @@ export default function OwnerShell({
   const title = menuLinks.find((l) => l.key === active)?.label ?? '';
 
   return (
-    <div className="oshell" data-splash={splash ? '1' : undefined} data-collapsed={collapsed ? '1' : '0'}>
+    <div className="oshell" data-splash={opening ? '1' : undefined} data-collapsed={collapsed ? '1' : '0'}>
       {splash && <DashSplash brand={t('nav.brand')} icon={<Icon d={ICONS.restaurants} />} />}
       <button type="button" className="oside-toggle" onClick={toggleCollapsed} aria-expanded={!collapsed}
         aria-controls="owner-sidebar" aria-label={collapsed ? t('owner.expand') : t('owner.collapse')}>
@@ -217,7 +227,7 @@ export default function OwnerShell({
             </span>
           </span>
         </header>
-        <div className="ocontent">{children}</div>
+        <div className="ocontent" key={pathKey}>{children}</div>
       </div>
     </div>
   );

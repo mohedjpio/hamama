@@ -1,7 +1,6 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import OwnerShell from '../../../../../components/owner/OwnerShell';
 import { API_URL, apiFetch } from '../../../../../lib/api';
 import { formatPrice } from '../../../../../lib/format';
 import { useI18n } from '../../../../../components/I18n';
@@ -91,13 +90,7 @@ export default function OrdersPage() {
   const restaurantId = params.id;
   const token = () => localStorage.getItem('accessToken')!;
 
-  useEffect(() => {
-    apiFetch<{ name: string; slug: string }>(`/restaurants/${restaurantId}`, { token: token() })
-      .then(setRestMeta).catch(() => {});
-  }, [restaurantId]);
-
   const [orders, setOrders] = useState<Order[] | null>(null);
-  const [restMeta, setRestMeta] = useState<{ name: string; slug: string } | null>(null);
   const [filter, setFilter] = useState<Status | 'ALL'>('ALL');
   const [error, setError] = useState('');
   const [busyId, setBusyId] = useState('');
@@ -205,7 +198,7 @@ export default function OrdersPage() {
   const newCount = (orders ?? []).filter((o) => o.status === 'NEW').length;
 
   return (
-    <OwnerShell restaurantId={restaurantId} restaurantName={restMeta?.name ?? ''} slug={restMeta?.slug ?? ''} active="orders">
+    <>
       {toast && (
         <div role="status" style={{ position: 'fixed', top: '4rem', insetInline: 0, marginInline: 'auto', width: 'fit-content', maxWidth: '92vw', background: '#15803d', color: '#fff', padding: '0.6rem 1.1rem', borderRadius: 12, fontWeight: 700, boxShadow: '0 8px 24px rgba(0,0,0,0.18)', zIndex: 60 }}>
           {toast}
@@ -340,7 +333,7 @@ export default function OrdersPage() {
           ))}
         </div>
       </main>
-    </OwnerShell>
+    </>
   );
 }
 

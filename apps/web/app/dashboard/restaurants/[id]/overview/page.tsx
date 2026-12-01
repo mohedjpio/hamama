@@ -2,10 +2,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import OwnerShell from '../../../../../components/owner/OwnerShell';
 import { apiFetch } from '../../../../../lib/api';
 import { formatPrice } from '../../../../../lib/format';
 import { useI18n } from '../../../../../components/I18n';
+import { useShellSearch } from '../../../../../components/owner/ShellContext';
 import CountTo from '../../../../../components/owner/CountTo';
 import { shouldSplash } from '../../../../../components/owner/DashSplash';
 
@@ -67,7 +67,7 @@ export default function OwnerOverviewPage() {
   const [stats, setStats] = useState<OrderStats | null>(null);
   const [views, setViews] = useState<Overview | null>(null);
   const [orders, setOrders] = useState<Order[]>([]);
-  const [search, setSearch] = useState('');
+  const [search] = useShellSearch();
   // wait for the opening splash on the first dashboard view of a session
   const [enterMs] = useState(() => (shouldSplash() ? 900 : 150));
   const [error, setError] = useState('');
@@ -142,8 +142,7 @@ export default function OwnerOverviewPage() {
   }
 
   return (
-    <OwnerShell restaurantId={restaurantId} restaurantName={restaurant.name} slug={restaurant.slug}
-      active="overview" searchValue={search} onSearch={setSearch}>
+    <>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.8rem', flexWrap: 'wrap', margin: '0.6rem 0 1rem' }}>
         <div>
           <h1 style={{ fontSize: '1.45rem', margin: 0 }}>{t('owner.dash')}</h1>
@@ -288,6 +287,6 @@ export default function OwnerOverviewPage() {
           </div>
         </>
       )}
-    </OwnerShell>
+    </>
   );
 }
