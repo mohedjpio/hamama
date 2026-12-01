@@ -217,7 +217,8 @@ export default {
   owner: {
     dash: 'لوحة التحكم', dashLead: 'نظرة سريعة على أداء مطعمك',
     sectionMenu: 'القايمة', sectionAccount: 'الحساب',
-    upgrade: 'ترقية الخطة', collapse: 'طيّ القائمة', expand: 'فتح القائمة',
+    upgrade: 'ترقية الخطة',
+    sideSearch: 'بحث في القائمة', sideNoMatch: 'لا نتائج', sideSearchLabel: 'ابحث في القائمة الجانبية', collapse: 'طيّ القائمة', expand: 'فتح القائمة',
     navOverview: 'لوحة التحكم', navOrders: 'الطلبات', navMenu: 'المنيو', navAnalytics: 'التحليلات', navRestaurants: 'مطاعمي', navPreview: 'معاينة المنيو',
     search: 'دوّر برقم الطلب أو الاسم أو الموبايل…',
     last7: '٧ أيام', last30: '٣٠ يوم', fullReport: 'التقرير الكامل',

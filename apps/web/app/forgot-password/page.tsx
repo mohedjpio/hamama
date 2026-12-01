@@ -1,6 +1,8 @@
 'use client';
 import { useState } from 'react';
 import Nav from '../../components/Nav';
+import AuthCard from '../../components/AuthCard';
+import { Field, P } from '../../components/AuthStage';
 import { apiFetch } from '../../lib/api';
 import { useI18n } from '../../components/I18n';
 
@@ -29,26 +31,21 @@ export default function ForgotPasswordPage() {
   return (
     <>
       <Nav />
-      <main className="container-narrow">
-        <div className="card card-lift" style={{ padding: "2rem" }}>
-        <h1>{t('auth.forgotTitle')}</h1>
-        {sent ? (
-          <p className="alert-ok" style={{ marginTop: '1.5rem', lineHeight: 1.8 }}>
-            {t('auth.forgotSent')}
-          </p>
-        ) : (
-          <form onSubmit={submit} className="form-stack" style={{ marginTop: "1.5rem" }}>
-            <input required type="email" placeholder={t('auth.email')} value={email}
-              onChange={(e) => setEmail(e.target.value)} />
-            <button className="btn btn-primary btn-block" disabled={busy}>
-              {busy ? t('common.busy') : t('auth.forgotBtn')}
-            </button>
-          </form>
-        )}
-        <p className="muted small" style={{ marginTop: '1rem' }}>
-          {t('auth.remembered')} <a href="/login">{t('auth.loginBtn')}</a>
-        </p>
-        </div>
+      <main>
+        <AuthCard icon={P.mail} title={t('auth.forgotTitle')} state={sent ? 'ok' : undefined}>
+          {sent ? (
+            <p className="alert-ok" role="status" style={{ lineHeight: 1.8 }}>{t('auth.forgotSent')}</p>
+          ) : (
+            <form onSubmit={submit} className="af-form">
+              <Field icon={P.mail}>
+                <input required type="email" placeholder={t('auth.email')} value={email} autoComplete="email"
+                  onChange={(e) => setEmail(e.target.value)} />
+              </Field>
+              <button className="af-submit" disabled={busy}>{busy ? t('common.busy') : t('auth.forgotBtn')}</button>
+            </form>
+          )}
+          <p className="af-foot">{t('auth.remembered')} <a href="/login">{t('auth.loginBtn')}</a></p>
+        </AuthCard>
       </main>
     </>
   );

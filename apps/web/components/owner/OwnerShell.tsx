@@ -75,6 +75,8 @@ export default function OwnerShell({
     try { localStorage.setItem('menusaas_sidebar_collapsed', c ? '0' : '1'); } catch { /* private mode */ }
     return !c;
   });
+  const [sq, setSq] = useState('');
+  const sideInput = useRef<HTMLInputElement | null>(null);
   const [menuOpen, setMenuOpen] = useState<'none' | 'restaurants' | 'profile'>('none');
   const [memberships, setMemberships] = useState<Membership[]>([]);
   const [newOrders, setNewOrders] = useState(0);
@@ -129,6 +131,15 @@ export default function OwnerShell({
     { href: '/dashboard', label: t('owner.navRestaurants'), icon: 'restaurants' as const },
     { href: slug ? `/m/${slug}` : '/dashboard', label: t('owner.navPreview'), icon: 'preview' as const },
   ];
+  const sqn = sq.trim().toLowerCase();
+  const hit = (label: string) => !sqn || label.toLowerCase().includes(sqn);
+  const shownMenu = menuLinks.filter((l) => hit(l.label));
+  const shownAccount = accountLinks.filter((l) => hit(l.label));
+  const firstHit = shownMenu[0]?.href ?? shownAccount[0]?.href;
+  const focusSearch = () => {
+    if (collapsed) toggleCollapsed();
+    setTimeout(() => sideInput.current?.focus(), 60);
+  };
   const title = menuLinks.find((l) => l.key === active)?.label ?? '';
 
   return (
@@ -143,9 +154,21 @@ export default function OwnerShell({
           <span className="oside-logo" aria-hidden="true"><Icon d={ICONS.restaurants} /></span>
           <span className="oside-lbl">{t('nav.brand')}</span>
         </Link>
+        <div className="oside-search" role="search" data-tip={t('owner.sideSearch')}>
+          <button type="button" className="oside-search-btn" aria-label={t('owner.sideSearchLabel')} onClick={focusSearch} tabIndex={collapsed ? 0 : -1}>
+            <Icon d="M21 21l-4.35-4.35M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0z" />
+          </button>
+          <input ref={sideInput} className="oside-search-input" value={sq} placeholder={t('owner.sideSearch')}
+            aria-label={t('owner.sideSearchLabel')} tabIndex={collapsed ? -1 : 0}
+            onChange={(e) => setSq(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') setSq('');
+              if (e.key === 'Enter' && firstHit) { setSq(''); setOpen(false); router.push(firstHit); }
+            }} />
+        </div>
         <nav className="oside-nav" aria-label={t('owner.dash')}>
-          <p className="oside-section"><span className="oside-lbl">{t('owner.sectionMenu')}</span></p>
-          {menuLinks.map((l, i) => (
+          {shownMenu.length > 0 && <p className="oside-section"><span className="oside-lbl">{t('owner.sectionMenu')}</span></p>}
+          {shownMenu.map((l, i) => (
             <Link key={l.key} style={{ '--i': i } as React.CSSProperties} href={l.href} onClick={() => setOpen(false)}
               data-tip={l.label}
               className={'oside-link' + (active === l.key ? ' active' : '')} aria-current={active === l.key ? 'page' : undefined}>
@@ -153,8 +176,9 @@ export default function OwnerShell({
               {l.key === 'orders' && newOrders > 0 && <span className="oside-badge" aria-label={`${newOrders} ${t('owner.newOrders')}`}>{newOrders}</span>}
             </Link>
           ))}
-          <p className="oside-section"><span className="oside-lbl">{t('owner.sectionAccount')}</span></p>
-          {accountLinks.map((l) => (
+          {shownAccount.length > 0 && <p className="oside-section"><span className="oside-lbl">{t('owner.sectionAccount')}</span></p>}
+          {shownMenu.length + shownAccount.length === 0 && <p className="oside-nomatch" role="status">{t('owner.sideNoMatch')}</p>}
+          {shownAccount.map((l) => (
             <Link key={l.href + l.label} href={l.href} onClick={() => setOpen(false)} className="oside-link" data-tip={l.label}>
               <Icon d={ICONS[l.icon]} /><span className="oside-lbl">{l.label}</span>
             </Link>

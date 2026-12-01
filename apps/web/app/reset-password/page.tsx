@@ -2,6 +2,8 @@
 import { Suspense, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Nav from '../../components/Nav';
+import AuthCard from '../../components/AuthCard';
+import { Field, PasswordInput, P } from '../../components/AuthStage';
 import { apiFetch } from '../../lib/api';
 import { useI18n } from '../../components/I18n';
 
@@ -36,19 +38,16 @@ function ResetForm() {
   }
 
   return (
-    <form onSubmit={submit} className="form-stack" style={{ marginTop: "1.5rem" }}>
+    <form onSubmit={submit} className="af-form">
       {!tokenFromUrl && (
-        <input required placeholder={t('auth.tokenFromEmail')} value={token}
-          onChange={(e) => setToken(e.target.value)} />
+        <Field icon={P.key}>
+          <input required placeholder={t('auth.tokenFromEmail')} value={token} onChange={(e) => setToken(e.target.value)} />
+        </Field>
       )}
-      <input required type="password" placeholder={t('auth.newPassword')} value={password}
-        onChange={(e) => setPassword(e.target.value)} />
-      <input required type="password" placeholder={t('auth.confirmPassword')} value={confirm}
-        onChange={(e) => setConfirm(e.target.value)} />
+      <PasswordInput value={password} onChange={setPassword} placeholder={t('auth.newPassword')} autoComplete="new-password" />
+      <PasswordInput value={confirm} onChange={setConfirm} placeholder={t('auth.confirmPassword')} autoComplete="new-password" />
       {error && <p role="alert" className="alert-error">{error}</p>}
-      <button className="btn btn-primary btn-block" disabled={busy}>
-        {busy ? t('common.busy') : t('auth.resetBtn')}
-      </button>
+      <button className="af-submit" disabled={busy}>{busy ? t('common.busy') : t('auth.resetBtn')}</button>
     </form>
   );
 }
@@ -58,16 +57,13 @@ export default function ResetPasswordPage() {
   return (
     <>
       <Nav />
-      <main className="container-narrow">
-        <div className="card card-lift" style={{ padding: "2rem" }}>
-        <h1>{t('auth.resetTitle')}</h1>
-        <Suspense fallback={<p style={{ marginTop: '1.5rem' }}>...</p>}>
-          <ResetForm />
-        </Suspense>
-        <p className="muted small" style={{ marginTop: '1rem' }}>
-          <a href="/forgot-password">{t('auth.newLink')}</a>
-        </p>
-        </div>
+      <main>
+        <AuthCard icon={P.lock} title={t('auth.resetTitle')}>
+          <Suspense fallback={<p>...</p>}>
+            <ResetForm />
+          </Suspense>
+          <p className="af-foot"><a href="/forgot-password">{t('auth.newLink')}</a></p>
+        </AuthCard>
       </main>
     </>
   );

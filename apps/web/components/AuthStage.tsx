@@ -15,10 +15,10 @@ import { useI18n } from './I18n';
 type Mode = 'login' | 'register';
 const SWAP_MS = 750;
 
-const Icon = ({ d }: { d: string }) => (
+export const Icon = ({ d }: { d: string }) => (
   <svg className="af-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
 );
-const P = {
+export const P = {
   user: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0116 0',
   mail: 'M3 6h18v12H3zM3 7l9 6 9-6',
   lock: 'M6 11h12v9H6zM8 11V8a4 4 0 018 0v3',
@@ -28,11 +28,11 @@ const P = {
   arrow: 'M5 12h14M13 6l6 6-6 6',
 };
 
-function Field({ icon, children, trailing }: { icon: string; children: React.ReactNode; trailing?: React.ReactNode }) {
+export function Field({ icon, children, trailing }: { icon: string; children: React.ReactNode; trailing?: React.ReactNode }) {
   return <div className="af-field"><Icon d={icon} />{children}{trailing}</div>;
 }
 
-function PasswordInput({ value, onChange, placeholder, minLength, autoComplete }: { value: string; onChange: (v: string) => void; placeholder: string; minLength?: number; autoComplete: string }) {
+export function PasswordInput({ value, onChange, placeholder, minLength, autoComplete }: { value: string; onChange: (v: string) => void; placeholder: string; minLength?: number; autoComplete: string }) {
   const [show, setShow] = useState(false);
   const { t } = useI18n();
   return (

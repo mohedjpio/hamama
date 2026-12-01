@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { API_URL, apiFetch } from '../../../../../lib/api';
 import { formatPrice } from '../../../../../lib/format';
@@ -96,11 +96,22 @@ export default function OrdersPage() {
   const [busyId, setBusyId] = useState('');
   const [live, setLive] = useState(false);
   const [toast, setToast] = useState('');
+  // ids that arrived after the first load of the current filter: they slide in highlighted
+  const known = useRef<{ filter: string; ids: Set<string> } | null>(null);
+  const [fresh, setFresh] = useState<Set<string>>(new Set());
 
   const load = useCallback(async () => {
     try {
       const q = filter === 'ALL' ? '' : `?status=${filter}`;
       const data = await apiFetch<Order[]>(`/restaurants/${restaurantId}/orders${q}`, { token: token() });
+      const prev = known.current;
+      if (prev && prev.filter === filter) {
+        const added = data.filter((o) => !prev.ids.has(o.id)).map((o) => o.id);
+        if (added.length) setFresh((f) => new Set([...f, ...added]));
+      } else {
+        setFresh(new Set());
+      }
+      known.current = { filter, ids: new Set(data.map((o) => o.id)) };
       setOrders(data);
       setError('');
     } catch (e) {
@@ -242,12 +253,13 @@ export default function OrdersPage() {
         {orders && sorted.length === 0 && <p style={{ opacity: 0.6, marginTop: '2rem', textAlign: 'center' }}>{t('orders.empty')}</p>}
 
         <div style={{ display: 'grid', gap: '0.8rem', marginTop: '1rem' }}>
-          {sorted.map((o) => (
-            <article key={o.id} style={{
+          {sorted.map((o, oi) => (
+            <article key={o.id} className={'o-order' + (fresh.has(o.id) ? ' o-order-new' : '')} style={{
+              '--i': Math.min(oi, 8),
               background: 'var(--card, #fff)', borderRadius: 14, padding: '1rem',
               boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
               borderInlineStart: `4px solid ${STATUS_COLORS[o.status]}`,
-            }}>
+            } as React.CSSProperties}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '0.6rem', flexWrap: 'wrap' }}>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.55rem' }}>
                   <strong style={{ fontSize: '1.15rem' }}>#{o.orderNumber}</strong>

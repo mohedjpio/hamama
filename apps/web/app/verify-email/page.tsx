@@ -2,6 +2,8 @@
 import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Nav from '../../components/Nav';
+import AuthCard from '../../components/AuthCard';
+import { Field, P } from '../../components/AuthStage';
 import { apiFetch } from '../../lib/api';
 import { useI18n } from '../../components/I18n';
 
@@ -28,24 +30,20 @@ function VerifyResult() {
 
   if (state === 'ok') {
     return (
-      <p role="status" className="alert-ok" style={{ marginTop: '1.5rem', lineHeight: 1.8 }}>
-        {t('auth.verifyOk')}
-      </p>
+      <>
+        <p role="status" className="alert-ok" style={{ lineHeight: 1.8 }}>{t('auth.verifyOk')}</p>
+        <p className="af-foot"><a href="/dashboard">{t('owner.navOverview')}</a></p>
+      </>
     );
   }
-  if (state === 'busy') return <p style={{ marginTop: '1.5rem' }}>{t('auth.verifyBusy')}</p>;
+  if (state === 'busy') return <p>{t('auth.verifyBusy')}</p>;
   return (
-    <div className="form-stack" style={{ marginTop: '1.5rem' }}>
-      {state === 'fail' && (
-        <p role="alert" className="alert-error">
-          {t('auth.verifyFail')}
-        </p>
-      )}
-      <input placeholder={t('auth.verifyToken')} value={token}
-        onChange={(e) => setToken(e.target.value)} />
-      <button className="btn btn-primary btn-block" onClick={() => void verify(token)} disabled={!token}>
-        {t('auth.verifyBtn')}
-      </button>
+    <div className="af-form">
+      {state === 'fail' && <p role="alert" className="alert-error">{t('auth.verifyFail')}</p>}
+      <Field icon={P.key}>
+        <input placeholder={t('auth.verifyToken')} value={token} onChange={(e) => setToken(e.target.value)} />
+      </Field>
+      <button className="af-submit" onClick={() => void verify(token)} disabled={!token}>{t('auth.verifyBtn')}</button>
     </div>
   );
 }
@@ -55,13 +53,12 @@ export default function VerifyEmailPage() {
   return (
     <>
       <Nav />
-      <main className="container-narrow">
-        <div className="card card-lift" style={{ padding: "2rem" }}>
-        <h1>{t('auth.verifyTitle')}</h1>
-        <Suspense fallback={<p style={{ marginTop: '1.5rem' }}>...</p>}>
-          <VerifyResult />
-        </Suspense>
-        </div>
+      <main>
+        <AuthCard icon={P.mail} title={t('auth.verifyTitle')}>
+          <Suspense fallback={<p>...</p>}>
+            <VerifyResult />
+          </Suspense>
+        </AuthCard>
       </main>
     </>
   );
