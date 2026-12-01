@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useI18n } from '../I18n';
 import LanguageSwitcher from '../LanguageSwitcher';
 import { apiFetch } from '../../lib/api';
+import DashSplash, { shouldSplash } from './DashSplash';
 
 /**
  * Dribbble-style owner shell: inline-start sidebar navigation + top header
@@ -54,6 +55,7 @@ export default function OwnerShell({
   const { t } = useI18n();
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [splash] = useState(() => shouldSplash());
   const [menuOpen, setMenuOpen] = useState<'none' | 'restaurants' | 'profile'>('none');
   const [memberships, setMemberships] = useState<Membership[]>([]);
   const [newOrders, setNewOrders] = useState(0);
@@ -111,7 +113,8 @@ export default function OwnerShell({
   const title = menuLinks.find((l) => l.key === active)?.label ?? '';
 
   return (
-    <div className="oshell">
+    <div className="oshell" data-splash={splash ? '1' : undefined}>
+      {splash && <DashSplash brand={t('nav.brand')} icon={<Icon d={ICONS.restaurants} />} />}
       <aside className={'oside' + (open ? ' open' : '')}>
         <Link href="/dashboard" className="oside-brand" onClick={() => setOpen(false)}>
           <span className="oside-logo" aria-hidden="true"><Icon d={ICONS.restaurants} /></span>
@@ -119,8 +122,8 @@ export default function OwnerShell({
         </Link>
         <nav className="oside-nav" aria-label={t('owner.dash')}>
           <p className="oside-section">{t('owner.sectionMenu')}</p>
-          {menuLinks.map((l) => (
-            <Link key={l.key} href={l.href} onClick={() => setOpen(false)}
+          {menuLinks.map((l, i) => (
+            <Link key={l.key} style={{ '--i': i } as React.CSSProperties} href={l.href} onClick={() => setOpen(false)}
               className={'oside-link' + (active === l.key ? ' active' : '')} aria-current={active === l.key ? 'page' : undefined}>
               <Icon d={ICONS[l.icon]} /><span>{l.label}</span>
             </Link>

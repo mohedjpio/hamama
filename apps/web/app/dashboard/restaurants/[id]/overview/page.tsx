@@ -6,6 +6,8 @@ import OwnerShell from '../../../../../components/owner/OwnerShell';
 import { apiFetch } from '../../../../../lib/api';
 import { formatPrice } from '../../../../../lib/format';
 import { useI18n } from '../../../../../components/I18n';
+import CountTo from '../../../../../components/owner/CountTo';
+import { shouldSplash } from '../../../../../components/owner/DashSplash';
 
 interface Restaurant { id: string; name: string; slug: string; currency?: string }
 interface OrderStats {
@@ -66,6 +68,8 @@ export default function OwnerOverviewPage() {
   const [views, setViews] = useState<Overview | null>(null);
   const [orders, setOrders] = useState<Order[]>([]);
   const [search, setSearch] = useState('');
+  // wait for the opening splash on the first dashboard view of a session
+  const [enterMs] = useState(() => (shouldSplash() ? 900 : 150));
   const [error, setError] = useState('');
 
   const load = useCallback(async () => {
@@ -126,11 +130,12 @@ export default function OwnerOverviewPage() {
   const weekRevenue = week.reduce((a, r) => a + r.revenue, 0);
 
   const kpis = stats && views ? ([
-    { icon: KPI_ICONS.orders, color: '#c14e1d', value: num(stats.totals.orders, locale), label: t('owner.kpiOrders'), d: delta(stats.series.map((s) => s.orders)) },
-    { icon: KPI_ICONS.money, color: '#15803d', value: fmtMoney(stats.totals.revenue), label: t('owner.kpiRevenue'), d: delta(stats.series.map((s) => s.revenue)) },
-    { icon: KPI_ICONS.avg, color: '#2563eb', value: fmtMoney(stats.totals.avgOrderValue), label: t('owner.kpiAvg'), d: null },
-    { icon: KPI_ICONS.views, color: '#b45309', value: num(views.totals.menuViews, locale), label: t('owner.kpiViews'), d: delta(views.series.map((s) => s.menuViews)) },
+    { icon: KPI_ICONS.orders, color: '#c14e1d', n: stats.totals.orders, fmt: (n: number) => num(Math.round(n), locale), label: t('owner.kpiOrders'), d: delta(stats.series.map((s) => s.orders)) },
+    { icon: KPI_ICONS.money, color: '#15803d', n: stats.totals.revenue, fmt: fmtMoney, label: t('owner.kpiRevenue'), d: delta(stats.series.map((s) => s.revenue)) },
+    { icon: KPI_ICONS.avg, color: '#2563eb', n: stats.totals.avgOrderValue, fmt: fmtMoney, label: t('owner.kpiAvg'), d: null },
+    { icon: KPI_ICONS.views, color: '#b45309', n: views.totals.menuViews, fmt: (n: number) => num(Math.round(n), locale), label: t('owner.kpiViews'), d: delta(views.series.map((s) => s.menuViews)) },
   ] as const) : [];
+  const cnt = (n: number) => <CountTo value={n} format={(x) => num(Math.round(x), locale)} delayMs={enterMs} />;
 
   if (!restaurant) {
     return <main className="container" style={{ paddingTop: '2rem' }}>{error || t('common.loading')}</main>;
@@ -176,7 +181,7 @@ export default function OwnerOverviewPage() {
                   </span>
                   <DeltaBadge value={k.d} locale={locale} title={t('owner.vsPrev')} />
                 </div>
-                <div className="kpi-value">{k.value}</div>
+                <div className="kpi-value"><CountTo value={k.n} format={k.fmt} delayMs={enterMs} /></div>
                 <div className="kpi-label">{k.label}</div>
               </div>
             ))}
@@ -186,11 +191,11 @@ export default function OwnerOverviewPage() {
             <section className="dash-card">
               <h3>{t('owner.revenueTitle')}</h3>
               <div style={{ display: 'flex', alignItems: 'flex-end', gap: 3, height: 120, direction: 'ltr' }}>
-                {stats.series.map((r) => (
+                {stats.series.map((r, bi) => (
                   <div key={r.date} title={`${r.date}: ${fmtMoney(r.revenue)} · ${r.orders}`}
                     style={{ flex: 1, minWidth: 3, height: '100%', display: 'flex', alignItems: 'flex-end' }}>
-                    <div style={{ flex: 1, borderRadius: 4, background: 'var(--accent, #c14e1d)', opacity: 0.88,
-                      height: `${Math.max(r.revenue ? 5 : 1.5, (r.revenue / maxRevenue) * 100)}%` }} />
+                    <div className="o-bar" style={{ '--bi': bi, flex: 1, borderRadius: 4, background: 'var(--accent, #c14e1d)', opacity: 0.88,
+                      height: `${Math.max(r.revenue ? 5 : 1.5, (r.revenue / maxRevenue) * 100)}%` } as React.CSSProperties} />
                   </div>
                 ))}
               </div>
@@ -205,7 +210,7 @@ export default function OwnerOverviewPage() {
                 <svg width="104" height="104" viewBox="0 0 42 42" role="img" aria-label={t('owner.performance')} style={{ flexShrink: 0 }}>
                   <circle cx="21" cy="21" r={R} fill="none" stroke="var(--accent-soft, #fbe9df)" strokeWidth="6" />
                   {segments.map((s) => (
-                    <circle key={s.key} cx="21" cy="21" r={R} fill="none"
+                    <circle className="o-seg" key={s.key} cx="21" cy="21" r={R} fill="none"
                       stroke={STATUS_COLORS[s.key]} strokeWidth="6"
                       strokeDasharray={`${s.pct} ${100 - s.pct}`} strokeDashoffset={s.off} />
                   ))}
@@ -226,9 +231,9 @@ export default function OwnerOverviewPage() {
             <section className="dash-card more-card">
               <h3>{t('owner.moreTitle')}</h3>
               <div className="more-stats">
-                <div className="more-stat"><b>{num(todayOrders, locale)}</b><span>{t('owner.todayOrders')}</span></div>
-                <div className="more-stat"><b>{num(todayCompleted, locale)}</b><span>{t('owner.todayCompleted')}</span></div>
-                <div className="more-stat"><b>{num(todayPending, locale)}</b><span>{t('owner.todayPending')}</span></div>
+                <div className="more-stat"><b>{cnt(todayOrders)}</b><span>{t('owner.todayOrders')}</span></div>
+                <div className="more-stat"><b>{cnt(todayCompleted)}</b><span>{t('owner.todayCompleted')}</span></div>
+                <div className="more-stat"><b>{cnt(todayPending)}</b><span>{t('owner.todayPending')}</span></div>
               </div>
             </section>
           </div>
@@ -249,7 +254,7 @@ export default function OwnerOverviewPage() {
             <section className="dash-card">
               <h3>{t('owner.customers')}</h3>
               <div style={{ display: 'flex', gap: '1.2rem', alignItems: 'baseline' }}>
-                <b style={{ fontSize: '1.5rem', fontVariantNumeric: 'tabular-nums' }}>{num(stats.customers.unique, locale)}</b>
+                <b style={{ fontSize: '1.5rem', fontVariantNumeric: 'tabular-nums' }}>{cnt(stats.customers.unique)}</b>
                 <span className="muted small">{t('owner.uniqueCustomers')}</span>
               </div>
               <div className="cust-bar" role="img" aria-label={`${stats.customers.returning}/${stats.customers.unique}`}>
