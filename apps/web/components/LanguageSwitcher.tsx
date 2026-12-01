@@ -20,7 +20,7 @@ export default function LanguageSwitcher({ compact = false }: { compact?: boolea
             padding: compact ? '0.2rem 0.4rem' : '0.3rem 0.5rem',
             fontSize: '0.85rem', borderRadius: 6,
             fontWeight: locale === l ? 700 : 400,
-            color: 'inherit', opacity: locale === l ? 1 : 0.55,
+            color: 'inherit', opacity: locale === l ? 1 : 0.78,
             textDecoration: locale === l ? 'underline' : 'none',
             textUnderlineOffset: 4,
           }}

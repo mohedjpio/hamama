@@ -416,7 +416,7 @@ function StickyMenuBar({ ctx, restaurant, logo, visible, cartCtl }: {
   const lang3 = (ctx.lang === 'en' ? 'en' : ctx.lang === 'fr' ? 'fr' : 'ar') as 'ar' | 'en' | 'fr';
   const name = pickName(restaurant.name, restaurant.nameEn, restaurant.nameFr, ctx.lang);
   return (
-    <div className={'menu-topbar' + (visible ? ' visible' : '')} aria-hidden={!visible}
+    <div className={'menu-topbar' + (visible ? ' visible' : '')} {...(!visible ? { inert: true } : {})}
       style={{ background: `linear-gradient(color-mix(in srgb, ${ctx.colors.accent} 8%, ${ctx.colors.bg} 78%), color-mix(in srgb, ${ctx.colors.bg} 85%, transparent))`,
         borderBottom: `1px solid color-mix(in srgb, ${ctx.colors.accent} 20%, transparent)`,
         boxShadow: `0 1px 14px color-mix(in srgb, ${ctx.colors.accent} 10%, transparent)`,
@@ -991,7 +991,7 @@ export function MenuRenderer({ data, tpl, colors, lang, preview }: {
       {(openFor, cartCtl) => {
         const ctx: Ctx = { ...baseCtx, onAdd: (p) => { if (!preview) reportRef.current('product_view', { productId: p.id }); openFor(p); } };
         return (
-    <div dir={isRtl ? 'rtl' : 'ltr'} lang={effectiveLang} className={`menu-motif menu-soul ${MOTIF[tpl.id] ?? ''}`} style={{
+    <main dir={isRtl ? 'rtl' : 'ltr'} lang={effectiveLang} className={`menu-motif menu-soul ${MOTIF[tpl.id] ?? ''}`} style={{
       background: colors.bg, color: colors.fg, minHeight: '100vh',
       ['--menu-accent' as string]: colors.accent,
     }}>
@@ -1038,7 +1038,7 @@ export function MenuRenderer({ data, tpl, colors, lang, preview }: {
           {translate(effectiveLang === 'fr' ? 'fr' : effectiveLang === 'en' ? 'en' : 'ar', 'menu.poweredBy')}
         </footer>
       </div>
-    </div>
+    </main>
         );
       }}
     </OrderingLayer>

@@ -56,14 +56,14 @@ test.describe('i18n (real browser + real API)', () => {
 
     await page.goto(`/m/${rest.slug}`);
     await expect(page.getByRole('heading', { name: 'مشروبات' })).toBeVisible();
-    await expect(page.locator('div[dir]').first()).toHaveAttribute('dir', 'rtl');
+    await expect(page.locator('main[dir]').first()).toHaveAttribute('dir', 'rtl');
 
     await page.getByRole('button', { name: 'Français' }).click();
     await expect(page).toHaveURL(/lang=fr/);
     await expect(page.getByRole('heading', { name: 'Boissons' })).toBeVisible();
     await expect(page.getByText('Café', { exact: true })).toBeVisible();
     await expect(page.getByText('Tea', { exact: true })).toBeVisible(); // fr missing -> en fallback
-    await expect(page.locator('div[dir]').first()).toHaveAttribute('dir', 'ltr');
+    await expect(page.locator('main[dir]').first()).toHaveAttribute('dir', 'ltr');
     await expect(page.getByText(/30[\s\u00a0]EGP/)).toBeVisible();
 
     await page.goto(`/m/${rest.slug}?lang=en`);

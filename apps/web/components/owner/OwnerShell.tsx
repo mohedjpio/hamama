@@ -209,14 +209,14 @@ export default function OwnerShell({
           <span className="oheader-end">
             <LanguageSwitcher compact />
 
-            <Link href={`${base}/orders`} className="oicon-btn" aria-label={t('owner.notifications')}>
+            <Link href={`${base}/orders`} className="oicon-btn" aria-label={newOrders > 0 ? `${t('owner.notifications')} ${newOrders}` : t('owner.notifications')}>
               <Icon d={ICONS.bell} />
               {newOrders > 0 && <span className="obadge" aria-label={`${newOrders} ${t('owner.newOrders')}`}>{newOrders}</span>}
             </Link>
 
             <span className="omenu-wrap">
               <button type="button" className="orest-chip" onClick={() => toggleMenu('restaurants')} onBlur={closeSoon}
-                aria-haspopup="true" aria-expanded={menuOpen === 'restaurants'} aria-label={t('owner.switchRestaurant')}>
+                aria-haspopup="true" aria-expanded={menuOpen === 'restaurants'} aria-label={`${restaurantName} ${t('owner.switchRestaurant')}`.trim()}>
                 <span className="orest-dot" aria-hidden="true" />
                 <span className="orest-name">{restaurantName}</span>
                 <Icon d={ICONS.chevron} />

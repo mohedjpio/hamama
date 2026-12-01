@@ -1,0 +1,111 @@
+{
+ "public": {
+  "landing": {
+   "perf": 77,
+   "a11y": 100,
+   "bp": 96,
+   "FCP": "0.9\u00a0s",
+   "LCP": "3.1\u00a0s",
+   "TBT": "680\u00a0ms",
+   "CLS": "0",
+   "SI": "1.6\u00a0s",
+   "failedA11y": [],
+   "details": {
+    "color-contrast": [],
+    "aria-hidden-focus": [],
+    "landmark-one-main": [],
+    "heading-order": [],
+    "label-content-name-mismatch": [],
+    "bootup-time": [
+     "http://localhost:3100/ :: 2258.264000000007",
+     "http://localhost:3100/_next/static/chunks/39_j1bdzreq0m.js :: 890.5279999999998",
+     "Unattributable :: 506.16399999999896",
+     "http://localhost:3100/_next/static/chunks/3y705tc4v-41-.js :: 483.62000000000023",
+     "http://localhost:3100/_next/static/chunks/3e69mtl60cxgm.css :: 119.176"
+    ]
+   },
+   "totalKiB": "Total size was 248\u00a0KiB",
+   "finalUrl": "http://localhost:3100/"
+  },
+  "login": {
+   "perf": 83,
+   "a11y": 100,
+   "bp": 96,
+   "FCP": "0.9\u00a0s",
+   "LCP": "0.9\u00a0s",
+   "TBT": "680\u00a0ms",
+   "CLS": "0",
+   "SI": "1.2\u00a0s",
+   "failedA11y": [],
+   "details": {
+    "color-contrast": [],
+    "aria-hidden-focus": [],
+    "landmark-one-main": [],
+    "heading-order": [],
+    "label-content-name-mismatch": [],
+    "bootup-time": [
+     "http://localhost:3100/login :: 1067.6280000000002",
+     "http://localhost:3100/_next/static/chunks/39_j1bdzreq0m.js :: 949.6080000000006",
+     "Unattributable :: 508.08800000000014",
+     "http://localhost:3100/_next/static/chunks/3e69mtl60cxgm.css :: 104.772"
+    ]
+   },
+   "totalKiB": "Total size was 243\u00a0KiB",
+   "finalUrl": "http://localhost:3100/login"
+  },
+  "public-menu": {
+   "perf": 73,
+   "a11y": 100,
+   "bp": 96,
+   "FCP": "0.9\u00a0s",
+   "LCP": "3.6\u00a0s",
+   "TBT": "680\u00a0ms",
+   "CLS": "0",
+   "SI": "1.3\u00a0s",
+   "failedA11y": [],
+   "details": {
+    "color-contrast": [],
+    "aria-hidden-focus": [],
+    "landmark-one-main": [],
+    "heading-order": [],
+    "label-content-name-mismatch": [],
+    "bootup-time": [
+     "http://localhost:3100/_next/static/chunks/39_j1bdzreq0m.js :: 1085.0720000000013",
+     "http://localhost:3100/m/mtam-alqyas-1796167340584 :: 743.7080000000003",
+     "Unattributable :: 609.0519999999982",
+     "http://localhost:3100/_next/static/chunks/3e69mtl60cxgm.css :: 62.564"
+    ]
+   },
+   "totalKiB": "Total size was 256\u00a0KiB",
+   "finalUrl": "http://localhost:3100/m/mtam-alqyas-1796167340584"
+  }
+ },
+ "dashboard": {
+  "dashboard-overview (desktop preset)": {
+   "perf": 94,
+   "a11y": 100,
+   "bp": 96,
+   "FCP": "0.3\u00a0s",
+   "LCP": "1.0\u00a0s",
+   "TBT": "90\u00a0ms",
+   "CLS": "0.023",
+   "SI": "2.0\u00a0s",
+   "failedA11y": [],
+   "details": {
+    "color-contrast": [],
+    "aria-hidden-focus": [],
+    "landmark-one-main": [],
+    "heading-order": [],
+    "label-content-name-mismatch": [],
+    "bootup-time": [
+     "http://localhost:3100/_next/static/chunks/39_j1bdzreq0m.js :: 788.1589999999967",
+     "http://localhost:3100/dashboard/restaurants/e821fb74-9a15-42b9-b821-3ab56c463fb1/overview :: 466.29400000000004",
+     "Unattributable :: 211.56000000000054",
+     "http://localhost:3100/_next/static/chunks/1r4tpu9kyu516.js :: 130.07100000000005"
+    ]
+   },
+   "totalKiB": "Total size was 276\u00a0KiB",
+   "finalUrl": "http://localhost:3100/dashboard/restaurants/e821fb74-9a15-42b9-b821-3ab56c463fb1/overview"
+  }
+ }
+}

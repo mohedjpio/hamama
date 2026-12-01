@@ -142,7 +142,7 @@ export default function OwnerOverviewPage() {
   }
 
   return (
-    <>
+    <main style={{ display: 'contents' }}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.8rem', flexWrap: 'wrap', margin: '0.6rem 0 1rem' }}>
         <div>
           <h1 style={{ fontSize: '1.45rem', margin: 0 }}>{t('owner.dash')}</h1>
@@ -164,7 +164,7 @@ export default function OwnerOverviewPage() {
 
       {empty && (
         <div className="dash-card" style={{ textAlign: 'center', padding: '2.5rem 1rem' }}>
-          <h3 style={{ justifyContent: 'center' }}>{t('owner.emptyTitle')}</h3>
+          <h2 style={{ justifyContent: 'center' }}>{t('owner.emptyTitle')}</h2>
           <p className="muted" style={{ margin: 0 }}>{t('owner.emptyLead')}</p>
         </div>
       )}
@@ -188,7 +188,7 @@ export default function OwnerOverviewPage() {
 
           <div className="dash-grid">
             <section className="dash-card">
-              <h3>{t('owner.revenueTitle')}</h3>
+              <h2>{t('owner.revenueTitle')}</h2>
               <div style={{ display: 'flex', alignItems: 'flex-end', gap: 3, height: 120, direction: 'ltr' }}>
                 {stats.series.map((r, bi) => (
                   <div key={r.date} title={`${r.date}: ${fmtMoney(r.revenue)} · ${r.orders}`}
@@ -204,7 +204,7 @@ export default function OwnerOverviewPage() {
             </section>
 
             <section className="dash-card">
-              <h3>{t('owner.performance')}</h3>
+              <h2>{t('owner.performance')}</h2>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.9rem' }}>
                 <svg width="104" height="104" viewBox="0 0 42 42" role="img" aria-label={t('owner.performance')} style={{ flexShrink: 0 }}>
                   <circle cx="21" cy="21" r={R} fill="none" stroke="var(--accent-soft, #fbe9df)" strokeWidth="6" />
@@ -228,7 +228,7 @@ export default function OwnerOverviewPage() {
             </section>
 
             <section className="dash-card more-card">
-              <h3>{t('owner.moreTitle')}</h3>
+              <h2>{t('owner.moreTitle')}</h2>
               <div className="more-stats">
                 <div className="more-stat"><b>{cnt(todayOrders)}</b><span>{t('owner.todayOrders')}</span></div>
                 <div className="more-stat"><b>{cnt(todayCompleted)}</b><span>{t('owner.todayCompleted')}</span></div>
@@ -239,7 +239,7 @@ export default function OwnerOverviewPage() {
 
           <div className="dash-grid-2">
             <section className="dash-card">
-              <h3>{t('owner.reports')}</h3>
+              <h2>{t('owner.reports')}</h2>
               <p className="small" style={{ margin: '0.2rem 0', fontWeight: 700 }}>{t('owner.weekReport')}</p>
               <p className="muted small" style={{ margin: '0.2rem 0 0.8rem' }}>
                 {num(weekOrders, locale)} {t('owner.ordersWord')} · {fmtMoney(weekRevenue)}
@@ -251,7 +251,7 @@ export default function OwnerOverviewPage() {
             </section>
 
             <section className="dash-card">
-              <h3>{t('owner.customers')}</h3>
+              <h2>{t('owner.customers')}</h2>
               <div style={{ display: 'flex', gap: '1.2rem', alignItems: 'baseline' }}>
                 <b style={{ fontSize: '1.5rem', fontVariantNumeric: 'tabular-nums' }}>{cnt(stats.customers.unique)}</b>
                 <span className="muted small">{t('owner.uniqueCustomers')}</span>
@@ -266,7 +266,7 @@ export default function OwnerOverviewPage() {
             </section>
 
             <section className="dash-card">
-              <h3>{t('owner.recentOrders')}</h3>
+              <h2>{t('owner.recentOrders')}</h2>
               {recent.length === 0 && <p className="muted small" style={{ margin: 0 }}>{orders.length === 0 ? t('owner.noOrders') : t('owner.noMatch')}</p>}
               {recent.map((o) => (
                 <div className="order-row" key={o.id}>
@@ -278,7 +278,7 @@ export default function OwnerOverviewPage() {
                   </div>
                   <span className="leader" aria-hidden="true" />
                   <span className="small" style={{ fontWeight: 700, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{fmtMoney(Number(o.total))}</span>
-                  <span className="status-chip" style={{ background: `${STATUS_COLORS[o.status] ?? '#9ca3af'}1f`, color: STATUS_COLORS[o.status] ?? '#9ca3af' }}>
+                  <span className="status-chip" style={{ background: `${STATUS_COLORS[o.status] ?? '#9ca3af'}1f`, color: `color-mix(in srgb, ${STATUS_COLORS[o.status] ?? '#6b7280'} 72%, #000)` }}>
                     {t(`orders.status.${o.status}`)}
                   </span>
                 </div>
@@ -287,6 +287,6 @@ export default function OwnerOverviewPage() {
           </div>
         </>
       )}
-    </>
+    </main>
   );
 }

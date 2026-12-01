@@ -4,7 +4,7 @@
   --card: #ffffff;
   --ink: #221b13;
   --ink-soft: #4a4136;
-  --muted: #7d6f5e;
+  --muted: #6e6050;
   --accent: #c14e1d;
   --accent-strong: #9d3d13;
   --accent-soft: #fbe9df;
@@ -594,7 +594,7 @@ body::after {
 .kpi-delta.down { background: #fdeaea; color: #b3261e; }
 .kpi-delta.flat { background: var(--accent-soft); color: var(--muted); }
 .dash-card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 1.05rem 1.15rem; }
-.dash-card h3 { margin: 0 0 0.7rem; font-size: 0.98rem; display: flex; align-items: center; gap: 0.5rem; }
+.dash-card h3, .dash-card h2 { margin: 0 0 0.7rem; font-size: 0.98rem; display: flex; align-items: center; gap: 0.5rem; }
 .dash-grid { display: grid; grid-template-columns: 1.55fr 1fr 0.95fr; gap: 0.9rem; margin-top: 0.9rem; align-items: stretch; }
 .dash-grid-2 { display: grid; grid-template-columns: 1fr 1fr 1.35fr; gap: 0.9rem; margin-top: 0.9rem; align-items: stretch; }
 .donut-legend { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.8rem; }
