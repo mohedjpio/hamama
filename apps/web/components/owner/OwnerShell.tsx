@@ -35,6 +35,8 @@ const ICONS = {
   bell: 'M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9m-4.3 13a2 2 0 0 1-3.4 0',
   user: 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2m16-13a4 4 0 1 1-8 0 4 4 0 0 1 8 0z',
   chevron: 'M6 9l6 6 6-6',
+  sparkle: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z',
+  collapse: 'M15 6l-6 6 6 6',
   logout: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4m7 14 5-5-5-5m5 5H9',
 };
 
@@ -56,6 +58,13 @@ export default function OwnerShell({
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [splash] = useState(() => shouldSplash());
+  const [collapsed, setCollapsed] = useState(() => {
+    try { return typeof window !== 'undefined' && localStorage.getItem('menusaas_sidebar_collapsed') === '1'; } catch { return false; }
+  });
+  const toggleCollapsed = () => setCollapsed((c) => {
+    try { localStorage.setItem('menusaas_sidebar_collapsed', c ? '0' : '1'); } catch { /* private mode */ }
+    return !c;
+  });
   const [menuOpen, setMenuOpen] = useState<'none' | 'restaurants' | 'profile'>('none');
   const [memberships, setMemberships] = useState<Membership[]>([]);
   const [newOrders, setNewOrders] = useState(0);
@@ -113,28 +122,37 @@ export default function OwnerShell({
   const title = menuLinks.find((l) => l.key === active)?.label ?? '';
 
   return (
-    <div className="oshell" data-splash={splash ? '1' : undefined}>
+    <div className="oshell" data-splash={splash ? '1' : undefined} data-collapsed={collapsed ? '1' : '0'}>
       {splash && <DashSplash brand={t('nav.brand')} icon={<Icon d={ICONS.restaurants} />} />}
-      <aside className={'oside' + (open ? ' open' : '')}>
+      <button type="button" className="oside-toggle" onClick={toggleCollapsed} aria-expanded={!collapsed}
+        aria-controls="owner-sidebar" aria-label={collapsed ? t('owner.expand') : t('owner.collapse')}>
+        <Icon d={ICONS.collapse} />
+      </button>
+      <aside id="owner-sidebar" className={'oside' + (open ? ' open' : '')}>
         <Link href="/dashboard" className="oside-brand" onClick={() => setOpen(false)}>
           <span className="oside-logo" aria-hidden="true"><Icon d={ICONS.restaurants} /></span>
-          <span>{t('nav.brand')}</span>
+          <span className="oside-lbl">{t('nav.brand')}</span>
         </Link>
         <nav className="oside-nav" aria-label={t('owner.dash')}>
-          <p className="oside-section">{t('owner.sectionMenu')}</p>
+          <p className="oside-section"><span className="oside-lbl">{t('owner.sectionMenu')}</span></p>
           {menuLinks.map((l, i) => (
             <Link key={l.key} style={{ '--i': i } as React.CSSProperties} href={l.href} onClick={() => setOpen(false)}
+              data-tip={l.label}
               className={'oside-link' + (active === l.key ? ' active' : '')} aria-current={active === l.key ? 'page' : undefined}>
-              <Icon d={ICONS[l.icon]} /><span>{l.label}</span>
+              <Icon d={ICONS[l.icon]} /><span className="oside-lbl">{l.label}</span>
+              {l.key === 'orders' && newOrders > 0 && <span className="oside-badge" aria-label={`${newOrders} ${t('owner.newOrders')}`}>{newOrders}</span>}
             </Link>
           ))}
-          <p className="oside-section">{t('owner.sectionAccount')}</p>
+          <p className="oside-section"><span className="oside-lbl">{t('owner.sectionAccount')}</span></p>
           {accountLinks.map((l) => (
-            <Link key={l.href + l.label} href={l.href} onClick={() => setOpen(false)} className="oside-link">
-              <Icon d={ICONS[l.icon]} /><span>{l.label}</span>
+            <Link key={l.href + l.label} href={l.href} onClick={() => setOpen(false)} className="oside-link" data-tip={l.label}>
+              <Icon d={ICONS[l.icon]} /><span className="oside-lbl">{l.label}</span>
             </Link>
           ))}
         </nav>
+        <Link href="/pricing" className="oside-upgrade" data-tip={t('owner.upgrade')} onClick={() => setOpen(false)}>
+          <Icon d={ICONS.sparkle} /><span className="oside-lbl">{t('owner.upgrade')}</span>
+        </Link>
       </aside>
       {open && <button type="button" className="oside-backdrop" aria-label="close" onClick={() => setOpen(false)} />}
 

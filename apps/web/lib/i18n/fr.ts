@@ -217,6 +217,7 @@ export default {
   owner: {
     dash: 'Tableau de bord', dashLead: 'Un aperçu rapide des performances de votre restaurant',
     sectionMenu: 'Menu', sectionAccount: 'Compte',
+    upgrade: 'Changer de formule', collapse: 'Réduire le menu', expand: 'Développer le menu',
     navOverview: 'Tableau de bord', navOrders: 'Commandes', navMenu: 'Menu', navAnalytics: 'Statistiques', navRestaurants: 'Mes restaurants', navPreview: 'Aperçu du menu',
     search: 'Rechercher par n°, nom ou téléphone…',
     last7: '7 jours', last30: '30 jours', fullReport: 'Rapport complet',

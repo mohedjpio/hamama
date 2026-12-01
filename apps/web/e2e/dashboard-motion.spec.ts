@@ -73,6 +73,50 @@ test.describe('owner dashboard motion (real browser + real API + real DB)', () =
     await ctx.close();
   });
 
+  test('sidebar rail: collapses to icons, expands back, persists, tooltip shows, keyboard works, RTL side correct', async ({ page }) => {
+    await login(page);
+    await page.goto(`/dashboard/restaurants/${restaurantId}/overview`);
+    const side = page.locator('.oside');
+    await expect(side).toBeVisible();
+    const w0 = (await side.boundingBox())!.width;
+    expect(w0).toBeGreaterThan(200);
+    // Arabic: the sidebar sits on the right edge
+    const box = (await side.boundingBox())!;
+    expect(box.x + box.width).toBeGreaterThan(1200);
+    const toggle = page.locator('.oside-toggle');
+    await toggle.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.oshell')).toHaveAttribute('data-collapsed', '1');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect.poll(async () => (await side.boundingBox())!.width, { timeout: 3000 }).toBeLessThan(90);
+    // labels are collapsed, link still has its accessible name, tooltip appears on hover
+    const orders = page.locator('.oside-link[data-tip="الطلبات"]');
+    await expect(orders).toHaveAccessibleName(/الطلبات/);
+    await orders.hover();
+    await expect.poll(async () => orders.evaluate((el) => getComputedStyle(el, '::after').opacity)).toBe('1');
+    // persisted across a reload
+    await page.reload();
+    await expect(page.locator('.oshell')).toHaveAttribute('data-collapsed', '1');
+    await page.locator('.oside-toggle').click();
+    await expect(page.locator('.oshell')).toHaveAttribute('data-collapsed', '0');
+    await expect.poll(async () => (await page.locator('.oside').boundingBox())!.width, { timeout: 3000 }).toBeGreaterThan(200);
+    // new-order badge on the orders link
+    await expect(page.locator('.oside-link[data-tip="الطلبات"] .oside-badge')).toHaveText('4');
+    await expect(page.locator('.oside-upgrade')).toHaveAttribute('href', '/pricing');
+  });
+
+  test('mobile: sidebar stays a drawer (toggle hidden, burger opens it)', async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const page = await ctx.newPage();
+    await login(page);
+    await page.goto(`/dashboard/restaurants/${restaurantId}/overview`);
+    await expect(page.locator('.oside-toggle')).toBeHidden();
+    await page.locator('.oburger').click();
+    await expect(page.locator('.oside.open')).toBeVisible();
+    await expect(page.locator('.oside-lbl').first()).toBeVisible();
+    await ctx.close();
+  });
+
   test('assets: screenshots and recording (only with DASH_ASSETS=1)', async ({ browser }) => {
     test.skip(!ASSETS, 'asset capture only');
     test.setTimeout(90000);
@@ -92,6 +136,10 @@ test.describe('owner dashboard motion (real browser + real API + real DB)', () =
     await page.hover('.kpi >> nth=1'); await page.waitForTimeout(500);
     await page.click('.oside-link:has-text("الطلبات")'); await page.waitForTimeout(1800);
     await page.click('.oside-link:has-text("لوحة التحكم")'); await page.waitForTimeout(2500);
+    await page.click('.oside-toggle'); await page.waitForTimeout(250); await page.screenshot({ path: '/downloads/dash-rail-mid.png' });
+    await page.waitForTimeout(900); await page.screenshot({ path: '/downloads/dash-rail-collapsed.png' });
+    await page.hover('.oside-link >> nth=1'); await page.waitForTimeout(500); await page.screenshot({ path: '/downloads/dash-rail-tooltip.png' });
+    await page.click('.oside-toggle'); await page.waitForTimeout(1500);
     await c.close();
     c = await mk({ width: 1440, height: 900 }, 'en', false);
     page = await c.newPage(); await login(page);

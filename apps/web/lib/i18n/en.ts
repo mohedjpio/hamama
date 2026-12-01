@@ -217,6 +217,7 @@ export default {
   owner: {
     dash: 'Dashboard', dashLead: 'A quick look at your restaurant performance',
     sectionMenu: 'Menu', sectionAccount: 'Account',
+    upgrade: 'Upgrade plan', collapse: 'Collapse sidebar', expand: 'Expand sidebar',
     navOverview: 'Dashboard', navOrders: 'Orders', navMenu: 'Menu', navAnalytics: 'Analytics', navRestaurants: 'My restaurants', navPreview: 'Preview menu',
     search: 'Search by order no., name or phone…',
     last7: '7 days', last30: '30 days', fullReport: 'Full report',
