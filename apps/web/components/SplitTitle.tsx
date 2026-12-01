@@ -21,8 +21,8 @@ export default function SplitTitle({ text, as: Tag = 'h2', className = '' }: { t
   return (
     <Tag ref={ref as never} className={`split-title ${on ? 'split-in' : ''} ${className}`} aria-label={text}>
       {words.map((w, i) => (
-        <span className="split-mask" aria-hidden="true" key={i}>
-          <span className="split-word" style={{ transitionDelay: `${i * 70}ms` }}>{w}</span>{' '}
+        <span key={i} aria-hidden="true">
+          <span className="split-mask"><span className="split-word" style={{ transitionDelay: `${i * 70}ms` }}>{w}</span></span>{' '}
         </span>
       ))}
     </Tag>

@@ -927,15 +927,14 @@ body::after {
 
 .float-chips { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
 .float-chip { position: absolute; transform: translateY(calc(var(--sy, 0) * var(--par, -0.1) * 1px)); }
-.float-chip-in { display: grid; place-items: center; width: 52px; height: 52px; font-size: 1.6rem; border-radius: 16px; background: var(--card); border: 1px solid var(--border); box-shadow: var(--shadow); animation: chip-bob 6s ease-in-out infinite; animation-delay: var(--d, 0s); }
-.fc-1 { top: 4%; inset-inline-start: 46%; --par: -0.22; --d: -1s; }
-.fc-2 { top: 58%; inset-inline-start: 42%; --par: -0.12; --d: -3s; }
-.fc-3 { top: 0%; inset-inline-end: 2%; --par: -0.3; --d: -2s; }
-.fc-4 { bottom: 2%; inset-inline-end: 6%; --par: -0.16; --d: -4s; }
-.fc-5 { top: 36%; inset-inline-start: 50%; --par: -0.08; --d: -5s; }
-.fc-6 { bottom: 8%; inset-inline-start: 2%; --par: -0.2; --d: -2.5s; }
+.float-chip-in { display: grid; place-items: center; width: 52px; height: 52px; color: var(--accent); border-radius: 16px; background: var(--card); border: 1px solid var(--border); box-shadow: var(--shadow); animation: chip-bob 6s ease-in-out infinite; animation-delay: var(--d, 0s); }
+.fc-1 { top: 2%; inset-inline-start: 47%; --par: -0.22; --d: -1s; }
+.fc-2 { top: 52%; inset-inline-start: 43%; --par: -0.12; --d: -3s; }
+.fc-3 { top: 6%; inset-inline-end: 3%; --par: -0.3; --d: -2s; }
+.fc-4 { bottom: 3%; inset-inline-end: 2%; --par: -0.16; --d: -4s; }
+.fc-5 { bottom: 12%; inset-inline-start: 3%; --par: -0.2; --d: -2.5s; }
 @keyframes chip-bob { 0%, 100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-14px) rotate(5deg); } }
-@media (max-width: 860px) { .float-chip-in { width: 38px; height: 38px; font-size: 1.15rem; border-radius: 12px; } .fc-5, .fc-2 { display: none; } .fc-1 { inset-inline-start: auto; inset-inline-end: 22%; top: 0; } }
+@media (max-width: 860px) { .float-chip-in { width: 38px; height: 38px; border-radius: 12px; } .float-chip-in svg { width: 18px; height: 18px; } .fc-5, .fc-2 { display: none; } .fc-1 { inset-inline-start: auto; inset-inline-end: 22%; top: 0; } }
 
 .menu-mock-rest { animation: row-in 0.5s var(--ease) both; }
 @keyframes row-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
@@ -1063,3 +1062,7 @@ body::after {
   .af-side.in, .af-panel-layer.in, .af-tabs { animation: none; }
   .af-field::after, .af-submit, .af-ghost { transition: none; }
 }
+
+.float-chip-in svg { width: 24px; height: 24px; }
+.has-soul > .float-chips { position: absolute; }
+.fc-2, .fc-5 { display: none; }
