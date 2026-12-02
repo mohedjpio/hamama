@@ -162,7 +162,7 @@ describe('Menu builder (e2e, real PostgreSQL)', () => {
   });
 
   it('staff can read but cannot mutate the menu builder', async () => {
-    const { owner, rest, menuId } = await setupRestaurantWithMenu(t);
+    const { rest, menuId } = await setupRestaurantWithMenu(t);
     const staff = await addStaff(t, rest.id, 'CASHIER', 'staff@m.com');
 
     await t.http.get(`/api/v1/restaurants/${rest.id}/menus`)

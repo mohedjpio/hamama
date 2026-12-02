@@ -1,6 +1,6 @@
 import { isUsable } from '../billing/subscriptions.service';
 import { Injectable } from '@nestjs/common';
-import { OrderStatus, Prisma, SubscriptionStatus } from '@prisma/client';
+import { OrderStatus, Prisma } from '@prisma/client';
 import { PaymobService } from '../billing/paymob.service';
 import { AdminPrismaService } from '../prisma/admin-prisma.service';
 import { PrismaService } from '../prisma/prisma.service';

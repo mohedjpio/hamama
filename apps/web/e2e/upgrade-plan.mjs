@@ -1,3 +1,4 @@
+/* global process, console, URL */
 // Switches a restaurant's subscription to a plan (test-only DB write).
 // Usage: node upgrade-plan.mjs <restaurantId> <planCode>
 import { createRequire } from 'node:module';

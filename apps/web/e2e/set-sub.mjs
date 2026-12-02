@@ -1,3 +1,4 @@
+/* global process, console, URL */
 // Test-only DB write: set a restaurant's subscription status and period end (hours from now, may be negative).
 // Usage: node set-sub.mjs <restaurantId> <status> <periodEndHoursFromNow>
 import { createRequire } from 'node:module';

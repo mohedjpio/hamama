@@ -3,7 +3,7 @@ import en from './en';
 import fr from './fr';
 
 export * from './core';
-import { LOCALES, Locale } from './core';
+import { Locale } from './core';
 export const catalogs: Record<Locale, Record<string, unknown>> = { ar, en, fr };
 
 /** Dot-path lookup ("nav.login") with fallback: locale -> ar -> the key itself. */

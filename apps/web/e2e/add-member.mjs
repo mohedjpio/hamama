@@ -1,3 +1,4 @@
+/* global process, console, URL */
 // Attaches an existing user to a restaurant with a staff role (test-only DB write).
 // Usage: node add-member.mjs <restaurantId> <email> <role>
 import { createRequire } from 'node:module';

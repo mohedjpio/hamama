@@ -220,7 +220,7 @@ describe('Billing: plans, subscriptions, Paymob webhook (e2e, real DB + mock Pay
   });
 
   it('only OWNER can checkout or cancel', async () => {
-    const { rest, auth } = await ownerWithRestaurant();
+    const { rest } = await ownerWithRestaurant();
     const staff = await addStaff(t, rest.id, 'MANAGER', 'staff@bill.com');
     const plan = await t.prisma.plan.findUniqueOrThrow({ where: { code: 'starter' } });
     await t.http.post(`/api/v1/restaurants/${rest.id}/subscription/checkout`)
