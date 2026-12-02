@@ -159,6 +159,22 @@ describe('Coupons: admin management + checkout discounts (e2e, mock Paymob)', ()
       .send({ planId: plan.id, interval: 'MONTHLY', couponCode: 'TEN' }).expect(404);
   });
 
+  it('rejects 100% and out-of-range discounts at creation, keeps 1 and 99', async () => {
+    const admin = await adminToken();
+    const post = (b: Record<string, unknown>) => t.http.post('/api/v1/admin/coupons').set('Authorization', admin).send(b);
+    const codeOf = (r: { body: { code?: string; error?: { code?: string } } }) => r.body.code ?? r.body.error?.code;
+    for (const bad of [100, 101, 0, -5, 1000]) {
+      expect(codeOf(await post({ code: `BAD${bad}`, percentOff: bad }).expect(400))).toBe('COUPON_PERCENT_INVALID');
+    }
+    expect(codeOf(await post({ code: 'BADSTR', percentOff: '50' }).expect(400))).toBe('COUPON_PERCENT_INVALID');
+    expect(codeOf(await post({ code: 'BADA0', amountOff: 0 }).expect(400))).toBe('COUPON_AMOUNT_INVALID');
+    expect(codeOf(await post({ code: 'BADAN', amountOff: -10 }).expect(400))).toBe('COUPON_AMOUNT_INVALID');
+    await post({ code: 'EDGE1', percentOff: 1 }).expect(201);
+    await post({ code: 'EDGE99', percentOff: 99 }).expect(201);
+    const list = await t.http.get('/api/v1/admin/coupons').set('Authorization', admin).expect(200);
+    expect(list.body.map((c: { code: string }) => c.code).sort()).toEqual(['EDGE1', 'EDGE99']);
+  });
+
   it('clear distinct errors: not found, inactive, expired, used, exhausted, zero total', async () => {
     const admin = await adminToken();
     const mk = (b: Record<string, unknown>) => t.http.post('/api/v1/admin/coupons').set('Authorization', admin).send(b).expect(201);

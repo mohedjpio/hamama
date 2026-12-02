@@ -85,6 +85,7 @@ export default function AdminPage() {
   const [query, setQuery] = useState('');
   const [couponForm, setCouponForm] = useState({ code: '', percentOff: '' });
   const [error, setError] = useState('');
+  const [couponErr, setCouponErr] = useState('');
   const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
   const [platform, setPlatform] = useState<PlatformStats | null>(null);
   const [admins, setAdmins] = useState<PlatformAdminRow[]>([]);
@@ -143,10 +144,18 @@ export default function AdminPage() {
 
   async function createCoupon(e: React.FormEvent) {
     e.preventDefault();
-    await apiFetch('/admin/coupons', {
-      method: 'POST', token: token(),
-      body: JSON.stringify({ code: couponForm.code, percentOff: Number(couponForm.percentOff) }),
-    });
+    setCouponErr('');
+    const pct = Number(couponForm.percentOff);
+    if (!Number.isFinite(pct) || pct < 1 || pct > 99) { setCouponErr(t('errors.COUPON_PERCENT_INVALID')); return; }
+    try {
+      await apiFetch('/admin/coupons', {
+        method: 'POST', token: token(),
+        body: JSON.stringify({ code: couponForm.code, percentOff: pct }),
+      });
+    } catch (err) {
+      setCouponErr(t(`errors.${(err as { code?: string }).code ?? 'GENERIC'}`));
+      return;
+    }
     setCouponForm({ code: '', percentOff: '' });
     void load(query);
   }
@@ -307,9 +316,10 @@ export default function AdminPage() {
             <input value={couponForm.code} onChange={(e) => setCouponForm({ ...couponForm, code: e.target.value })}
               placeholder="CODE" required style={{ width: 160 }} />
             <input value={couponForm.percentOff} onChange={(e) => setCouponForm({ ...couponForm, percentOff: e.target.value })}
-              placeholder={t('admin.percentOff')} required type="number" min="1" max="100" style={{ width: 130 }} />
+              placeholder={t('admin.percentOff')} required type="number" min="1" max="99" style={{ width: 130 }} />
             <button className="btn btn-primary" style={{ padding: '0.45rem 1rem' }}>{t('common.create')}</button>
           </form>
+          {couponErr && <p className="alert-error" role="alert" style={{ marginBottom: '1rem' }}>{couponErr}</p>}
           <ul style={{ listStyle: 'none', display: 'grid', gap: '0.5rem' }}>
             {coupons.map((c) => (
               <li key={c.id} style={{ display: 'flex', alignItems: 'center', gap: '0.9rem', borderBottom: '1px solid var(--border)', paddingBottom: '0.5rem' }}>

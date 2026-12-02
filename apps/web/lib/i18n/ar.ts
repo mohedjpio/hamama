@@ -18,6 +18,8 @@ export default {
     COUPON_EXHAUSTED: 'الكوبون ده خلص عدد مرات استخدامه.',
     COUPON_TOTAL_ZERO: 'الكوبون ده بيخلّي الإجمالي صفر، ومش بنقدر ندفع بمبلغ صفر. جرّب كوبون تاني.',
     COUPON_INVALID: 'الكوبون ده مش صالح.',
+    COUPON_PERCENT_INVALID: "نسبة الخصم لازم تكون من 1 لـ 99. مينفعش كوبون 100%.",
+    COUPON_AMOUNT_INVALID: "قيمة الخصم الثابت لازم تكون رقم أكبر من صفر.",
     AUTH_INVALID_CREDENTIALS: 'البريد أو كلمة السر غير صحيحة',
     AUTH_REFRESH_INVALID: 'انتهت الجلسة. سجّل الدخول من جديد',
     RATE_LIMITED: 'محاولات كثيرة. جرّب بعد قليل',
