@@ -10,7 +10,7 @@ const { chromium } = require('@playwright/test');
 
 const OUT = process.argv[2] ?? '/tmp/lh-all.json';
 const RUNS = Number(process.argv[3] ?? 3);
-const API = 'http://localhost:3001/api/v1', WEB = 'http://localhost:3100';
+const API = 'http://localhost:3001/api/v1', WEB = process.env.WEB ?? 'http://localhost:3100';
 const LH = '/tmp/lh/node_modules/.bin/lighthouse';
 const CHROME = process.env.CHROME_PATH ?? `${process.env.HOME}/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome`;
 const j = async (path, opt = {}) => (await fetch(API + path, { ...opt, headers: { 'content-type': 'application/json', ...(opt.headers ?? {}) }, body: opt.body ? JSON.stringify(opt.body) : undefined })).json();
