@@ -72,7 +72,7 @@ test.describe.serial('staff roles: plan limits, invites, kitchen flow (real brow
     await login(page, ownerEmail);
     await page.goto(`/dashboard/restaurants/${restaurantId}/team`);
     await expect(page.getByText('خطتك فيها حساب المالك بس')).toBeVisible({ timeout: 10000 });
-    await expect(page.getByRole('link', { name: 'شوف الخطط' })).toHaveAttribute('href', '/pricing');
+    await expect(page.getByRole('link', { name: 'شوف الخطط' })).toHaveAttribute('href', `/dashboard/restaurants/${restaurantId}/billing`);
     await page.fill('input[type=email]', cashierEmail);
     await page.locator('.team-roleopt', { hasText: 'كاشير' }).click();
     await page.getByRole('button', { name: 'ابعت الدعوة' }).click();

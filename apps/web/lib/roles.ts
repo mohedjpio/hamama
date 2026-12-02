@@ -1,9 +1,9 @@
 export type Role = 'OWNER' | 'MANAGER' | 'CASHIER' | 'KITCHEN';
-export type Section = 'overview' | 'orders' | 'kitchen' | 'menu' | 'analytics' | 'team';
+export type Section = 'overview' | 'orders' | 'kitchen' | 'menu' | 'analytics' | 'team' | 'billing';
 
 /** Which dashboard sections each role may open. The API enforces the same rules; this only drives navigation. */
 export const SECTIONS: Record<Role, Section[]> = {
-  OWNER: ['overview', 'orders', 'kitchen', 'menu', 'analytics', 'team'],
+  OWNER: ['overview', 'orders', 'kitchen', 'menu', 'analytics', 'team', 'billing'],
   MANAGER: ['overview', 'orders', 'kitchen', 'menu', 'analytics'],
   CASHIER: ['orders'],
   KITCHEN: ['kitchen'],
@@ -17,6 +17,7 @@ export function sectionOf(pathname: string): Section {
   if (pathname.endsWith('/kitchen')) return 'kitchen';
   if (pathname.endsWith('/analytics')) return 'analytics';
   if (pathname.endsWith('/team')) return 'team';
+  if (pathname.endsWith('/billing')) return 'billing';
   return 'menu';
 }
 

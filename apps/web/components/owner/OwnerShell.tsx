@@ -33,6 +33,7 @@ const ICONS = {
   analytics: 'M18 20V10M12 20V4M6 20v-6',
   kitchen: 'M6 13.9V20h12v-6.1M4 9a4 4 0 0 1 4-4 4 4 0 0 1 8 0 4 4 0 0 1 4 4 3 3 0 0 1-3 3H7a3 3 0 0 1-3-3z',
   team: 'M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm14 10v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8',
+  billing: 'M2 7a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7zm0 3h20M6 15h4',
   restaurants: 'M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6',
   preview: 'M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8zm11 3a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
   bell: 'M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9m-4.3 13a2 2 0 0 1-3.4 0',
@@ -135,6 +136,7 @@ export default function OwnerShell({
     { key: 'menu', label: t('owner.navMenu'), icon: 'menu' },
     { key: 'analytics', label: t('owner.navAnalytics'), icon: 'analytics' },
     { key: 'team', label: t('staff.navTeam'), icon: 'team' },
+    { key: 'billing', label: t('billing.nav'), icon: 'billing' },
   ];
   // Navigation only shows what the role may open (the API enforces it as well).
   const menuLinks = allLinks
@@ -199,7 +201,7 @@ export default function OwnerShell({
           ))}
         </nav>
         {role === 'OWNER' && (
-          <Link href="/pricing" className="oside-upgrade" data-tip={t('owner.upgrade')} onClick={() => setOpen(false)}>
+          <Link href={`${base}/billing`} className="oside-upgrade" data-tip={t('owner.upgrade')} onClick={() => setOpen(false)}>
             <Icon d={ICONS.sparkle} /><span className="oside-lbl">{t('owner.upgrade')}</span>
           </Link>
         )}

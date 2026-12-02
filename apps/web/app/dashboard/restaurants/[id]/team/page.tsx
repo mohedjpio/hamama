@@ -69,7 +69,7 @@ export default function TeamPage() {
             <strong>{t('staff.freeTitle')}</strong>
             <p>{t('staff.freeBody')}</p>
           </div>
-          <Link href="/pricing" className="btn btn-primary">{t('staff.upgrade')}</Link>
+          <Link href={`/dashboard/restaurants/${restaurantId}/billing`} className="btn btn-primary">{t('staff.upgrade')}</Link>
         </div>
       )}
       {hasInactive && <p className="team-note" role="status">{t('staff.inactiveNote')}</p>}

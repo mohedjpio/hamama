@@ -28,6 +28,7 @@ const PAYMOB_PORT = 4199;
  */
 function startMockPaymob(): Promise<Server> {
   let intentionCount = 0;
+  const runTag = Date.now().toString(36); // providerRef is unique in the DB, which persists across runs
   let lastReturnUrl = '/';
   const server = createServer((req, res) => {
     if (req.url === '/v1/intention/' && req.method === 'POST') {
@@ -40,7 +41,7 @@ function startMockPaymob(): Promise<Server> {
           if (parsed.redirection_url) lastReturnUrl = parsed.redirection_url;
         } catch { /* ignore */ }
         res.writeHead(200, { 'content-type': 'application/json' });
-        res.end(JSON.stringify({ id: `int_${intentionCount}`, client_secret: `cs_${intentionCount}` }));
+        res.end(JSON.stringify({ id: `int_${runTag}_${intentionCount}`, client_secret: `cs_${intentionCount}` }));
       });
       return;
     }
