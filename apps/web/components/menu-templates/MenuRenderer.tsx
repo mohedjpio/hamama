@@ -487,8 +487,12 @@ function BlendyHero({ products, ctx, restaurantName, restaurantLogo }: {
 
   // keep the active nav word visible inside the scrollable row (RTL included)
   useEffect(() => {
+    // skip in dashboard template previews and inside the builder's live-preview
+    // iframe: scrollIntoView also scrolls the page around us, yanking the
+    // builder away from where the owner is working
+    if (ctx.preview || window.self !== window.top) return;
     navRef.current?.children[active]?.scrollIntoView({ inline: 'center', block: 'nearest' });
-  }, [active]);
+  }, [ctx.preview, active]);
 
   if (n === 0) return null;
   const p = products[active];
@@ -838,10 +842,11 @@ const MOTIF: Record<string, string> = { classic: 'motif-classic', grid: 'motif-g
  *  active chip, driven by scroll-spy (IntersectionObserver) and taps.
  *  Position/size move via left/width transitions with an overshoot curve;
  *  prefers-reduced-motion disables the travel, the blob just appears. */
-function LiquidCatNav({ categories, colors, lang }: {
+function LiquidCatNav({ categories, colors, lang, preview }: {
   categories: Category[];
   colors: { bg: string; fg: string; card: string; accent: string };
   lang: string;
+  preview?: boolean;
 }) {
   const navRef = useRef<HTMLElement | null>(null);
   const [active, setActive] = useState<string | undefined>(categories[0]?.id);
@@ -880,10 +885,13 @@ function LiquidCatNav({ categories, colors, lang }: {
   useEffect(() => {
     const nav = navRef.current;
     if (!nav || !active) return;
+    // skip in dashboard template previews and inside the builder's live-preview
+    // iframe: scrollIntoView also scrolls the page around us
+    if (preview || window.self !== window.top) return;
     const chip = nav.querySelector<HTMLElement>(`[data-cat="${active}"]`);
     const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     chip?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: smooth ? 'smooth' : 'auto' });
-  }, [active]);
+  }, [preview, active]);
 
   return (
     <nav ref={navRef} className="menu-cat-nav" aria-label="menu categories"
@@ -1027,7 +1035,7 @@ export function MenuRenderer({ data, tpl, colors, lang, preview, strings }: {
         )}
 
         {visCategories.length > 1 && (
-          <LiquidCatNav categories={visCategories} colors={colors} lang={effectiveLang} />
+          <LiquidCatNav categories={visCategories} colors={colors} lang={effectiveLang} preview={preview} />
         )}
 
         {visCategories.map((c) => (
