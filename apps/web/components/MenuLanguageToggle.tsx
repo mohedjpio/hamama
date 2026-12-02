@@ -18,7 +18,7 @@ export default function MenuLanguageToggle({ current }: { current: string }) {
           onClick={() => {
             const q = new URLSearchParams(params.toString());
             q.set('lang', l);
-            router.push(`?${q.toString()}`);
+            router.push(`?${q.toString()}`, { scroll: false });
           }}
         >
           {LABELS[l]}
