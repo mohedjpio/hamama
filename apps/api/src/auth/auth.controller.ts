@@ -2,6 +2,7 @@ import { Body, Controller, Get, HttpCode, Post, Req, UseGuards } from '@nestjs/c
 import { Request } from 'express';
 import { AuthService } from './auth.service';
 import { Public, CurrentUser, AuthUser } from '../common/decorators';
+import { IpRateLimitGuard } from '../common/rate-limit/ip-rate-limit.guard';
 import { AuthRateLimitGuard } from '../common/rate-limit/auth-rate-limit.guard';
 import {
   ForgotPasswordDto,
@@ -47,6 +48,7 @@ export class AuthController {
   }
 
   @Public()
+  @UseGuards(IpRateLimitGuard)
   @Post('refresh')
   @HttpCode(200)
   refresh(@Body() dto: RefreshDto) {
@@ -75,6 +77,7 @@ export class AuthController {
   }
 
   @Public()
+  @UseGuards(IpRateLimitGuard)
   @Post('password/reset')
   @HttpCode(204)
   async resetPassword(@Body() dto: ResetPasswordDto): Promise<void> {
@@ -82,6 +85,7 @@ export class AuthController {
   }
 
   @Public()
+  @UseGuards(IpRateLimitGuard)
   @Post('email/verify')
   @HttpCode(204)
   async verifyEmail(@Body() dto: VerifyEmailDto): Promise<void> {

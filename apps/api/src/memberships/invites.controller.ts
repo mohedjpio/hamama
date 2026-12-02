@@ -1,4 +1,5 @@
-import { Body, Controller, Get, HttpCode, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Post, Query, UseGuards } from '@nestjs/common';
+import { IpRateLimitGuard } from '../common/rate-limit/ip-rate-limit.guard';
 import { InvitesService } from './invites.service';
 import { AcceptInviteDto, ClaimInviteDto, InviteTokenQueryDto } from './dto/membership.dto';
 import { AuthUser, CurrentUser, Public } from '../common/decorators';
@@ -9,6 +10,7 @@ export class InvitesController {
   constructor(private readonly invites: InvitesService) {}
 
   @Public()
+  @UseGuards(IpRateLimitGuard)
   @Get('preview')
   preview(@Query() q: InviteTokenQueryDto) {
     return this.invites.preview(q.token ?? '');
@@ -16,6 +18,7 @@ export class InvitesController {
 
   /** New user: sets name + password, the email is verified by the invite itself. */
   @Public()
+  @UseGuards(IpRateLimitGuard)
   @Post('accept')
   @HttpCode(201)
   accept(@Body() dto: AcceptInviteDto) {
