@@ -1,7 +1,7 @@
 import { createHmac } from 'node:crypto';
 import { createServer, Server } from 'node:http';
 import { AddressInfo } from 'node:net';
-import { TestApp, cleanAll, createRestaurant, createTestApp, registerAndLogin } from './app.helper';
+import { TestApp, cleanAll, createRestaurant, createTestApp, registerAndLogin, addStaff } from './app.helper';
 
 /** Mirrors PaymobService.verifyWebhookHmac's field order. */
 function paymobHmac(obj: Record<string, unknown>, secret: string): string {
@@ -221,9 +221,7 @@ describe('Billing: plans, subscriptions, Paymob webhook (e2e, real DB + mock Pay
 
   it('only OWNER can checkout or cancel', async () => {
     const { rest, auth } = await ownerWithRestaurant();
-    const staff = await registerAndLogin(t.http, 'staff@bill.com');
-    await t.http.post(`/api/v1/restaurants/${rest.id}/members`)
-      .set('Authorization', auth).send({ email: 'staff@bill.com', role: 'MANAGER' }).expect(201);
+    const staff = await addStaff(t, rest.id, 'MANAGER', 'staff@bill.com');
     const plan = await t.prisma.plan.findUniqueOrThrow({ where: { code: 'starter' } });
     await t.http.post(`/api/v1/restaurants/${rest.id}/subscription/checkout`)
       .set('Authorization', `Bearer ${staff.accessToken}`)
@@ -254,11 +252,6 @@ describe('Billing: plans, subscriptions, Paymob webhook (e2e, real DB + mock Pay
     const m2 = await t.http.post(`/api/v1/restaurants/${rest.id}/menus`)
       .set('Authorization', auth).send({ name: 'M2' }).expect(403);
     expect(m2.body.code).toBe('SUBSCRIPTION_LIMIT');
-
-    await registerAndLogin(t.http, 'extra@bill.com');
-    const member = await t.http.post(`/api/v1/restaurants/${rest.id}/members`)
-      .set('Authorization', auth).send({ email: 'extra@bill.com', role: 'STAFF' }).expect(403);
-    expect(member.body.code).toBe('SUBSCRIPTION_LIMIT');
 
     // upgrade the plan -> limits lift
     await t.prisma.plan.update({

@@ -31,7 +31,7 @@ export class MenusController {
 
   // ---------- Menus ----------
   @Get('menus')
-  @RestaurantRoles(RestaurantRole.STAFF)
+  @RestaurantRoles(RestaurantRole.CASHIER)
   listMenus(@CurrentMembership() m: MembershipInfo) {
     return this.menus.list(m.restaurantId);
   }
@@ -43,7 +43,7 @@ export class MenusController {
   }
 
   @Get('menus/:menuId')
-  @RestaurantRoles(RestaurantRole.STAFF)
+  @RestaurantRoles(RestaurantRole.CASHIER)
   getMenu(@CurrentMembership() m: MembershipInfo, @Param('menuId', ParseUUIDPipe) menuId: string) {
     return this.menus.get(m.restaurantId, menuId);
   }
@@ -100,7 +100,7 @@ export class MenusController {
 
   // ---------- Categories ----------
   @Get('menus/:menuId/categories')
-  @RestaurantRoles(RestaurantRole.STAFF)
+  @RestaurantRoles(RestaurantRole.CASHIER)
   listCategories(@CurrentMembership() m: MembershipInfo, @Param('menuId', ParseUUIDPipe) menuId: string) {
     return this.categories.list(m.restaurantId, menuId);
   }
@@ -144,7 +144,7 @@ export class MenusController {
 
   // ---------- Products ----------
   @Get('categories/:categoryId/products')
-  @RestaurantRoles(RestaurantRole.STAFF)
+  @RestaurantRoles(RestaurantRole.CASHIER)
   listProducts(@CurrentMembership() m: MembershipInfo, @Param('categoryId', ParseUUIDPipe) categoryId: string) {
     return this.products.list(m.restaurantId, categoryId);
   }
@@ -234,7 +234,7 @@ export class MenusController {
 
   // ---------- Modifier groups & options ----------
   @Get('modifier-groups')
-  @RestaurantRoles(RestaurantRole.STAFF)
+  @RestaurantRoles(RestaurantRole.CASHIER)
   listGroups(@CurrentMembership() m: MembershipInfo) {
     return this.modifiers.listGroups(m.restaurantId);
   }
@@ -312,13 +312,13 @@ export class MenusController {
 
   // ---------- Themes ----------
   @Get('theme-presets')
-  @RestaurantRoles(RestaurantRole.STAFF)
+  @RestaurantRoles(RestaurantRole.CASHIER)
   themePresets() {
     return this.themes.presets();
   }
 
   @Get('themes')
-  @RestaurantRoles(RestaurantRole.STAFF)
+  @RestaurantRoles(RestaurantRole.CASHIER)
   listThemes(@CurrentMembership() m: MembershipInfo) {
     return this.themes.list(m.restaurantId);
   }

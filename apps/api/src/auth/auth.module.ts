@@ -9,6 +9,6 @@ import { MailerService } from './mailer.service';
   imports: [JwtModule.register({})],
   controllers: [AuthController],
   providers: [AuthService, TokenService, MailerService],
-  exports: [TokenService],
+  exports: [TokenService, MailerService],
 })
 export class AuthModule {}

@@ -27,6 +27,14 @@ export const errors = {
     new ApiException(HttpStatus.NOT_FOUND, 'RESTAURANT_NOT_FOUND', 'Restaurant not found'),
   forbiddenRole: () =>
     new ApiException(HttpStatus.FORBIDDEN, 'FORBIDDEN_ROLE', 'You do not have the required role for this action'),
+  staffDisabled: () =>
+    new ApiException(HttpStatus.FORBIDDEN, 'STAFF_DISABLED_BY_PLAN', 'Staff accounts are not included in the restaurant plan. Ask the owner to upgrade.'),
+  inviteInvalid: () =>
+    new ApiException(HttpStatus.BAD_REQUEST, 'INVITE_INVALID', 'This invitation is invalid, expired or already used'),
+  inviteRoleTaken: () =>
+    new ApiException(HttpStatus.CONFLICT, 'STAFF_ROLE_TAKEN', 'This role already has an account or a pending invitation'),
+  inviteLoginRequired: () =>
+    new ApiException(HttpStatus.CONFLICT, 'INVITE_LOGIN_REQUIRED', 'An account with this email exists. Log in, then accept the invitation'),
   lastOwner: () =>
     new ApiException(HttpStatus.CONFLICT, 'LAST_OWNER', 'The last owner cannot be removed or demoted'),
   slugTaken: () =>

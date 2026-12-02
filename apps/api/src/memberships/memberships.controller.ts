@@ -1,43 +1,43 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, UseGuards, ParseUUIDPipe } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Post, UseGuards, ParseUUIDPipe } from '@nestjs/common';
 import { RestaurantRole } from '@prisma/client';
 import { MembershipsService } from './memberships.service';
-import { AddMemberDto, UpdateMemberRoleDto } from './dto/membership.dto';
-import { RestaurantRoles } from '../common/decorators';
+import { InviteStaffDto } from './dto/membership.dto';
+import { AuthUser, CurrentUser, RestaurantRoles } from '../common/decorators';
 import { RestaurantGuard } from '../common/guards/restaurant.guard';
 
-@Controller('restaurants/:restaurantId/members')
+/** Staff management is owner-only (enforced here, not only in the UI). */
+@Controller('restaurants/:restaurantId/staff')
 @UseGuards(RestaurantGuard)
+@RestaurantRoles(RestaurantRole.OWNER)
 export class MembershipsController {
   constructor(private readonly memberships: MembershipsService) {}
 
+  /** Members (with active flag), pending invites and whether the plan allows staff. */
   @Get()
-  @RestaurantRoles(RestaurantRole.STAFF)
-  list(@Param('restaurantId', ParseUUIDPipe) restaurantId: string) {
-    return this.memberships.list(restaurantId);
+  overview(@Param('restaurantId', ParseUUIDPipe) restaurantId: string) {
+    return this.memberships.overview(restaurantId);
   }
 
-  @Post()
-  @RestaurantRoles(RestaurantRole.OWNER)
-  add(
+  @Post('invites')
+  invite(
     @Param('restaurantId', ParseUUIDPipe) restaurantId: string,
-    @Body() dto: AddMemberDto,
+    @CurrentUser() user: AuthUser,
+    @Body() dto: InviteStaffDto,
   ) {
-    return this.memberships.add(restaurantId, dto);
+    return this.memberships.invite(restaurantId, user.id, dto);
   }
 
-  @Patch(':userId')
-  @RestaurantRoles(RestaurantRole.OWNER)
-  updateRole(
-    @Param('restaurantId', ParseUUIDPipe) restaurantId: string,
-    @Param('userId', ParseUUIDPipe) userId: string,
-    @Body() dto: UpdateMemberRoleDto,
-  ) {
-    return this.memberships.updateRole(restaurantId, userId, dto);
-  }
-
-  @Delete(':userId')
+  @Delete('invites/:inviteId')
   @HttpCode(204)
-  @RestaurantRoles(RestaurantRole.OWNER)
+  async revokeInvite(
+    @Param('restaurantId', ParseUUIDPipe) restaurantId: string,
+    @Param('inviteId', ParseUUIDPipe) inviteId: string,
+  ): Promise<void> {
+    await this.memberships.revokeInvite(restaurantId, inviteId);
+  }
+
+  @Delete('members/:userId')
+  @HttpCode(204)
   async remove(
     @Param('restaurantId', ParseUUIDPipe) restaurantId: string,
     @Param('userId', ParseUUIDPipe) userId: string,

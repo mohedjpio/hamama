@@ -2,7 +2,9 @@ import {
   Body, Controller, Get, MessageEvent, Param, ParseIntPipe, ParseUUIDPipe, Patch, Post, Query, Sse, UseGuards,
 } from '@nestjs/common';
 import { Observable } from 'rxjs';
-import { RestaurantRole } from '@prisma/client';
+import { OrderStatus, RestaurantRole } from '@prisma/client';
+import { errors } from '../common/errors';
+import { KITCHEN_STATUSES, KITCHEN_TARGETS } from './orders.service';
 import { OrdersService } from './orders.service';
 import { PublicOrdersService } from './public-orders.service';
 import {
@@ -28,12 +30,22 @@ export class OrdersController {
    * since EventSource cannot send headers.
    */
   @Sse('stream')
-  @RestaurantRoles(RestaurantRole.STAFF)
+  @RestaurantRoles(RestaurantRole.KITCHEN)
   stream(@CurrentMembership() m: MembershipInfo): Observable<MessageEvent> {
+    const kitchen = m.role === RestaurantRole.KITCHEN;
     return new Observable<MessageEvent>((subscriber) => {
-      const unsubscribe = this.orderEvents.subscribe(m.restaurantId, (event) => {
-        subscriber.next({ type: 'new-order', data: event } as MessageEvent);
+      // The kitchen never receives customer-order events (names, totals);
+      // it only gets PII-free status events for the statuses it works on.
+      const unsubscribeNew = kitchen
+        ? () => undefined
+        : this.orderEvents.subscribe(m.restaurantId, (event) => {
+            subscriber.next({ type: 'new-order', data: event } as MessageEvent);
+          });
+      const unsubscribeStatus = this.orderEvents.subscribeStatus(m.restaurantId, (event) => {
+        if (kitchen && !KITCHEN_STATUSES.includes(event.status as OrderStatus)) return;
+        subscriber.next({ type: 'order-status', data: event } as MessageEvent);
       });
+      const unsubscribe = () => { unsubscribeNew(); unsubscribeStatus(); };
       const heartbeat = setInterval(() => {
         subscriber.next({ type: 'ping', data: { ts: Date.now() } } as MessageEvent);
       }, 25000);
@@ -45,29 +57,33 @@ export class OrdersController {
   }
 
   @Get()
-  @RestaurantRoles(RestaurantRole.STAFF)
+  @RestaurantRoles(RestaurantRole.KITCHEN)
   list(@CurrentMembership() m: MembershipInfo, @Query() q: ListOrdersQueryDto) {
+    if (m.role === RestaurantRole.KITCHEN) return this.orders.listForKitchen(m.restaurantId, q.status, q.limit);
     return this.orders.list(m.restaurantId, q.status, q.limit);
   }
 
   @Get(':orderId')
-  @RestaurantRoles(RestaurantRole.STAFF)
+  @RestaurantRoles(RestaurantRole.KITCHEN)
   get(@CurrentMembership() m: MembershipInfo, @Param('orderId', ParseUUIDPipe) orderId: string) {
+    if (m.role === RestaurantRole.KITCHEN) return this.orders.getForKitchen(m.restaurantId, orderId);
     return this.orders.get(m.restaurantId, orderId);
   }
 
+  /** Kitchen may only move CONFIRMED -> PREPARING -> READY; everything else is cashier and up. */
   @Patch(':orderId/status')
-  @RestaurantRoles(RestaurantRole.STAFF)
+  @RestaurantRoles(RestaurantRole.KITCHEN)
   updateStatus(
     @CurrentMembership() m: MembershipInfo,
     @Param('orderId', ParseUUIDPipe) orderId: string,
     @Body() dto: UpdateOrderStatusDto,
   ) {
+    if (m.role === RestaurantRole.KITCHEN && !KITCHEN_TARGETS.includes(dto.status)) throw errors.forbiddenRole();
     return this.orders.updateStatus(m.restaurantId, orderId, dto.status);
   }
 
   @Patch(':orderId/courier')
-  @RestaurantRoles(RestaurantRole.STAFF)
+  @RestaurantRoles(RestaurantRole.CASHIER)
   updateCourier(
     @CurrentMembership() m: MembershipInfo,
     @Param('orderId', ParseUUIDPipe) orderId: string,

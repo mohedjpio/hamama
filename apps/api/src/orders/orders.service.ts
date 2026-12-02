@@ -4,6 +4,7 @@ import { ORDER_NOTIFIER } from '../notifications/notifications.module';
 import { OrderNotifier } from '../notifications/order-notifier';
 import { PrismaService } from '../prisma/prisma.service';
 import { errors } from '../common/errors';
+import { OrderEventsService } from './order-events.service';
 
 /** Forward-only flow; cancel is allowed until the order is done. */
 const TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
@@ -17,6 +18,22 @@ const TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
   CANCELLED: [],
 };
 
+/** What the kitchen screen works on, and the only statuses a kitchen account may set. */
+export const KITCHEN_STATUSES: OrderStatus[] = ['CONFIRMED', 'PREPARING', 'READY'];
+export const KITCHEN_TARGETS: OrderStatus[] = ['PREPARING', 'READY'];
+
+/** PII-free view for the kitchen: no customer name/phone/address and no money. */
+function kitchenView(o: {
+  id: string; orderNumber: number; status: OrderStatus; type: string; customerNotes: string | null; createdAt: Date;
+  items: { id: string; productName: string; variantName: string | null; quantity: number; modifiers: unknown }[];
+}) {
+  return {
+    id: o.id, orderNumber: o.orderNumber, status: o.status, type: o.type,
+    notes: o.customerNotes, createdAt: o.createdAt,
+    items: o.items.map((i) => ({ id: i.id, name: i.productName, variant: i.variantName, quantity: i.quantity, modifiers: i.modifiers })),
+  };
+}
+
 @Injectable()
 export class OrdersService {
   private readonly logger = new Logger('OrdersService');
@@ -24,6 +41,7 @@ export class OrdersService {
   constructor(
     private readonly prisma: PrismaService,
     @Inject(ORDER_NOTIFIER) private readonly notifier: OrderNotifier,
+    private readonly events: OrderEventsService,
   ) {}
 
   list(restaurantId: string, status: OrderStatus | undefined, limit = 50) {
@@ -33,6 +51,23 @@ export class OrdersService {
       take: limit,
       include: { items: true },
     });
+  }
+
+  async listForKitchen(restaurantId: string, status: OrderStatus | undefined, limit = 50) {
+    if (status && !KITCHEN_STATUSES.includes(status)) throw errors.forbiddenRole();
+    const rows = await this.prisma.client.order.findMany({
+      where: { restaurantId, status: status ?? { in: KITCHEN_STATUSES } },
+      orderBy: { createdAt: 'asc' },
+      take: limit,
+      include: { items: true },
+    });
+    return rows.map(kitchenView);
+  }
+
+  async getForKitchen(restaurantId: string, orderId: string) {
+    const order = await this.get(restaurantId, orderId);
+    if (!KITCHEN_STATUSES.includes(order.status)) throw errors.forbiddenRole();
+    return kitchenView(order);
   }
 
   async get(restaurantId: string, orderId: string) {
@@ -57,6 +92,10 @@ export class OrdersService {
       data: { status: next },
       include: { items: true, restaurant: { select: { name: true } } },
     });
+
+    this.prisma.afterCommit(() => this.events.publishStatus({
+      restaurantId, orderId: order.id, orderNumber: order.orderNumber, status: next, type: order.type,
+    }));
 
     // Customer notification (WhatsApp/SMS) is best-effort: a provider
     // failure must never fail the status change itself.

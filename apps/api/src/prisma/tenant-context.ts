@@ -10,6 +10,8 @@ import { Prisma } from '@prisma/client';
 export interface TenantContext {
   tx: Prisma.TransactionClient;
   restaurantId: string;
+  /** Run after the request transaction commits (e.g. live pushes that clients answer with a refetch). */
+  afterCommit: Array<() => void>;
 }
 
 export const tenantStore = new AsyncLocalStorage<TenantContext>();

@@ -1,15 +1,43 @@
-import { IsEmail, IsEnum } from 'class-validator';
-import { RestaurantRole } from '@prisma/client';
+import { IsEmail, IsIn, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 
-export class AddMemberDto {
+export const STAFF_ROLES = ['MANAGER', 'CASHIER', 'KITCHEN'] as const;
+export type StaffRole = (typeof STAFF_ROLES)[number];
+
+export class InviteStaffDto {
   @IsEmail()
   email!: string;
 
-  @IsEnum(RestaurantRole)
-  role!: RestaurantRole;
+  @IsIn(STAFF_ROLES as unknown as string[])
+  role!: StaffRole;
 }
 
-export class UpdateMemberRoleDto {
-  @IsEnum(RestaurantRole)
-  role!: RestaurantRole;
+export class AcceptInviteDto {
+  @IsString()
+  @MinLength(20)
+  @MaxLength(200)
+  token!: string;
+
+  @IsString()
+  @MinLength(1)
+  @MaxLength(120)
+  name!: string;
+
+  @IsString()
+  @MinLength(8)
+  @MaxLength(72)
+  password!: string;
+}
+
+export class ClaimInviteDto {
+  @IsString()
+  @MinLength(20)
+  @MaxLength(200)
+  token!: string;
+}
+
+export class InviteTokenQueryDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  token?: string;
 }

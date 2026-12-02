@@ -23,7 +23,7 @@ export class AnalyticsController {
 
   @Get('restaurants/:restaurantId/analytics/overview')
   @UseGuards(RestaurantGuard)
-  @RestaurantRoles(RestaurantRole.STAFF)
+  @RestaurantRoles(RestaurantRole.MANAGER)
   overview(
     @CurrentMembership() m: MembershipInfo,
     @Query('days', new DefaultValuePipe(30), ParseIntPipe) days: number,
@@ -33,7 +33,7 @@ export class AnalyticsController {
 
   @Get('restaurants/:restaurantId/analytics/orders')
   @UseGuards(RestaurantGuard)
-  @RestaurantRoles(RestaurantRole.STAFF)
+  @RestaurantRoles(RestaurantRole.MANAGER)
   ordersStats(
     @CurrentMembership() m: MembershipInfo,
     @Query('days', new DefaultValuePipe(30), ParseIntPipe) days: number,
@@ -43,7 +43,7 @@ export class AnalyticsController {
 
   @Get('restaurants/:restaurantId/analytics/popular-products')
   @UseGuards(RestaurantGuard)
-  @RestaurantRoles(RestaurantRole.STAFF)
+  @RestaurantRoles(RestaurantRole.MANAGER)
   popularProducts(
     @CurrentMembership() m: MembershipInfo,
     @Query('days', new DefaultValuePipe(30), ParseIntPipe) days: number,
@@ -53,7 +53,7 @@ export class AnalyticsController {
 
   @Get('restaurants/:restaurantId/analytics/popular-categories')
   @UseGuards(RestaurantGuard)
-  @RestaurantRoles(RestaurantRole.STAFF)
+  @RestaurantRoles(RestaurantRole.MANAGER)
   popularCategories(
     @CurrentMembership() m: MembershipInfo,
     @Query('days', new DefaultValuePipe(30), ParseIntPipe) days: number,

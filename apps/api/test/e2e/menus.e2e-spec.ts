@@ -1,4 +1,4 @@
-import { TestApp, cleanAll, createRestaurant, createTestApp, registerAndLogin } from './app.helper';
+import { TestApp, cleanAll, createRestaurant, createTestApp, registerAndLogin, addStaff } from './app.helper';
 
 async function setupRestaurantWithMenu(t: TestApp) {
   const owner = await registerAndLogin(t.http, 'owner@m.com');
@@ -163,10 +163,7 @@ describe('Menu builder (e2e, real PostgreSQL)', () => {
 
   it('staff can read but cannot mutate the menu builder', async () => {
     const { owner, rest, menuId } = await setupRestaurantWithMenu(t);
-    const staff = await registerAndLogin(t.http, 'staff@m.com');
-    await t.http.post(`/api/v1/restaurants/${rest.id}/members`)
-      .set('Authorization', `Bearer ${owner.accessToken}`)
-      .send({ email: 'staff@m.com', role: 'STAFF' }).expect(201);
+    const staff = await addStaff(t, rest.id, 'CASHIER', 'staff@m.com');
 
     await t.http.get(`/api/v1/restaurants/${rest.id}/menus`)
       .set('Authorization', `Bearer ${staff.accessToken}`).expect(200);

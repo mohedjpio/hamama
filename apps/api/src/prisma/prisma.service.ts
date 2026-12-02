@@ -54,11 +54,21 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
       }
       return fn();
     }
-    return super.$transaction(async (tx) => {
+    const hooks: Array<() => void> = [];
+    const result = await super.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT set_config('app.tenant_id', ${restaurantId}, true)`;
-      return tenantStore.run({ tx, restaurantId }, fn);
+      return tenantStore.run({ tx, restaurantId, afterCommit: hooks }, fn);
     });
+    for (const h of hooks) { try { h(); } catch { /* a push failure never fails the request */ } }
+    return result;
   }
+  /** Run fn once the active tenant transaction has committed (immediately when there is none). */
+  afterCommit(fn: () => void): void {
+    const ctx = tenantStore.getStore();
+    if (ctx) ctx.afterCommit.push(fn);
+    else fn();
+  }
+
   override $transaction(arg: any, options?: any): Promise<any> {
     const ctx = tenantStore.getStore();
     if (ctx) {

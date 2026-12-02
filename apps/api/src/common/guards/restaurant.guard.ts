@@ -30,12 +30,22 @@ export class RestaurantGuard implements CanActivate {
     });
     if (!membership) throw errors.restaurantNotFound();
 
+    // Staff accounts only work while the plan includes them; on a downgrade
+    // they are disabled (data kept) and come back on re-upgrade.
+    if (membership.role !== 'OWNER') {
+      const sub = await this.prisma.client.subscription.findFirst({
+        where: { restaurantId }, include: { plan: true }, orderBy: { createdAt: 'desc' },
+      });
+      const usable = sub && ['TRIAL', 'ACTIVE', 'PAST_DUE'].includes(sub.status);
+      if (!usable || !sub.plan.staffAccounts) throw errors.staffDisabled();
+    }
+
     const required = this.reflector.getAllAndOverride<RestaurantRole[]>(
       RESTAURANT_ROLES_KEY,
       [ctx.getHandler(), ctx.getClass()],
     );
     if (required && required.length > 0) {
-      const rank: Record<RestaurantRole, number> = { OWNER: 3, MANAGER: 2, STAFF: 1 };
+      const rank: Record<RestaurantRole, number> = { OWNER: 4, MANAGER: 3, CASHIER: 2, KITCHEN: 1 };
       const ok = required.some((r) => rank[membership.role] >= rank[r]);
       if (!ok) throw errors.forbiddenRole();
     }

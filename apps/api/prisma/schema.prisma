@@ -104,7 +104,8 @@ model PasswordReset {
 enum RestaurantRole {
   OWNER
   MANAGER
-  STAFF
+  CASHIER
+  KITCHEN
 }
 
 model Restaurant {
@@ -123,6 +124,7 @@ model Restaurant {
   updatedAt DateTime @updatedAt @db.Timestamptz
 
   members    RestaurantMember[]
+  staffInvites StaffInvite[]
   settings   RestaurantSetting?
   deliveryZones DeliveryZone[]
   domains    RestaurantDomain[]
@@ -167,6 +169,26 @@ model RestaurantMember {
 
   @@id([restaurantId, userId])
   @@index([userId])
+}
+
+/// Email invite for a staff account. Only the SHA-256 of the token is stored.
+/// The one-account-per-role rule is enforced in code and by a partial unique
+/// index on RestaurantMember (see the staff_roles migration).
+model StaffInvite {
+  id           String   @id @default(uuid()) @db.Uuid
+  restaurantId String   @db.Uuid
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  email        String   @db.Citext
+  role         RestaurantRole
+  tokenHash    String   @unique
+  invitedById  String?  @db.Uuid
+  expiresAt    DateTime @db.Timestamptz
+  acceptedAt   DateTime? @db.Timestamptz
+  revokedAt    DateTime? @db.Timestamptz
+  createdAt    DateTime @default(now()) @db.Timestamptz
+
+  @@index([restaurantId, role])
+  @@index([email])
 }
 
 model RestaurantSetting {
@@ -420,6 +442,8 @@ model Plan {
   maxProducts   Int?
   maxMenus      Int?
   maxTeamMembers Int?
+  /// Staff accounts (one manager, one cashier, one kitchen). false = owner account only.
+  staffAccounts Boolean @default(false)
   maxStorageMb  Int?
   analyticsEnabled Boolean @default(false)
   advancedCustomization Boolean @default(false)

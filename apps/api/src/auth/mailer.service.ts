@@ -52,6 +52,33 @@ const RESET_COPY: Record<string, MailCopy> = {
   },
 };
 
+const INVITE_COPY: Record<string, MailCopy> = {
+  ar: {
+    subject: 'دعوة للانضمام إلى فريق {restaurant} - MenuSaaS',
+    invited: 'تمت دعوتك للانضمام إلى فريق {restaurant} بدور: {role}.',
+    openLink: 'لقبول الدعوة وإنشاء حسابك افتح هذا الرابط:',
+    expiry: 'الرابط صالح لمدة 7 أيام.',
+  },
+  en: {
+    subject: 'You are invited to join {restaurant} - MenuSaaS',
+    invited: 'You have been invited to join the team of {restaurant} as: {role}.',
+    openLink: 'To accept and create your account, open this link:',
+    expiry: 'The link is valid for 7 days.',
+  },
+  fr: {
+    subject: 'Invitation à rejoindre {restaurant} - MenuSaaS',
+    invited: "Vous êtes invité à rejoindre l'équipe de {restaurant} en tant que : {role}.",
+    openLink: 'Pour accepter et créer votre compte, ouvrez ce lien :',
+    expiry: 'Le lien est valable 7 jours.',
+  },
+};
+
+const ROLE_LABEL: Record<string, Record<string, string>> = {
+  ar: { MANAGER: 'مدير', CASHIER: 'كاشير', KITCHEN: 'مطبخ' },
+  en: { MANAGER: 'Manager', CASHIER: 'Cashier', KITCHEN: 'Kitchen' },
+  fr: { MANAGER: 'Gérant', CASHIER: 'Caissier', KITCHEN: 'Cuisine' },
+};
+
 @Injectable()
 export class MailerService {
   private readonly logger = new Logger('Mailer');
@@ -81,6 +108,20 @@ export class MailerService {
       `<p>${c.requested}</p>`,
       `<p><a href="${link}">${link}</a></p>`,
       `<p>${c.fallback}</p><p><code>${token}</code></p>`,
+      `<p>${c.expiry}</p>`,
+    ].join('')));
+  }
+
+  async sendStaffInviteEmail(to: string, token: string, role: string, restaurantName: string, locale = 'ar'): Promise<void> {
+    const link = `${this.webBase}/accept-invite?token=${token}`;
+    const l = INVITE_COPY[locale] ? locale : 'ar';
+    const c = INVITE_COPY[l];
+    const esc = (s: string) => s.replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch] as string));
+    const roleLabel = ROLE_LABEL[l][role] ?? role;
+    await this.send(to, c.subject.replace('{restaurant}', restaurantName.replace(/[\r\n]/g, ' ')), this.wrap(l, [
+      `<p>${esc(c.invited).replace('{restaurant}', esc(restaurantName)).replace('{role}', esc(roleLabel))}</p>`,
+      `<p>${c.openLink}</p>`,
+      `<p><a href="${link}">${link}</a></p>`,
       `<p>${c.expiry}</p>`,
     ].join('')));
   }

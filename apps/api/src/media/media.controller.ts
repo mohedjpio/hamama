@@ -26,7 +26,7 @@ export class MediaController {
 
   /** Storage usage vs the plan quota, for the builder's upload UI. */
   @Get('usage')
-  @RestaurantRoles(RestaurantRole.STAFF)
+  @RestaurantRoles(RestaurantRole.MANAGER)
   async usage(@CurrentMembership() m: MembershipInfo) {
     const usedBytes = await this.subscriptions.storageUsageBytes(m.restaurantId);
     const quotaBytes = await this.subscriptions.storageQuotaBytes(m.restaurantId);

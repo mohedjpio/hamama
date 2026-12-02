@@ -11,7 +11,7 @@ export class DeliveryZonesController {
 
   @Get()
   @UseGuards(RestaurantGuard)
-  @RestaurantRoles(RestaurantRole.STAFF)
+  @RestaurantRoles(RestaurantRole.CASHIER)
   list(@Param('restaurantId', ParseUUIDPipe) restaurantId: string) {
     return this.restaurants.listDeliveryZones(restaurantId);
   }

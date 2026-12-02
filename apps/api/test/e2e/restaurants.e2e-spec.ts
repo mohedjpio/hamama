@@ -1,4 +1,4 @@
-import { TestApp, cleanAll, createRestaurant, createTestApp, registerAndLogin } from './app.helper';
+import { TestApp, addStaff, cleanAll, createRestaurant, createTestApp, registerAndLogin } from './app.helper';
 
 describe('Restaurants, memberships, tenant isolation (e2e, real PostgreSQL)', () => {
   let t: TestApp;
@@ -47,7 +47,7 @@ describe('Restaurants, memberships, tenant isolation (e2e, real PostgreSQL)', ()
       .set('Authorization', `Bearer ${outsider.accessToken}`)
       .send({ name: 'Hijacked' }).expect(404);
 
-    await t.http.get(`/api/v1/restaurants/${rest.id}/members`)
+    await t.http.get(`/api/v1/restaurants/${rest.id}/staff`)
       .set('Authorization', `Bearer ${outsider.accessToken}`).expect(404);
 
     const unchanged = await t.http.get(`/api/v1/restaurants/${rest.id}`)
@@ -55,74 +55,45 @@ describe('Restaurants, memberships, tenant isolation (e2e, real PostgreSQL)', ()
     expect(unchanged.body.name).toBe('Pizza Palace');
   });
 
-  it('role enforcement: STAFF can read but not update; MANAGER can update but not manage members', async () => {
+  it('role enforcement: CASHIER can read but not update; MANAGER can update but not manage staff', async () => {
     const owner = await registerAndLogin(t.http, 'owner@a.com');
-    const staff = await registerAndLogin(t.http, 'staff@a.com');
-    const manager = await registerAndLogin(t.http, 'manager@a.com');
     const rest = await createRestaurant(t.http, owner.accessToken);
+    const cashier = await addStaff(t, rest.id, 'CASHIER', 'cashier@a.com');
+    const manager = await addStaff(t, rest.id, 'MANAGER', 'manager@a.com');
 
-    await t.http.post(`/api/v1/restaurants/${rest.id}/members`)
-      .set('Authorization', `Bearer ${owner.accessToken}`)
-      .send({ email: 'staff@a.com', role: 'STAFF' }).expect(201);
-    await t.http.post(`/api/v1/restaurants/${rest.id}/members`)
-      .set('Authorization', `Bearer ${owner.accessToken}`)
-      .send({ email: 'manager@a.com', role: 'MANAGER' }).expect(201);
-
-    // staff read ok
     await t.http.get(`/api/v1/restaurants/${rest.id}`)
-      .set('Authorization', `Bearer ${staff.accessToken}`).expect(200);
-    // staff update forbidden
+      .set('Authorization', `Bearer ${cashier.accessToken}`).expect(200);
     const s = await t.http.patch(`/api/v1/restaurants/${rest.id}`)
-      .set('Authorization', `Bearer ${staff.accessToken}`)
-      .send({ name: 'Staff Rename' }).expect(403);
+      .set('Authorization', `Bearer ${cashier.accessToken}`)
+      .send({ name: 'Cashier Rename' }).expect(403);
     expect(s.body.code).toBe('FORBIDDEN_ROLE');
-    // manager update ok
     await t.http.patch(`/api/v1/restaurants/${rest.id}`)
       .set('Authorization', `Bearer ${manager.accessToken}`)
       .send({ name: 'Manager Rename' }).expect(200);
-    // manager cannot manage members
-    await t.http.post(`/api/v1/restaurants/${rest.id}/members`)
+    await t.http.post(`/api/v1/restaurants/${rest.id}/staff/invites`)
       .set('Authorization', `Bearer ${manager.accessToken}`)
-      .send({ email: 'x@a.com', role: 'STAFF' }).expect(403);
+      .send({ email: 'x@a.com', role: 'KITCHEN' }).expect(403);
+    await t.http.get(`/api/v1/restaurants/${rest.id}/staff`)
+      .set('Authorization', `Bearer ${manager.accessToken}`).expect(403);
   });
 
-  it('membership lifecycle: add, change role, remove; duplicate add rejected', async () => {
+  it('removing a member revokes access; the last OWNER cannot be removed', async () => {
     const owner = await registerAndLogin(t.http, 'owner@a.com');
-    const member = await registerAndLogin(t.http, 'member@a.com');
     const rest = await createRestaurant(t.http, owner.accessToken);
+    const member = await addStaff(t, rest.id, 'CASHIER', 'member@a.com');
 
-    await t.http.post(`/api/v1/restaurants/${rest.id}/members`)
-      .set('Authorization', `Bearer ${owner.accessToken}`)
-      .send({ email: 'member@a.com', role: 'STAFF' }).expect(201);
-    await t.http.post(`/api/v1/restaurants/${rest.id}/members`)
-      .set('Authorization', `Bearer ${owner.accessToken}`)
-      .send({ email: 'member@a.com', role: 'STAFF' }).expect(409);
-
-    await t.http.patch(`/api/v1/restaurants/${rest.id}/members/${member.userId}`)
-      .set('Authorization', `Bearer ${owner.accessToken}`)
-      .send({ role: 'MANAGER' }).expect(200);
-
-    const list = await t.http.get(`/api/v1/restaurants/${rest.id}/members`)
+    const list = await t.http.get(`/api/v1/restaurants/${rest.id}/staff`)
       .set('Authorization', `Bearer ${owner.accessToken}`).expect(200);
-    expect(list.body).toHaveLength(2);
+    expect(list.body.members).toHaveLength(2);
 
-    await t.http.delete(`/api/v1/restaurants/${rest.id}/members/${member.userId}`)
+    await t.http.delete(`/api/v1/restaurants/${rest.id}/staff/members/${member.userId}`)
       .set('Authorization', `Bearer ${owner.accessToken}`).expect(204);
     await t.http.get(`/api/v1/restaurants/${rest.id}`)
       .set('Authorization', `Bearer ${member.accessToken}`).expect(404);
-  });
 
-  it('the last OWNER cannot be demoted or removed', async () => {
-    const owner = await registerAndLogin(t.http, 'owner@a.com');
-    const rest = await createRestaurant(t.http, owner.accessToken);
-
-    const demote = await t.http.patch(`/api/v1/restaurants/${rest.id}/members/${owner.userId}`)
-      .set('Authorization', `Bearer ${owner.accessToken}`)
-      .send({ role: 'STAFF' }).expect(409);
-    expect(demote.body.code).toBe('LAST_OWNER');
-
-    await t.http.delete(`/api/v1/restaurants/${rest.id}/members/${owner.userId}`)
+    const last = await t.http.delete(`/api/v1/restaurants/${rest.id}/staff/members/${owner.userId}`)
       .set('Authorization', `Bearer ${owner.accessToken}`).expect(409);
+    expect(last.body.code).toBe('LAST_OWNER');
   });
 
   it('unauthenticated requests are rejected before tenant checks', async () => {

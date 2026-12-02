@@ -22,7 +22,7 @@ export class RestaurantsController {
 
   @Get(':restaurantId')
   @UseGuards(RestaurantGuard)
-  @RestaurantRoles(RestaurantRole.STAFF)
+  @RestaurantRoles(RestaurantRole.KITCHEN)
   getOne(@Param('restaurantId', ParseUUIDPipe) restaurantId: string) {
     return this.restaurants.getById(restaurantId);
   }

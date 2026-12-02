@@ -14,7 +14,7 @@ export class QrController {
 
   /** QR code pointing at the public menu URL: {PUBLIC_WEB_BASE_URL}/m/{slug}?ref=qr (ref marks QR scans for analytics). */
   @Get()
-  @RestaurantRoles(RestaurantRole.STAFF)
+  @RestaurantRoles(RestaurantRole.MANAGER)
   async qr(
     @CurrentMembership() m: MembershipInfo,
     @Query('format') format: string,

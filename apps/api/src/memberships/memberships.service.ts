@@ -1,51 +1,110 @@
-import { Injectable } from '@nestjs/common';
-import { RestaurantRole } from '@prisma/client';
+import { Injectable, Logger } from '@nestjs/common';
+import { Prisma, RestaurantRole } from '@prisma/client';
+import { randomBytes } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { SubscriptionsService } from '../billing/subscriptions.service';
+import { MailerService } from '../auth/mailer.service';
+import { sha256 } from '../auth/token.service';
 import { errors } from '../common/errors';
-import { AddMemberDto, UpdateMemberRoleDto } from './dto/membership.dto';
+import { InviteStaffDto } from './dto/membership.dto';
+
+export const INVITE_TTL_MS = 7 * 24 * 3600 * 1000;
 
 @Injectable()
 export class MembershipsService {
+  private readonly logger = new Logger('Memberships');
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly subscriptions: SubscriptionsService,
+    private readonly mailer: MailerService,
   ) {}
 
-  async list(restaurantId: string) {
-    return this.prisma.client.restaurantMember.findMany({
+  private async staffAllowed(restaurantId: string): Promise<boolean> {
+    const eff = await this.subscriptions.effectivePlan(restaurantId);
+    return !!eff && eff.plan.staffAccounts === true;
+  }
+
+  async overview(restaurantId: string) {
+    const staffAllowed = await this.staffAllowed(restaurantId);
+    const members = await this.prisma.client.restaurantMember.findMany({
       where: { restaurantId },
       include: { user: { select: { id: true, email: true, name: true } } },
       orderBy: { createdAt: 'asc' },
     });
+    const invites = await this.prisma.client.staffInvite.findMany({
+      where: { restaurantId, acceptedAt: null, revokedAt: null, expiresAt: { gt: new Date() } },
+      select: { id: true, email: true, role: true, expiresAt: true, createdAt: true },
+      orderBy: { createdAt: 'asc' },
+    });
+    return {
+      staffAllowed,
+      members: members.map((m) => ({
+        userId: m.userId,
+        role: m.role,
+        email: m.user.email,
+        name: m.user.name,
+        // Staff accounts are disabled (data kept) while the plan does not include them.
+        active: m.role === RestaurantRole.OWNER || staffAllowed,
+        createdAt: m.createdAt,
+      })),
+      invites,
+    };
   }
 
-  async add(restaurantId: string, dto: AddMemberDto) {
-    const user = await this.prisma.client.user.findUnique({ where: { email: dto.email } });
-    if (!user) throw errors.userNotFound();
-    await this.subscriptions.assertWithinLimit(restaurantId, 'teamMembers');
-    const existing = await this.prisma.client.restaurantMember.findUnique({
-      where: { restaurantId_userId: { restaurantId, userId: user.id } },
-    });
-    if (existing) throw errors.memberExists();
-    return this.prisma.client.restaurantMember.create({
-      data: { restaurantId, userId: user.id, role: dto.role },
-      include: { user: { select: { id: true, email: true, name: true } } },
-    });
-  }
-
-  async updateRole(restaurantId: string, targetUserId: string, dto: UpdateMemberRoleDto) {
-    const member = await this.prisma.client.restaurantMember.findUnique({
-      where: { restaurantId_userId: { restaurantId, userId: targetUserId } },
-    });
-    if (!member) throw errors.memberNotFound();
-    if (member.role === RestaurantRole.OWNER && dto.role !== RestaurantRole.OWNER) {
-      await this.assertNotLastOwner(restaurantId);
+  async invite(restaurantId: string, invitedById: string, dto: InviteStaffDto) {
+    const eff = await this.subscriptions.effectivePlan(restaurantId);
+    if (!eff) {
+      throw errors.forbiddenSubscription('SUBSCRIPTION_REQUIRED', 'An active or trialing subscription is required for this action');
     }
-    return this.prisma.client.restaurantMember.update({
-      where: { restaurantId_userId: { restaurantId, userId: targetUserId } },
-      data: { role: dto.role },
+    if (!eff.plan.staffAccounts) {
+      throw errors.forbiddenSubscription('STAFF_NOT_IN_PLAN', 'Your plan includes the owner account only. Upgrade to Pro to add staff accounts.');
+    }
+    const role = dto.role as RestaurantRole;
+    const taken = await this.prisma.client.restaurantMember.count({ where: { restaurantId, role } });
+    const pending = await this.prisma.client.staffInvite.count({
+      where: { restaurantId, role, acceptedAt: null, revokedAt: null, expiresAt: { gt: new Date() } },
     });
+    if (taken > 0 || pending > 0) throw errors.inviteRoleTaken();
+
+    const already = await this.prisma.client.restaurantMember.findFirst({
+      where: { restaurantId, user: { email: dto.email } },
+    });
+    if (already) throw errors.memberExists();
+
+    const token = randomBytes(32).toString('hex');
+    let invite;
+    try {
+      invite = await this.prisma.client.staffInvite.create({
+        data: {
+          restaurantId, email: dto.email, role, invitedById,
+          tokenHash: sha256(token), expiresAt: new Date(Date.now() + INVITE_TTL_MS),
+        },
+        select: { id: true, email: true, role: true, expiresAt: true },
+      });
+    } catch (e) {
+      if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') throw errors.inviteRoleTaken();
+      throw e;
+    }
+
+    const restaurant = await this.prisma.client.restaurant.findUniqueOrThrow({ where: { id: restaurantId }, select: { name: true } });
+    const inviter = await this.prisma.client.user.findUnique({ where: { id: invitedById }, select: { locale: true } });
+    let emailSent = true;
+    try {
+      await this.mailer.sendStaffInviteEmail(dto.email, token, role, restaurant.name, inviter?.locale ?? 'ar');
+    } catch (e) {
+      emailSent = false;
+      this.logger.warn(`Invite email failed: ${(e as Error).message}`);
+    }
+    return { ...invite, emailSent };
+  }
+
+  async revokeInvite(restaurantId: string, inviteId: string): Promise<void> {
+    const res = await this.prisma.client.staffInvite.updateMany({
+      where: { id: inviteId, restaurantId, acceptedAt: null, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+    if (res.count === 0) throw errors.memberNotFound();
   }
 
   async remove(restaurantId: string, targetUserId: string) {
@@ -54,17 +113,11 @@ export class MembershipsService {
     });
     if (!member) throw errors.memberNotFound();
     if (member.role === RestaurantRole.OWNER) {
-      await this.assertNotLastOwner(restaurantId);
+      const owners = await this.prisma.client.restaurantMember.count({ where: { restaurantId, role: RestaurantRole.OWNER } });
+      if (owners <= 1) throw errors.lastOwner();
     }
     await this.prisma.client.restaurantMember.delete({
       where: { restaurantId_userId: { restaurantId, userId: targetUserId } },
     });
-  }
-
-  private async assertNotLastOwner(restaurantId: string): Promise<void> {
-    const owners = await this.prisma.client.restaurantMember.count({
-      where: { restaurantId, role: RestaurantRole.OWNER },
-    });
-    if (owners <= 1) throw errors.lastOwner();
   }
 }

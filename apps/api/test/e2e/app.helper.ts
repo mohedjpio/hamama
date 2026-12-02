@@ -10,6 +10,8 @@ import { RateLimitService } from '../../src/common/rate-limit/rate-limit.service
 export interface CapturedMail {
   verificationTokens: Map<string, string>;
   resetTokens: Map<string, string>;
+  /** email -> latest staff invite token */
+  inviteTokens: Map<string, string>;
 }
 
 export interface TestApp {
@@ -22,9 +24,10 @@ export interface TestApp {
 }
 
 export async function createTestApp(): Promise<TestApp> {
-  const mail: CapturedMail = { verificationTokens: new Map(), resetTokens: new Map() };
+  const mail: CapturedMail = { verificationTokens: new Map(), resetTokens: new Map(), inviteTokens: new Map() };
   const mailerStub = {
     sendVerificationEmail: (to: string, token: string) => { mail.verificationTokens.set(to, token); },
+    sendStaffInviteEmail: (to: string, token: string) => { mail.inviteTokens.set(to, token); },
     sendPasswordResetEmail: (to: string, token: string) => { mail.resetTokens.set(to, token); },
   };
 
@@ -64,7 +67,7 @@ export async function seedTestPlans(prisma: PrismaService): Promise<void> {
     create: {
       code: 'starter', name: 'Starter',
       monthlyPrice: 199, annualPrice: 1990, currency: 'EGP',
-      maxProducts: 50, maxMenus: 10, maxTeamMembers: 10, maxStorageMb: 200,
+      maxProducts: 50, maxMenus: 10, maxTeamMembers: 0, staffAccounts: false, maxStorageMb: 200,
       analyticsEnabled: false, advancedCustomization: false,
     },
   });
@@ -74,7 +77,7 @@ export async function seedTestPlans(prisma: PrismaService): Promise<void> {
     create: {
       code: 'pro', name: 'Pro',
       monthlyPrice: 499, annualPrice: 4990, currency: 'EGP',
-      maxProducts: null, maxMenus: null, maxTeamMembers: null, maxStorageMb: 2048,
+      maxProducts: null, maxMenus: null, maxTeamMembers: 3, staffAccounts: true, maxStorageMb: 2048,
       analyticsEnabled: true, advancedCustomization: true,
     },
   });
@@ -156,4 +159,27 @@ export async function makeRestrictedAdmin(prisma: PrismaService, userId: string,
     data: { name: `restricted-${userId.slice(0, 8)}`, permissions: { create: actions.map((action) => ({ action })) } },
   });
   await prisma.platformAdmin.create({ data: { userId, roleId: role.id } });
+}
+
+/** Moves the restaurant's subscription to the Pro plan (staff accounts allowed). */
+export async function upgradeToPro(prisma: PrismaService, restaurantId: string): Promise<void> {
+  const pro = await prisma.plan.findUniqueOrThrow({ where: { code: 'pro' } });
+  await prisma.subscription.updateMany({ where: { restaurantId }, data: { planId: pro.id, status: 'ACTIVE' } });
+}
+
+/**
+ * Registers a user and attaches them to the restaurant with a staff role,
+ * directly in the DB (the invite flow has its own tests). Upgrades the
+ * restaurant to Pro so the account is active.
+ */
+export async function addStaff(
+  t: { http: ReturnType<typeof request>; prisma: PrismaService },
+  restaurantId: string,
+  role: 'MANAGER' | 'CASHIER' | 'KITCHEN',
+  email = `${role.toLowerCase()}-${Date.now()}@staff.test`,
+): Promise<{ accessToken: string; refreshToken: string; userId: string }> {
+  await upgradeToPro(t.prisma, restaurantId);
+  const u = await registerAndLogin(t.http, email, role);
+  await t.prisma.restaurantMember.create({ data: { restaurantId, userId: u.userId, role } });
+  return u;
 }

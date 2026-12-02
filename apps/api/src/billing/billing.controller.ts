@@ -27,7 +27,7 @@ export class BillingController {
 
   @Get('restaurants/:restaurantId/subscription')
   @UseGuards(RestaurantGuard)
-  @RestaurantRoles(RestaurantRole.STAFF)
+  @RestaurantRoles(RestaurantRole.OWNER) // billing/subscription is owner-only
   current(@CurrentMembership() m: MembershipInfo) {
     return this.subscriptions.current(m.restaurantId);
   }
@@ -66,7 +66,7 @@ export class BillingController {
 
   @Get('restaurants/:restaurantId/invoices')
   @UseGuards(RestaurantGuard)
-  @RestaurantRoles(RestaurantRole.MANAGER)
+  @RestaurantRoles(RestaurantRole.OWNER)
   invoiceHistory(@CurrentMembership() m: MembershipInfo) {
     return this.billing.invoices(m.restaurantId);
   }

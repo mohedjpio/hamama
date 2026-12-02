@@ -11,6 +11,14 @@ export interface NewOrderEvent {
   createdAt: string;
 }
 
+export interface OrderStatusEvent {
+  restaurantId: string;
+  orderId: string;
+  orderNumber: number;
+  status: string;
+  type: 'DELIVERY' | 'PICKUP';
+}
+
 /**
  * In-process pub/sub for order notifications. The dashboard orders page
  * subscribes over SSE; PublicOrdersService publishes after an order commits.
@@ -27,6 +35,17 @@ export class OrderEventsService {
 
   publishNewOrder(event: NewOrderEvent): void {
     this.emitter.emit(`new-order:${event.restaurantId}`, event);
+  }
+
+  /** Published after a status change commits; carries no customer data. */
+  publishStatus(event: OrderStatusEvent): void {
+    this.emitter.emit(`order-status:${event.restaurantId}`, event);
+  }
+
+  subscribeStatus(restaurantId: string, listener: (e: OrderStatusEvent) => void): () => void {
+    const key = `order-status:${restaurantId}`;
+    this.emitter.on(key, listener);
+    return () => this.emitter.off(key, listener);
   }
 
   subscribe(restaurantId: string, listener: (e: NewOrderEvent) => void): () => void {
