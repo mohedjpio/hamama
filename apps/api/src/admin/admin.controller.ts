@@ -3,6 +3,7 @@ import {
 } from '@nestjs/common';
 import { SubscriptionStatus } from '@prisma/client';
 import { AdminService } from './admin.service';
+import { SuspendDto, CreateCouponDto, GrantAdminDto, CreateRoleDto, TotpCodeDto, ExtendTrialDto, ChangePlanDto } from './admin.dto';
 import { CreatePlanDto, UpdatePlanDto } from './plan.dto';
 import { PlatformAdminGuard } from '../common/guards/platform-admin.guard';
 import { AdminPermission } from '../common/decorators';
@@ -36,7 +37,7 @@ export class AdminController {
 
   @Post('restaurants/:id/suspend')
   @AdminPermission('restaurants.suspend')
-  suspend(@Param('id', ParseUUIDPipe) id: string, @Req() req: AdminRequest, @Body() body: { reason?: string }) {
+  suspend(@Param('id', ParseUUIDPipe) id: string, @Req() req: AdminRequest, @Body() body: SuspendDto) {
     return this.admin.suspendRestaurant(id, req.platformAdmin.userId, body?.reason);
   }
 
@@ -54,7 +55,7 @@ export class AdminController {
 
   @Post('coupons')
   @AdminPermission('coupons.manage')
-  createCoupon(@Req() req: AdminRequest, @Body() body: { code: string; percentOff?: number; amountOff?: number; maxRedemptions?: number; expiresAt?: string }) {
+  createCoupon(@Req() req: AdminRequest, @Body() body: CreateCouponDto) {
     return this.admin.createCoupon(req.platformAdmin.userId, body);
   }
 
@@ -86,7 +87,7 @@ export class AdminController {
 
   @Post('admins')
   @AdminPermission('admins.manage')
-  grantAdmin(@Req() req: AdminRequest, @Body() body: { email: string; roleId: string }) {
+  grantAdmin(@Req() req: AdminRequest, @Body() body: GrantAdminDto) {
     return this.admin.grantAdmin(req.platformAdmin.userId, body.email, body.roleId);
   }
 
@@ -104,7 +105,7 @@ export class AdminController {
 
   @Post('roles')
   @AdminPermission('admins.manage')
-  createRole(@Req() req: AdminRequest, @Body() body: { name: string; permissions: string[] }) {
+  createRole(@Req() req: AdminRequest, @Body() body: CreateRoleDto) {
     return this.admin.createRole(req.platformAdmin.userId, body.name, body.permissions ?? []);
   }
 
@@ -116,12 +117,12 @@ export class AdminController {
   }
 
   @Post('2fa/enable')
-  totpEnable(@Req() req: AdminRequest, @Body() body: { code: string }) {
+  totpEnable(@Req() req: AdminRequest, @Body() body: TotpCodeDto) {
     return this.admin.totpEnable(req.platformAdmin.userId, body.code);
   }
 
   @Post('2fa/disable')
-  totpDisable(@Req() req: AdminRequest, @Body() body: { code: string }) {
+  totpDisable(@Req() req: AdminRequest, @Body() body: TotpCodeDto) {
     return this.admin.totpDisable(req.platformAdmin.userId, body.code);
   }
 
@@ -165,13 +166,13 @@ export class AdminController {
 
   @Post('restaurants/:id/extend-trial')
   @AdminPermission('restaurants.suspend')
-  extendTrial(@Param('id', ParseUUIDPipe) id: string, @Req() req: AdminRequest, @Body() body: { days: number }) {
+  extendTrial(@Param('id', ParseUUIDPipe) id: string, @Req() req: AdminRequest, @Body() body: ExtendTrialDto) {
     return this.admin.extendTrial(id, req.platformAdmin.userId, Number(body?.days));
   }
 
   @Post('restaurants/:id/change-plan')
   @AdminPermission('restaurants.suspend')
-  changePlan(@Param('id', ParseUUIDPipe) id: string, @Req() req: AdminRequest, @Body() body: { planId: string }) {
+  changePlan(@Param('id', ParseUUIDPipe) id: string, @Req() req: AdminRequest, @Body() body: ChangePlanDto) {
     return this.admin.changePlan(id, req.platformAdmin.userId, body.planId);
   }
 
