@@ -1335,3 +1335,36 @@ body::after {
 .bill-plan .btn, .bill-plan > p { margin-top: auto; }
 .bill-inv h2 { font-size: 1.05rem; margin: 0 0 0.7rem; }
 @media (prefers-reduced-motion: reduce) { .bill-plan, .bill-banner { transition: none; animation: none; } .bill-plan:hover { transform: none; } }
+
+/* ---- Admin plan management ---- */
+.ap-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 0.4rem; }
+.ap-head h2 { margin: 0; }
+.ap-new { padding: 0.45rem 1.1rem; }
+.ap-list { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 1rem; margin-top: 1rem; padding: 0; }
+.ap-card { border: 1px solid var(--border); border-radius: 14px; padding: 1rem; background: var(--card); display: grid; gap: 0.7rem; align-content: start; transition: transform 0.25s, box-shadow 0.25s; }
+.ap-card:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(60, 40, 20, 0.09); }
+.ap-card.off { opacity: 0.75; background: #f7f2ea; }
+.ap-card-form { margin-top: 1rem; }
+.ap-top { display: flex; justify-content: space-between; gap: 0.8rem; flex-wrap: wrap; }
+.ap-top h3 { margin: 0 0 0.3rem; font-size: 1.1rem; }
+.ap-code { font-family: monospace; }
+.ap-price { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem; }
+.ap-sep { color: var(--muted); }
+.ap-badges { display: grid; gap: 0.3rem; justify-items: end; align-content: start; }
+.ap-chips { list-style: none; display: flex; flex-wrap: wrap; gap: 0.4rem; padding: 0; margin: 0; }
+.ap-chips li { font-size: 0.8rem; background: #f3ebde; border-radius: 999px; padding: 0.2rem 0.7rem; }
+.ap-chips li.yes { background: #dcfce7; color: #166534; }
+.ap-chips li.no { background: #f1f1f1; color: #888; text-decoration: line-through; }
+.ap-actions { display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; }
+.ap-actions .btn { padding: 0.4rem 1rem; font-size: 0.9rem; }
+.ap-actions .btn.danger { color: var(--danger); }
+.ap-form { display: grid; gap: 0.8rem; border-top: 1px dashed var(--border); padding-top: 0.8rem; }
+.ap-card-form .ap-form { border-top: 0; padding-top: 0; }
+.ap-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.7rem; }
+.ap-grid label { display: grid; gap: 0.25rem; font-size: 0.85rem; font-weight: 600; }
+.ap-grid input { width: 100%; min-width: 0; }
+.ap-checks { display: flex; flex-wrap: wrap; gap: 0.5rem 1.2rem; }
+.ap-checks label { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.9rem; }
+.ap-note { margin: 0; }
+@media (max-width: 520px) { .ap-grid { grid-template-columns: 1fr; } .ap-badges { justify-items: start; } }
+@media (prefers-reduced-motion: reduce) { .ap-card { transition: none; } .ap-card:hover { transform: none; } }

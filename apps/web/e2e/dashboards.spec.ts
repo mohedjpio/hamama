@@ -3,7 +3,7 @@ import { Client } from 'pg';
 import { randomUUID } from 'node:crypto';
 
 const API = 'http://localhost:3001/api/v1';
-const PERMS = ['restaurants.read', 'restaurants.suspend', 'users.read', 'audit.read', 'coupons.manage', 'admins.manage'];
+const PERMS = ['restaurants.read', 'restaurants.suspend', 'users.read', 'audit.read', 'coupons.manage', 'admins.manage', 'plans.manage'];
 
 /** Grant platform admin directly in the DB (no API bootstrap for security). */
 async function grantAdmin(email: string) {

@@ -6,6 +6,7 @@ import { apiFetch } from '../../lib/api';
 import { useI18n } from '../../components/I18n';
 import { intlLocale } from '../../lib/i18n';
 import { formatPrice } from '../../lib/format';
+import PlansSection from '../../components/admin/PlansSection';
 
 interface Overview {
   restaurants: number;
@@ -222,6 +223,7 @@ export default function AdminPage() {
   const adminLinks: { href: string; label: string }[] = [
     { href: '#stats', label: t('admin.title') },
     { href: '#restaurants', label: t('admin.restaurantsList') },
+    { href: '#plans', label: t('adminPlans.title') },
     { href: '#coupons', label: t('admin.coupons') },
     { href: '#users', label: t('admin.usersList') },
     { href: '#analytics', label: t('admin.analytics') },
@@ -296,6 +298,8 @@ export default function AdminPage() {
             </tbody>
           </table>
         </section>
+
+        <PlansSection />
 
         <section id="coupons" className="card">
           <h2 style={{ marginBottom: '1rem' }}>{t('admin.coupons')}</h2>
