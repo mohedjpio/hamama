@@ -261,4 +261,77 @@ describe('Coupons: admin management + checkout discounts (e2e, mock Paymob)', ()
     expect(await t.prisma.couponRedemption.count()).toBe(1);
     expect((await preview(rest2.id, otherAuth)).status).toBe(400);
   });
+
+  it('an abandoned payment hold expires after 2 hours; a paid invoice never expires; the retry works', async () => {
+    const admin = await adminToken();
+    await t.http.post('/api/v1/admin/coupons').set('Authorization', admin)
+      .send({ code: 'HOLD', percentOff: 50, maxRedemptions: 1 }).expect(201);
+    const { rest, plan, auth } = await ownerSetup();
+    const other = await registerAndLogin(t.http, 'other3@shop.com');
+    const rest2 = await createRestaurant(t.http, other.accessToken, 'Other Cafe 3');
+    const otherAuth = `Bearer ${other.accessToken}`;
+    const preview = (id: string, a: string) => t.http.post(`${base(id)}/coupon-preview`).set('Authorization', a)
+      .send({ planId: plan.id, interval: 'MONTHLY', couponCode: 'HOLD' });
+    const checkout = (id: string, a: string) => t.http.post(`${base(id)}/checkout`).set('Authorization', a)
+      .send({ planId: plan.id, interval: 'MONTHLY', couponCode: 'HOLD' });
+    const age = (minutes: number) => t.prisma.couponRedemption.updateMany({ data: { redeemedAt: new Date(Date.now() - minutes * 60_000) } });
+
+    const co = (await checkout(rest.id, auth).expect(201)).body;
+    expect((await preview(rest2.id, otherAuth)).status).toBe(400);
+
+    // 119 minutes: the hold is still valid
+    await age(119);
+    expect((await preview(rest2.id, otherAuth)).status).toBe(400);
+    expect(await t.prisma.couponRedemption.count()).toBe(1);
+
+    // 121 minutes, invoice still PENDING: released for everyone, and the same restaurant can retry
+    await age(121);
+    expect((await preview(rest2.id, otherAuth)).status).toBe(200);
+    expect(await t.prisma.couponRedemption.count()).toBe(0);
+    expect((await t.prisma.invoice.findUniqueOrThrow({ where: { id: co.invoice.id } })).status).toBe('PENDING');
+    const retry = (await checkout(rest.id, auth).expect(201)).body;
+    expect(await t.prisma.couponRedemption.count()).toBe(1);
+
+    // the retry gets paid: 3 days later the redemption is still counted
+    const ok = webhookObj({ special_reference: retry.invoice.id, amount_cents: 9950, id: 910001 });
+    await t.http.post(`/api/v1/billing/webhooks/paymob?hmac=${paymobHmac(ok, 'test-paymob-hmac-secret')}`).send({ obj: ok }).expect(200);
+    await age(3 * 24 * 60);
+    expect((await preview(rest2.id, otherAuth)).status).toBe(400);
+    expect(await t.prisma.couponRedemption.count()).toBe(1);
+  });
+
+  it('a late success webhook re-counts a released coupon and still activates the plan', async () => {
+    const admin = await adminToken();
+    await t.http.post('/api/v1/admin/coupons').set('Authorization', admin)
+      .send({ code: 'LATE', percentOff: 50, maxRedemptions: 1 }).expect(201);
+    const { rest, plan, auth } = await ownerSetup();
+    const post = (o: Record<string, unknown>) => t.http.post(`/api/v1/billing/webhooks/paymob?hmac=${paymobHmac(o, 'test-paymob-hmac-secret')}`).send({ obj: o });
+
+    // fail first (released), then a success for the SAME invoice arrives
+    const co = (await t.http.post(`${base(rest.id)}/checkout`).set('Authorization', auth)
+      .send({ planId: plan.id, interval: 'MONTHLY', couponCode: 'LATE' }).expect(201)).body;
+    expect((await post(webhookObj({ special_reference: co.invoice.id, amount_cents: 9950, success: false, id: 920001 }))).body.status).toBe('failed');
+    expect(await t.prisma.couponRedemption.count()).toBe(0);
+    const late = await post(webhookObj({ special_reference: co.invoice.id, amount_cents: 9950, id: 920002 }));
+    expect(late.status).toBe(200);
+    expect(late.body.status).toBe('paid');
+    expect((await t.http.get(`${base(rest.id)}`).set('Authorization', auth).expect(200)).body.status).toBe('ACTIVE');
+    expect(await t.prisma.couponRedemption.count()).toBe(1);
+    expect((await t.prisma.couponRedemption.findFirstOrThrow()).invoiceId).toBe(co.invoice.id);
+
+    // exceeding the cap is allowed here: another restaurant took the single use meanwhile
+    const other = await registerAndLogin(t.http, 'other4@shop.com');
+    const rest2 = await createRestaurant(t.http, other.accessToken, 'Other Cafe 4');
+    await t.prisma.couponRedemption.deleteMany({});
+    const co2 = (await t.http.post(`${base(rest2.id)}/checkout`).set('Authorization', `Bearer ${other.accessToken}`)
+      .send({ planId: plan.id, interval: 'MONTHLY', couponCode: 'LATE' }).expect(201)).body;
+    const co3 = (await t.http.post(`${base(rest.id)}/checkout`).set('Authorization', auth)
+      .send({ planId: plan.id, interval: 'MONTHLY' }).expect(201)).body;
+    expect(co2.invoice.id).not.toBe(co3.invoice.id);
+    // an old failed+released invoice of `rest` paid late while the cap is full: still re-counted
+    await t.prisma.invoice.update({ where: { id: co3.invoice.id }, data: { couponId: (await t.prisma.coupon.findFirstOrThrow()).id } });
+    const lateOver = await post(webhookObj({ special_reference: co3.invoice.id, amount_cents: 19900, id: 920003 }));
+    expect(lateOver.status).toBe(200);
+    expect(await t.prisma.couponRedemption.count()).toBe(2);
+  });
 });

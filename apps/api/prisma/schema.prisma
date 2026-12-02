@@ -490,6 +490,8 @@ model Invoice {
 
   transactions PaymentTransaction[]
   @@index([restaurantId])
+  /// Coupon applied at checkout (null = none). Lets a late success webhook re-count a released redemption.
+  couponId     String?  @db.Uuid
 }
 
 model PaymentTransaction {

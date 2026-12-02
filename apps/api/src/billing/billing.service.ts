@@ -60,6 +60,7 @@ export class BillingService {
         planId: plan.id,
         interval: dto.interval,
         status: 'PENDING',
+        couponId: couponToRedeem,
       },
     });
 
@@ -100,12 +101,14 @@ export class BillingService {
    */
   async evaluateCoupon(restaurantId: string, rawCode: string, basePrice: Prisma.Decimal) {
     const code = rawCode.trim();
-    const include = { redemptions: true };
     // Platform-wide data: read through the admin client so redemptions by OTHER
     // restaurants count toward maxRedemptions (tenant-scoped reads hide them).
-    const coupon = (await this.adminDb.coupon.findUnique({ where: { code }, include }))
-      ?? (await this.adminDb.coupon.findUnique({ where: { code: code.toUpperCase() }, include }));
-    if (!coupon) throw errors.badRequest('COUPON_NOT_FOUND', 'Coupon code not found');
+    const found = (await this.adminDb.coupon.findUnique({ where: { code } }))
+      ?? (await this.adminDb.coupon.findUnique({ where: { code: code.toUpperCase() } }));
+    if (!found) throw errors.badRequest('COUPON_NOT_FOUND', 'Coupon code not found');
+    // Holds from abandoned payments expire first, so they never count below.
+    await this.releaseStaleHolds(found.id);
+    const coupon = { ...found, redemptions: await this.adminDb.couponRedemption.findMany({ where: { couponId: found.id } }) };
     if (!coupon.isActive) throw errors.badRequest('COUPON_INACTIVE', 'This coupon is no longer active');
     if (coupon.expiresAt && coupon.expiresAt < new Date()) throw errors.badRequest('COUPON_EXPIRED', 'This coupon has expired');
     if (coupon.redemptions.some((r) => r.restaurantId === restaurantId)) {
@@ -138,6 +141,32 @@ export class BillingService {
     const base = dto.interval === 'ANNUAL' ? plan.annualPrice : plan.monthlyPrice;
     const { couponId: _omit, ...ev } = await this.evaluateCoupon(restaurantId, dto.couponCode, base);
     return { ...ev, currency: plan.currency };
+  }
+
+  /**
+   * A redemption is a hold while its invoice is unpaid. Once the invoice is still PENDING after
+   * COUPON_HOLD_MINUTES (default 120) the payment is treated as abandoned and the hold is released
+   * (row deleted: the (coupon, restaurant) unique key would otherwise block a retry). PAID invoices
+   * keep their redemption. Called lazily from evaluateCoupon, so no scheduler is needed.
+   */
+  async releaseStaleHolds(couponId: string): Promise<number> {
+    const minutes = Number(process.env.COUPON_HOLD_MINUTES ?? 120);
+    const cutoff = new Date(Date.now() - (Number.isFinite(minutes) && minutes > 0 ? minutes : 120) * 60 * 1000);
+    const old = await this.adminDb.couponRedemption.findMany({
+      where: { couponId, invoiceId: { not: null }, redeemedAt: { lt: cutoff } },
+      select: { invoiceId: true },
+    });
+    if (old.length === 0) return 0;
+    const pending = await this.adminDb.invoice.findMany({
+      where: { id: { in: old.map((r) => r.invoiceId as string) }, status: 'PENDING' },
+      select: { id: true },
+    });
+    if (pending.length === 0) return 0;
+    const res = await this.adminDb.couponRedemption.deleteMany({
+      where: { couponId, invoiceId: { in: pending.map((i) => i.id) } },
+    });
+    if (res.count > 0) this.logger.log(`coupon ${couponId}: released ${res.count} expired payment hold(s)`);
+    return res.count;
   }
 
   /** Records the redemption; the unique constraint is the final guard against races. */
@@ -233,7 +262,26 @@ export class BillingService {
       }),
     ]);
 
+    if (success && invoice.couponId) await this.recountCoupon(invoice.couponId, invoice.restaurantId, invoice.id);
+
     return { status: success ? 'paid' : 'failed' };
+  }
+
+  /**
+   * A verified, amount-matched success always counts the coupon the customer paid with, even when
+   * the hold was released earlier (failed webhook or expired hold). It may exceed the cap: the
+   * customer already paid the discounted price. Best effort after the payment transaction: a
+   * unique-key conflict (the restaurant already holds a newer redemption) is fine and is skipped.
+   */
+  private async recountCoupon(couponId: string, restaurantId: string, invoiceId: string) {
+    try {
+      const have = await this.adminDb.couponRedemption.findFirst({ where: { OR: [{ invoiceId }, { couponId, restaurantId }] } });
+      if (have) return;
+      await this.adminDb.couponRedemption.create({ data: { couponId, restaurantId, invoiceId } });
+      this.logger.log(`coupon ${couponId}: re-counted redemption for paid invoice ${invoiceId}`);
+    } catch (e) {
+      this.logger.warn(`coupon ${couponId}: could not re-count redemption for invoice ${invoiceId}: ${(e as Error).name}`);
+    }
   }
 
   /**
