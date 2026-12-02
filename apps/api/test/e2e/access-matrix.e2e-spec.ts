@@ -86,7 +86,6 @@ describe('Access matrix: every restaurant-scoped route, every role (e2e)', () =>
         }
       }
     }
-    // eslint-disable-next-line no-console
     console.log(`access matrix: ${scoped.length} scoped routes, ${checks} denial checks`);
     expect(bad).toEqual([]);
   });
