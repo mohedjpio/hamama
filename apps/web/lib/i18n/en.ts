@@ -5,6 +5,7 @@ export default {
   },
   footer: { madeIn: 'Made in Egypt' },
   common: {
+    actions: 'Actions',
     loading: 'Loading…', busy: '...', save: 'Save', cancel: 'Cancel', add: 'Add',
     create: 'Create', search: 'Search', name: 'Name', status: 'Status', delete: 'Delete',
     close: 'Close', back: 'Back', yes: 'Yes', no: 'No',

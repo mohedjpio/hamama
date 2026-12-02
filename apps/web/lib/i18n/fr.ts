@@ -5,6 +5,7 @@ export default {
   },
   footer: { madeIn: 'Conçu en Égypte' },
   common: {
+    actions: 'Actions',
     loading: 'Chargement…', busy: '...', save: 'Enregistrer', cancel: 'Annuler', add: 'Ajouter',
     create: 'Créer', search: 'Rechercher', name: 'Nom', status: 'Statut', delete: 'Supprimer',
     close: 'Fermer', back: 'Retour', yes: 'Oui', no: 'Non',

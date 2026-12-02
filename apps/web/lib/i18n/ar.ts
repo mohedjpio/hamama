@@ -5,6 +5,7 @@ export default {
   },
   footer: { madeIn: 'صُنع في مصر' },
   common: {
+    actions: 'إجراءات',
     loading: 'جار التحميل…', busy: '...', save: 'حفظ', cancel: 'إلغاء', add: 'إضافة',
     create: 'إنشاء', search: 'بحث', name: 'الاسم', status: 'الحالة', delete: 'حذف',
     close: 'إغلاق', back: 'رجوع', yes: 'نعم', no: 'لا',

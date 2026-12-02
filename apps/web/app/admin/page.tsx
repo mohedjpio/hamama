@@ -268,7 +268,7 @@ export default function AdminPage() {
             <button className="btn btn-ghost" style={{ padding: '0.45rem 1rem' }}>{t('common.search')}</button>
           </form>
           <table className="table">
-            <thead><tr><th>{t('admin.name')}</th><th>{t('admin.owner')}</th><th>{t('admin.plan')}</th><th>{t('admin.status')}</th><th /></tr></thead>
+            <thead><tr><th>{t('admin.name')}</th><th>{t('admin.owner')}</th><th>{t('admin.plan')}</th><th>{t('admin.status')}</th><th><span className="sr-only">{t('common.actions')}</span></th></tr></thead>
             <tbody>
               {restaurants.map((r) => (
                 <tr key={r.id}>
@@ -406,14 +406,14 @@ export default function AdminPage() {
           <form onSubmit={grantAdmin} style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem', flexWrap: 'wrap' }}>
             <input value={grantForm.email} onChange={(e) => setGrantForm({ ...grantForm, email: e.target.value })}
               placeholder={t('admin.adminEmailPlaceholder')} required type="email" style={{ width: 240 }} />
-            <select value={grantForm.roleId} onChange={(e) => setGrantForm({ ...grantForm, roleId: e.target.value })} required style={{ padding: '0.4rem' }}>
+            <select aria-label={t('admin.role')} value={grantForm.roleId} onChange={(e) => setGrantForm({ ...grantForm, roleId: e.target.value })} required style={{ padding: '0.4rem' }}>
               <option value="">{t('admin.pickRole')}</option>
               {roles.map((r) => <option key={r.id} value={r.id}>{r.name} ({r.permissions.length})</option>)}
             </select>
             <button className="btn btn-primary" style={{ padding: '0.45rem 1rem' }}>{t('admin.grantAdmin')}</button>
           </form>
           <table className="table">
-            <thead><tr><th>{t('admin.owner')}</th><th>{t('admin.role')}</th><th>2FA</th><th /></tr></thead>
+            <thead><tr><th>{t('admin.owner')}</th><th>{t('admin.role')}</th><th>2FA</th><th><span className="sr-only">{t('common.actions')}</span></th></tr></thead>
             <tbody>
               {admins.map((a) => (
                 <tr key={a.userId}>
