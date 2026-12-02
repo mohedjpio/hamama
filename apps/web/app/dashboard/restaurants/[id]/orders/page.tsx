@@ -165,14 +165,22 @@ export default function OrdersPage() {
           while ((sep = buf.indexOf('\n\n')) >= 0) {
             const chunk = buf.slice(0, sep); buf = buf.slice(sep + 2);
             const dataLine = chunk.split('\n').find((l) => l.startsWith('data:'));
-            if (!dataLine || !chunk.includes('event: new-order')) continue;
+            if (!dataLine) continue;
+            const isNew = chunk.includes('event: new-order');
+            const isStatus = chunk.includes('event: order-status');
+            if (!isNew && !isStatus) continue;
             try {
-              const evt = JSON.parse(dataLine.slice(5).trim()) as { orderNumber?: number; customerName?: string };
+              const evt = JSON.parse(dataLine.slice(5).trim()) as { orderNumber?: number; customerName?: string; status?: Status };
               if (!evt.orderNumber) continue;
-              chime();
-              setToast(`${t('orders.newOrderFrom')} ${evt.customerName ?? ''} · #${evt.orderNumber}`.trim());
-              clearTimeout(toastTimer);
-              toastTimer = setTimeout(() => setToast(''), 8000);
+              let text = '';
+              if (isNew) text = `${t('orders.newOrderFrom')} ${evt.customerName ?? ''} · #${evt.orderNumber}`.trim();
+              else if (evt.status === 'READY') text = `${t('orders.orderReady')} · #${evt.orderNumber}`;
+              if (text) {
+                chime();
+                setToast(text);
+                clearTimeout(toastTimer);
+                toastTimer = setTimeout(() => setToast(''), 8000);
+              }
               void load();
             } catch { /* malformed event - ignore */ }
           }

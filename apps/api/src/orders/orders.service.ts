@@ -30,7 +30,10 @@ function kitchenView(o: {
   return {
     id: o.id, orderNumber: o.orderNumber, status: o.status, type: o.type,
     notes: o.customerNotes, createdAt: o.createdAt,
-    items: o.items.map((i) => ({ id: i.id, name: i.productName, variant: i.variantName, quantity: i.quantity, modifiers: i.modifiers })),
+    items: o.items.map((i) => ({ id: i.id, name: i.productName, variant: i.variantName, quantity: i.quantity,
+      // option names only: prices are not the kitchen's business
+      modifiers: Array.isArray(i.modifiers) ? (i.modifiers as { group?: string; option?: string }[]).map((m) => ({ group: m.group, option: m.option })) : [],
+    })),
   };
 }
 

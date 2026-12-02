@@ -11,7 +11,7 @@ interface Membership {
   restaurant: { id: string; name: string; slug: string };
 }
 
-const roleKeys: Record<string, string> = { OWNER: 'dashboard.roleOwner', MANAGER: 'dashboard.roleManager', STAFF: 'dashboard.roleStaff' };
+const roleKeys: Record<string, string> = { OWNER: 'dashboard.roleOwner', MANAGER: 'dashboard.roleManager', CASHIER: 'dashboard.roleCashier', KITCHEN: 'dashboard.roleKitchen', STAFF: 'dashboard.roleStaff' };
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -61,7 +61,7 @@ export default function DashboardPage() {
             <div className="empty" style={{ gridColumn: '1 / -1' }}><SpotArt kind="plate" /><br />{t('dashboard.empty')}</div>
           )}
           {(memberships ?? []).map((m) => (
-            <a key={m.restaurant.id} href={`/dashboard/restaurants/${m.restaurant.id}/overview`}
+            <a key={m.restaurant.id} href={`/dashboard/restaurants/${m.restaurant.id}${m.role === 'CASHIER' ? '/orders' : m.role === 'KITCHEN' ? '/kitchen' : '/overview'}`}
               className="card" style={{ textDecoration: 'none', color: 'inherit', display: 'block' }}>
               <h3>{m.restaurant.name}</h3>
               <p className="muted small" style={{ marginTop: '0.4rem' }} dir="ltr">/m/{m.restaurant.slug}</p>

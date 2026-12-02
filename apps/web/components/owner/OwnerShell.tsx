@@ -6,6 +6,7 @@ import { useI18n } from '../I18n';
 import LanguageSwitcher from '../LanguageSwitcher';
 import { apiFetch } from '../../lib/api';
 import DashSplash, { shouldSplash } from './DashSplash';
+import { Role, SECTIONS, Section, sectionHref } from '../../lib/roles';
 
 /**
  * Dribbble-style owner shell: inline-start sidebar navigation + top header
@@ -15,7 +16,7 @@ import DashSplash, { shouldSplash } from './DashSplash';
  * right in Arabic automatically.
  */
 
-type NavKey = 'overview' | 'orders' | 'menu' | 'analytics' | 'none';
+type NavKey = Section | 'none';
 
 function Icon({ d }: { d: string }) {
   return (
@@ -30,6 +31,8 @@ const ICONS = {
   orders: 'M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 5a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2m-6 9 2 2 4-4',
   menu: 'M4 6h16M4 12h16M4 18h10',
   analytics: 'M18 20V10M12 20V4M6 20v-6',
+  kitchen: 'M6 13.9V20h12v-6.1M4 9a4 4 0 0 1 4-4 4 4 0 0 1 8 0 4 4 0 0 1 4 4 3 3 0 0 1-3 3H7a3 3 0 0 1-3-3z',
+  team: 'M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm14 10v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8',
   restaurants: 'M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6',
   preview: 'M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8zm11 3a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
   bell: 'M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9m-4.3 13a2 2 0 0 1-3.4 0',
@@ -44,7 +47,7 @@ interface Membership { role: string; restaurant: { id: string; name: string; slu
 
 export default function OwnerShell({
   restaurantId, restaurantName, slug, active, children,
-  searchValue, onSearch, pathKey,
+  searchValue, onSearch, pathKey, role,
 }: {
   restaurantId: string;
   restaurantName: string;
@@ -54,6 +57,7 @@ export default function OwnerShell({
   searchValue?: string;
   onSearch?: (q: string) => void;
   pathKey?: string;
+  role?: Role | null;
 }) {
   const { t } = useI18n();
   const router = useRouter();
@@ -92,12 +96,15 @@ export default function OwnerShell({
       .then(setMemberships).catch(() => {});
   }, []);
 
+  // Roles that can read the NEW-orders list (the kitchen cannot).
+  const canSeeNew = role === 'OWNER' || role === 'MANAGER' || role === 'CASHIER';
   const pollNew = useCallback(async () => {
+    if (!canSeeNew) return;
     try {
       const list = await apiFetch<unknown[]>(`/restaurants/${restaurantId}/orders?status=NEW&limit=50`, { token: token() });
       setNewOrders(list.length);
     } catch { /* keep last count */ }
-  }, [restaurantId]);
+  }, [restaurantId, canSeeNew]);
   useEffect(() => {
     void pollNew();
     const id = setInterval(() => { if (!document.hidden) void pollNew(); }, 30000);
@@ -121,15 +128,22 @@ export default function OwnerShell({
   }
 
   const base = `/dashboard/restaurants/${restaurantId}`;
-  const menuLinks: { key: NavKey; href: string; label: string; icon: keyof typeof ICONS }[] = [
-    { key: 'overview', href: `${base}/overview`, label: t('owner.navOverview'), icon: 'overview' },
-    { key: 'orders', href: `${base}/orders`, label: t('owner.navOrders'), icon: 'orders' },
-    { key: 'menu', href: base, label: t('owner.navMenu'), icon: 'menu' },
-    { key: 'analytics', href: `${base}/analytics`, label: t('owner.navAnalytics'), icon: 'analytics' },
+  const allLinks: { key: Section; label: string; icon: keyof typeof ICONS }[] = [
+    { key: 'overview', label: t('owner.navOverview'), icon: 'overview' },
+    { key: 'orders', label: t('owner.navOrders'), icon: 'orders' },
+    { key: 'kitchen', label: t('staff.navKitchen'), icon: 'kitchen' },
+    { key: 'menu', label: t('owner.navMenu'), icon: 'menu' },
+    { key: 'analytics', label: t('owner.navAnalytics'), icon: 'analytics' },
+    { key: 'team', label: t('staff.navTeam'), icon: 'team' },
   ];
+  // Navigation only shows what the role may open (the API enforces it as well).
+  const menuLinks = allLinks
+    .filter((l) => (role ? SECTIONS[role].includes(l.key) : false))
+    .map((l) => ({ ...l, href: sectionHref(restaurantId, l.key) }));
+  const staffOnly = role === 'CASHIER' || role === 'KITCHEN';
   const accountLinks = [
-    { href: '/dashboard', label: t('owner.navRestaurants'), icon: 'restaurants' as const },
-    { href: slug ? `/m/${slug}` : '/dashboard', label: t('owner.navPreview'), icon: 'preview' as const },
+    ...(staffOnly ? [] : [{ href: '/dashboard', label: t('owner.navRestaurants'), icon: 'restaurants' as const }]),
+    ...(role === 'OWNER' || role === 'MANAGER' ? [{ href: slug ? `/m/${slug}` : '/dashboard', label: t('owner.navPreview'), icon: 'preview' as const }] : []),
   ];
   const sqn = sq.trim().toLowerCase();
   const hit = (label: string) => !sqn || label.toLowerCase().includes(sqn);
@@ -184,9 +198,11 @@ export default function OwnerShell({
             </Link>
           ))}
         </nav>
-        <Link href="/pricing" className="oside-upgrade" data-tip={t('owner.upgrade')} onClick={() => setOpen(false)}>
-          <Icon d={ICONS.sparkle} /><span className="oside-lbl">{t('owner.upgrade')}</span>
-        </Link>
+        {role === 'OWNER' && (
+          <Link href="/pricing" className="oside-upgrade" data-tip={t('owner.upgrade')} onClick={() => setOpen(false)}>
+            <Icon d={ICONS.sparkle} /><span className="oside-lbl">{t('owner.upgrade')}</span>
+          </Link>
+        )}
       </aside>
       {open && <button type="button" className="oside-backdrop" aria-label="close" onClick={() => setOpen(false)} />}
 
@@ -209,10 +225,10 @@ export default function OwnerShell({
           <span className="oheader-end">
             <LanguageSwitcher compact />
 
-            <Link href={`${base}/orders`} className="oicon-btn" aria-label={newOrders > 0 ? `${t('owner.notifications')} ${newOrders}` : t('owner.notifications')}>
+            {canSeeNew && <Link href={`${base}/orders`} className="oicon-btn" aria-label={newOrders > 0 ? `${t('owner.notifications')} ${newOrders}` : t('owner.notifications')}>
               <Icon d={ICONS.bell} />
               {newOrders > 0 && <span className="obadge" aria-label={`${newOrders} ${t('owner.newOrders')}`}>{newOrders}</span>}
-            </Link>
+            </Link>}
 
             <span className="omenu-wrap">
               <button type="button" className="orest-chip" onClick={() => toggleMenu('restaurants')} onBlur={closeSoon}
@@ -225,7 +241,7 @@ export default function OwnerShell({
                 <div className="omenu" role="menu" onMouseDown={(e) => e.preventDefault()}>
                   {memberships.map((m) => (
                     <Link key={m.restaurant.id} role="menuitem" className="omenu-item"
-                      href={`/dashboard/restaurants/${m.restaurant.id}/overview`}
+                      href={`/dashboard/restaurants/${m.restaurant.id}${m.role === 'CASHIER' ? '/orders' : m.role === 'KITCHEN' ? '/kitchen' : '/overview'}`}
                       onClick={() => setMenuOpen('none')}>
                       {m.restaurant.name}
                     </Link>

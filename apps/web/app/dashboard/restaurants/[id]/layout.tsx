@@ -1,6 +1,8 @@
 'use client';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useParams, usePathname } from 'next/navigation';
+import { useParams, usePathname, useRouter } from 'next/navigation';
+import { HOME, SECTIONS, Role, isRole, sectionHref, sectionOf } from '../../../../lib/roles';
+import { useI18n } from '../../../../components/I18n';
 import OwnerShell from '../../../../components/owner/OwnerShell';
 import { OwnerShellCtx } from '../../../../components/owner/ShellContext';
 import { apiFetch } from '../../../../lib/api';
@@ -15,7 +17,11 @@ export default function RestaurantLayout({ children }: { children: React.ReactNo
   const params = useParams<{ id: string }>();
   const pathname = usePathname() ?? '';
   const restaurantId = params.id;
+  const router = useRouter();
+  const { t } = useI18n();
   const [meta, setMeta] = useState<{ name: string; slug: string } | null>(null);
+  const [role, setRole] = useState<Role | null>(null);
+  const [disabled, setDisabled] = useState(false);
   // client-only shell: it reads localStorage/sessionStorage in its initial state, so mount after hydration
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
@@ -27,13 +33,24 @@ export default function RestaurantLayout({ children }: { children: React.ReactNo
   useEffect(() => {
     const tk = localStorage.getItem('accessToken');
     if (!tk) return;
+    apiFetch<{ role: string; restaurant: { id: string } }[]>('/restaurants', { token: tk })
+      .then((list) => {
+        const mine = list.find((m) => m.restaurant.id === restaurantId);
+        if (mine && isRole(mine.role)) setRole(mine.role);
+        else router.replace('/dashboard');
+      }).catch(() => {});
     apiFetch<{ name: string; slug: string }>(`/restaurants/${restaurantId}`, { token: tk })
-      .then(setMeta).catch(() => {});
-  }, [restaurantId]);
+      .then(setMeta).catch((e) => { if ((e as { code?: string }).code === 'STAFF_DISABLED_BY_PLAN') setDisabled(true); });
+  }, [restaurantId, router]);
 
-  const active = pathname.endsWith('/overview') ? 'overview'
-    : pathname.endsWith('/orders') ? 'orders'
-    : pathname.endsWith('/analytics') ? 'analytics' : 'menu';
+  const section = sectionOf(pathname);
+  const allowed = role ? SECTIONS[role].includes(section) : false;
+  // A role never lands on a page it cannot use: send it to its own home.
+  useEffect(() => {
+    if (role && !allowed) router.replace(sectionHref(restaurantId, HOME[role]));
+  }, [role, allowed, restaurantId, router]);
+
+  const active = section;
 
   const ctx = useMemo(() => ({ search, setSearch: setSearchStable, setSearchEnabled }), [search, setSearchStable, setSearchEnabled]);
 
@@ -41,9 +58,14 @@ export default function RestaurantLayout({ children }: { children: React.ReactNo
   return (
     <OwnerShellCtx.Provider value={ctx}>
       <OwnerShell restaurantId={restaurantId} restaurantName={meta?.name ?? ''} slug={meta?.slug ?? ''}
-        active={active} pathKey={pathname}
+        active={active} pathKey={pathname} role={role}
         searchValue={searchOn ? search : undefined} onSearch={searchOn ? setSearchStable : undefined}>
-        {children}
+        {disabled ? (
+          <div className="staff-disabled" role="alert">
+            <h2>{t('disabled.title')}</h2>
+            <p>{t('disabled.body')}</p>
+          </div>
+        ) : allowed ? children : null}
       </OwnerShell>
     </OwnerShellCtx.Provider>
   );
