@@ -103,7 +103,7 @@ export default function PlansSection() {
       <div className="ap-grid">
         {editing === 'new' && (
           <label>{t('adminPlans.code')}
-            <input value={form.code} onChange={set('code')} required pattern="[a-z][a-z0-9_-]{1,31}" dir="ltr" placeholder="growth" />
+            <input value={form.code} onChange={set('code')} required pattern="[a-z][a-z0-9_\-]{1,31}" dir="ltr" placeholder="growth" />
             <span className="muted small">{t('adminPlans.codeHint')}</span>
           </label>
         )}

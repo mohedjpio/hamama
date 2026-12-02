@@ -35,7 +35,7 @@ test.describe('admin plan management (browser)', () => {
     await page.goto('/login');
     await page.fill('input[type=email]', e);
     await page.fill('input[type=password]', 'password123');
-    await page.click('button:has-text("دخول")');
+    await page.click('.af-submit');
     await page.waitForURL('**/dashboard');
   }
   async function shot(page: Page, name: string, vp: string) {
@@ -75,7 +75,7 @@ test.describe('admin plan management (browser)', () => {
     await page.getByRole('button', { name: 'خطة جديدة' }).click();
     const form = page.locator('#plans form');
     await form.getByLabel('الكود').fill('Bad Code');
-    await form.getByLabel('الاسم').fill('Gold');
+    await form.getByLabel('الاسم').fill(`Gold ${code}`);
     await form.getByLabel('السعر الشهري').fill('350');
     await form.getByLabel('السعر السنوي').fill('3500');
     await form.getByLabel('حد المنتجات').fill('120');
@@ -86,7 +86,7 @@ test.describe('admin plan management (browser)', () => {
     await shot(page, 'plans-create-form', 'desktop');
     await form.getByRole('button', { name: 'حفظ' }).click();
     await expect(page.getByText('الخطة اتعملت.')).toBeVisible();
-    await expect(card(page)).toContainText('Gold');
+    await expect(card(page)).toContainText(`Gold ${code}`);
     await expect(card(page)).toContainText('120');
     await expect(card(page)).toContainText('بلا حد'); // menus left blank = unlimited
 
@@ -128,9 +128,8 @@ test.describe('admin plan management (browser)', () => {
     // the owner's upgrade page no longer offers it, but the subscriber still has it
     await page.goto(`/dashboard/restaurants/${restId}/billing`);
     await expect(page.locator('.bill-status').first()).toBeVisible();
-    await expect(page.locator('.bill-current')).toContainText('Gold');
-    await expect(page.locator('.bill-plans .bill-plan')).toHaveCount(2); // starter + pro only
-    await expect(page.locator('.bill-plans')).not.toContainText('Gold');
+    await expect(page.locator('.bill-current')).toContainText(`Gold ${code}`);
+    await expect(page.locator('.bill-plans')).not.toContainText(`Gold ${code}`); // not offered any more
 
     // back on sale
     await page.goto('/admin');
@@ -138,11 +137,13 @@ test.describe('admin plan management (browser)', () => {
     await expect(page.getByText('الخطة رجعت للبيع.')).toBeVisible();
     await page.waitForTimeout(800);
     await ctx.close();
+    // leave the shared catalog clean for other specs
+    await request.post(`${API}/admin/plans/${gold.id}/deactivate`, { headers: { authorization: `Bearer ${token}` } });
 
     // audit trail via API
     const audit = await (await request.get(`${API}/admin/audit-log?take=30`, { headers: { authorization: `Bearer ${token}` } })).json();
     const acts = audit.filter((a: { targetId: string }) => a.targetId === gold.id).map((a: { action: string }) => a.action).sort();
-    expect(acts).toEqual(['plans.activate', 'plans.create', 'plans.deactivate', 'plans.update']);
+    expect(acts).toEqual(['plans.activate', 'plans.create', 'plans.deactivate', 'plans.deactivate', 'plans.update']);
 
     // an admin without plans.manage: dashboard loads, plan section is not rendered
     const ctx2 = await browser.newContext({ viewport: { width: 1280, height: 800 } });
@@ -161,10 +162,10 @@ test.describe('admin plan management (browser)', () => {
     await login(page, email);
     await page.goto('/admin');
     await page.locator('#plans').scrollIntoViewIfNeeded();
-    await expect(card(page)).toBeVisible();
+    await expect(page.locator('#plans li[data-plan="pro"]')).toBeVisible();
     await shot(page, 'plans-list', 'mobile');
-    await card(page).getByRole('button', { name: 'تعديل' }).click();
-    await card(page).locator('form').scrollIntoViewIfNeeded();
+    await page.locator('#plans li[data-plan="pro"]').getByRole('button', { name: 'تعديل' }).click();
+    await page.locator('#plans li[data-plan="pro"]').locator('form').scrollIntoViewIfNeeded();
     await shot(page, 'plans-edit-form', 'mobile');
     await page.getByRole('button', { name: 'خطة جديدة' }).scrollIntoViewIfNeeded();
     await ctx.close();
