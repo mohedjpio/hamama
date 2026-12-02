@@ -13,7 +13,7 @@ const securityHeaders = [
       "default-src 'self'",
       "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
       "style-src 'self' 'unsafe-inline'",
-      `img-src 'self' data: https: ${API_ORIGIN}`,
+      `img-src 'self' data: blob: https: ${API_ORIGIN}`,
       "font-src 'self' data:",
       `connect-src 'self' ${API_ORIGIN}`,
       "frame-ancestors 'self'",

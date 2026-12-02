@@ -48,4 +48,15 @@ test.describe('menu builder: live preview must not hijack page scroll', () => {
     const y = await page.evaluate(() => window.scrollY);
     expect(y).toBeLessThan(200);
   });
+
+  test('the QR image actually renders (CSP must allow the blob: object URL)', async ({ page }) => {
+    await login(page);
+    await page.goto(`/dashboard/restaurants/${restaurantId}`);
+    await page.getByRole('heading', { name: 'محرر المنيو' }).waitFor();
+    await page.locator('.pill', { hasText: 'منيو الاختبار' }).click();
+    await page.getByRole('button', { name: 'رمز QR' }).click();
+    const img = page.locator('img[alt="QR"]');
+    await img.waitFor();
+    await expect.poll(async () => img.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0);
+  });
 });
