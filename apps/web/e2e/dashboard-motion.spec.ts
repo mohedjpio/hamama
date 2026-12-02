@@ -102,7 +102,7 @@ test.describe('owner dashboard motion (real browser + real API + real DB)', () =
     await expect.poll(async () => (await page.locator('.oside').boundingBox())!.width, { timeout: 3000 }).toBeGreaterThan(200);
     // new-order badge on the orders link
     await expect(page.locator('.oside-link[data-tip="الطلبات"] .oside-badge')).toHaveText('4');
-    await expect(page.locator('.oside-upgrade')).toHaveAttribute('href', '/pricing');
+    await expect(page.locator('.oside-upgrade')).toHaveAttribute('href', new RegExp('/dashboard/restaurants/[0-9a-f-]+/billing$'));
   });
 
   test('mobile: sidebar stays a drawer (toggle hidden, burger opens it)', async ({ browser }) => {
