@@ -148,8 +148,14 @@ describe('Billing: plans, subscriptions, Paymob webhook (e2e, real DB + mock Pay
       .set('Authorization', auth).expect(200)).body;
     expect(sub.status).toBe('TRIAL'); // untouched
 
-    const event = await t.prisma.paymentWebhookEvent.findFirst();
-    expect(event?.hmacValid).toBe(false);
+    // rejected events are counted and logged, never stored
+    expect(await t.prisma.paymentWebhookEvent.count()).toBe(0);
+
+    // a repeated ?hmac= (array) is a clean 400, not a 500
+    const dup = await t.http.post('/api/v1/billing/webhooks/paymob?hmac=a&hmac=b').send({ obj: webhookObj({ special_reference: checkout.invoice.id }) });
+    expect(dup.status).toBe(400);
+    expect(dup.body.code).toBe('WEBHOOK_HMAC_INVALID');
+    expect(await t.prisma.paymentWebhookEvent.count()).toBe(0);
   });
 
   it('rejects amount/currency mismatch even with a valid HMAC', async () => {

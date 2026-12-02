@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 import { AdminPrismaService } from '../prisma/admin-prisma.service';
@@ -9,6 +9,7 @@ import { CheckoutDto } from './dto/billing.dto';
 
 @Injectable()
 export class BillingService {
+  private readonly logger = new Logger(BillingService.name);
   constructor(
     private readonly prisma: PrismaService,
     private readonly adminDb: AdminPrismaService,
@@ -165,7 +166,7 @@ export class BillingService {
     const eventKey = `txn-${String(obj.id)}-${String(obj.success)}`;
 
     if (!hmacValid) {
-      await this.recordEvent('paymob', eventKey, obj, false);
+      this.rejectWebhook(eventKey);
       throw errors.paymentFailed('WEBHOOK_HMAC_INVALID', 'Webhook signature verification failed');
     }
 
@@ -245,7 +246,7 @@ export class BillingService {
     const eventKey = `txn-${String(obj.id)}-${String(obj.success)}`;
 
     if (!hmacValid) {
-      await this.recordEvent('paymob', eventKey, obj, false);
+      this.rejectWebhook(eventKey);
       throw errors.paymentFailed('WEBHOOK_HMAC_INVALID', 'Webhook signature verification failed');
     }
 
@@ -292,6 +293,13 @@ export class BillingService {
     ]);
 
     return { status: success ? 'paid' : 'failed' };
+  }
+
+  /** Rejected (bad signature) events are never stored: only counted and logged. */
+  rejectedWebhooks = 0;
+  private rejectWebhook(eventKey: string): void {
+    this.rejectedWebhooks += 1;
+    this.logger.warn(`paymob webhook rejected: invalid HMAC (total since boot: ${this.rejectedWebhooks}, key ${eventKey.replace(/[^\w-]/g, '').slice(0, 40)})`);
   }
 
   private async recordEvent(provider: string, eventKey: string, payload: unknown, hmacValid: boolean) {

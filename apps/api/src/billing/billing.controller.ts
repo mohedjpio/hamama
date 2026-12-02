@@ -9,6 +9,7 @@ import { CheckoutDto, CouponPreviewDto } from './dto/billing.dto';
 import { RestaurantGuard } from '../common/guards/restaurant.guard';
 import { CurrentMembership, CurrentUser, AuthUser, MembershipInfo, Public, RestaurantRoles } from '../common/decorators';
 import { PrismaService } from '../prisma/prisma.service';
+import { WebhookRateLimitGuard } from '../common/rate-limit/webhook-rate-limit.guard';
 
 @Controller()
 export class BillingController {
@@ -92,11 +93,12 @@ export class BillingController {
    * browser redirect is never used for activation.
    */
   @Public()
+  @UseGuards(WebhookRateLimitGuard)
   @Post('billing/webhooks/paymob')
   @HttpCode(200)
   processWebhook(
     @Body() body: { obj?: Record<string, unknown> },
-    @Query('hmac') hmac?: string,
+    @Query('hmac') hmac?: unknown,
   ) {
     const obj = body?.obj ?? {};
     const valid = this.paymob.verifyWebhookHmac(obj, hmac);

@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { createHmac } from 'node:crypto';
+import { createHmac, timingSafeEqual } from 'node:crypto';
 import { AppConfig } from '../config';
 
 export interface PaymobIntention {
@@ -81,9 +81,9 @@ export class PaymobService {
    * Paymob webhook HMAC: HMAC-SHA512 over the concatenation of a fixed field
    * sequence of the transaction object, keyed by PAYMOB_HMAC_SECRET.
    */
-  verifyWebhookHmac(obj: Record<string, unknown>, receivedHmac: string | undefined): boolean {
+  verifyWebhookHmac(obj: Record<string, unknown>, receivedHmac: unknown): boolean {
     const secret = process.env.PAYMOB_HMAC_SECRET;
-    if (!secret || !receivedHmac) return false;
+    if (!secret || typeof receivedHmac !== 'string' || !receivedHmac) return false;
     const source = (obj.source_data ?? {}) as Record<string, unknown>;
     const fields: unknown[] = [
       obj.amount_cents, obj.created_at, obj.currency, obj.error_occured,
@@ -94,6 +94,8 @@ export class PaymobService {
     ];
     const concatenated = fields.map((f) => String(f ?? '')).join('');
     const computed = createHmac('sha512', secret).update(concatenated).digest('hex');
-    return computed === receivedHmac.toLowerCase();
+    const a = Buffer.from(computed, 'utf8');
+    const b = Buffer.from(receivedHmac.toLowerCase(), 'utf8');
+    return a.length === b.length && timingSafeEqual(a, b);
   }
 }
