@@ -1,7 +1,11 @@
 'use client';
 import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { API_URL, mediaUrl } from '../../../../lib/api';
-import { translate, LOCALES, type Locale } from '../../../../lib/i18n';
+import { menuT, registerMenuStrings, type MenuStrings } from '../../../../lib/i18n/menu-strings';
+
+const LOCALES = ['ar', 'en', 'fr'] as const;
+type Locale = (typeof LOCALES)[number];
 import { OrderStatus } from '../../../../components/menu-templates/ordering';
 import SoulBackdrop from '../../../../components/SoulBackdrop';
 import ThemeGlow from '../../../../components/ThemeGlow';
@@ -16,13 +20,12 @@ type PayState = { paymentMethod?: string; paymentStatus?: string };
  * gated behind prefers-reduced-motion: no-preference, so reduced-motion
  * users get the same page fully settled.
  */
-export function OrderReturnClient({ slug, colors, radius, restaurantName, logoUrl, initialLang }: {
+export function OrderReturnClient({ slug, colors, radius, restaurantName, logoUrl, lang, strings }: {
   slug: string; colors: Colors; radius: string; restaurantName: string;
-  logoUrl: string | null; initialLang?: string;
+  logoUrl: string | null; lang: Locale; strings: MenuStrings;
 }) {
-  const [lang, setLang] = useState<Locale>(
-    initialLang && (LOCALES as readonly string[]).includes(initialLang) ? initialLang as Locale : 'ar',
-  );
+  const router = useRouter();
+  registerMenuStrings(lang, strings);
   const [last, setLast] = useState<{ orderNumber: number; phone: string } | null>(null);
   const [payState, setPayState] = useState<PayState>({});
   const [retrying, setRetrying] = useState(false);
@@ -34,12 +37,10 @@ export function OrderReturnClient({ slug, colors, radius, restaurantName, logoUr
     try {
       const raw = localStorage.getItem(LAST_ORDER_KEY(slug));
       if (raw) setLast(JSON.parse(raw));
-      const storedLang = localStorage.getItem(`menusaas-menu-lang:${slug}`);
-      if (!initialLang && storedLang && (LOCALES as readonly string[]).includes(storedLang)) setLang(storedLang as Locale);
     } catch { /* fine */ }
-  }, [slug, initialLang]);
+  }, [slug]);
 
-  const t = (key: string) => translate(lang, key);
+  const t = (key: string) => menuT(lang, key);
   const isRtl = lang === 'ar';
   const logo = mediaUrl(logoUrl);
   const status = payState.paymentStatus;
@@ -116,7 +117,7 @@ export function OrderReturnClient({ slug, colors, radius, restaurantName, logoUr
         {/* language toggle */}
         <div className={mounted ? 'ort-rise' : undefined} style={{ display: 'flex', gap: '0.4rem', justifyContent: 'flex-end' }}>
           {LOCALES.map((l) => (
-            <button key={l} type="button" onClick={() => setLang(l)} aria-pressed={lang === l} style={{
+            <button key={l} type="button" onClick={() => { if (l === lang) return; const q = new URLSearchParams(window.location.search); q.set('lang', l); router.replace(`?${q.toString()}`, { scroll: false }); }} aria-pressed={lang === l} style={{
               border: `1.5px solid ${lang === l ? colors.accent : colors.fg + '33'}`, background: colors.card,
               color: colors.fg, borderRadius: 8, padding: '0.2rem 0.6rem', cursor: 'pointer', fontWeight: 700,
             }}>

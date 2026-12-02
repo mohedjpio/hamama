@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import { API_URL } from '../../../../lib/api';
 import { asHex, getTemplate } from '../../../../lib/templates';
 import { OrderReturnClient } from './order-return-client';
+import { menuStringsFor } from '../../../../lib/i18n/menu-server';
 
 interface ApiPayload {
   restaurant: {
@@ -47,6 +48,11 @@ export default async function OrderReturnPage({
   };
   const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
+  // One language only: ?lang wins, else the restaurant default (Arabic fallback), same rule as the menu page.
+  const asked = first(sp.lang);
+  const loc = data.restaurant.locale;
+  const lang: 'ar' | 'en' | 'fr' = asked === 'en' || asked === 'fr' || asked === 'ar'
+    ? asked : loc === 'en' || loc === 'fr' ? loc : 'ar';
   return (
     <OrderReturnClient
       slug={slug}
@@ -54,7 +60,8 @@ export default async function OrderReturnPage({
       radius={tpl.radius}
       restaurantName={data.restaurant.name}
       logoUrl={data.restaurant.logoUrl}
-      initialLang={first(sp.lang)}
+      lang={lang}
+      strings={menuStringsFor(lang)}
     />
   );
 }

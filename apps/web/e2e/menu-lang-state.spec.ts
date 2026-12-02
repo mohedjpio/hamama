@@ -69,4 +69,26 @@ test.describe('public menu: language switch keeps visitor state', () => {
       await ctx.close();
     });
   }
+
+  test('order page: one language per page, no raw keys, switch via the URL', async ({ page }) => {
+    const scripts: string[] = [];
+    page.on('response', (r) => { if (r.url().includes('/_next/static') && r.url().endsWith('.js')) scripts.push(r.url()); });
+    await page.goto(`/m/${slug}/order?lang=en`);
+    await expect(page.getByText('Back to the menu', { exact: false })).toBeVisible();
+    await expect(page.locator('body')).not.toContainText('order.backToMenu');
+    await expect(page.locator('body')).not.toContainText('order.noLastOrder');
+    await page.getByRole('button', { name: 'FR' }).click();
+    await expect(page).toHaveURL(/lang=fr/);
+    await expect(page.getByText('Retour au menu', { exact: false })).toBeVisible();
+    await page.getByRole('button', { name: 'AR' }).click();
+    await expect(page).toHaveURL(/lang=ar/);
+    await expect(page.getByText('ارجع للمنيو', { exact: false }).first()).toBeVisible();
+    // no catalog of another language is shipped to this page
+    let hasFrCatalog = false;
+    for (const u of scripts) {
+      const body = await (await page.request.get(u)).text();
+      if (body.includes('Retour au menu') && body.includes('Back to the menu')) hasFrCatalog = true;
+    }
+    expect(hasFrCatalog).toBe(false);
+  });
 });
