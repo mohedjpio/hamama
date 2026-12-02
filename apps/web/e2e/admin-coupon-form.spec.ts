@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect } from '@playwright/test';
 import { Client } from 'pg';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
