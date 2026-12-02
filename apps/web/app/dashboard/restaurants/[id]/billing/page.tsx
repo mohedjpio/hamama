@@ -72,7 +72,7 @@ export default function BillingPage() {
     } catch (e) { setError(errMsg(e)); setBusy(''); }
   }
   async function act(path: 'cancel' | 'resume') {
-    setBusy(path); setError('');
+    setBusy(path); setError(''); setBanner('');
     try { await apiFetch(`/restaurants/${restaurantId}/subscription/${path}`, { method: 'POST', token: token() }); setConfirmCancel(false); await load(); }
     catch (e) { setError(errMsg(e)); }
     finally { setBusy(''); }
