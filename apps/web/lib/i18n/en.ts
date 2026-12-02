@@ -11,6 +11,13 @@ export default {
     close: 'Close', back: 'Back', yes: 'Yes', no: 'No',
   },
   errors: {
+    COUPON_NOT_FOUND: 'That code does not exist. Check the spelling.',
+    COUPON_INACTIVE: 'This coupon is no longer active.',
+    COUPON_EXPIRED: 'This coupon has expired.',
+    COUPON_ALREADY_USED: 'You already used this coupon.',
+    COUPON_EXHAUSTED: 'This coupon has reached its usage limit.',
+    COUPON_TOTAL_ZERO: 'This coupon would make the total zero, which cannot be paid online. Try another coupon.',
+    COUPON_INVALID: 'This coupon is not valid.',
     AUTH_INVALID_CREDENTIALS: 'Invalid email or password',
     AUTH_REFRESH_INVALID: 'Your session expired. Please log in again',
     RATE_LIMITED: 'Too many attempts. Try again shortly',
@@ -286,6 +293,7 @@ export default {
     loading: 'Checking the invitation…',
   },
   billing: {
+    coupon: { have: 'Have a discount code?', ph: 'Enter coupon code', apply: 'Apply', applying: 'Checking…', remove: 'Remove coupon', applied: 'Coupon applied', off: 'Discount', total: 'Total after discount', was: 'Before discount', payNote: 'This is the amount you will pay at checkout.', pct: '{n}% off', fixed: '{n} EGP off', empty: 'Enter a code first' },
     nav: 'Billing', title: 'Plan and billing', lead: 'See your current plan and its limits, and upgrade to Pro to unlock staff accounts.',
     current: 'Current plan', currentBadge: 'Current plan', monthly: 'Monthly', annual: 'Yearly (2 months free)',
     perMonth: 'EGP/month', perYear: 'EGP/year',

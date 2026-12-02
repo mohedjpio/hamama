@@ -1371,3 +1371,19 @@ body::after {
 
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .admin-main .muted { color: #6f665b; }
+
+.bill-coupon { display: grid; gap: 0.5rem; }
+.bill-coupon label { font-weight: 600; font-size: 0.92rem; }
+.bill-coupon-row { display: flex; gap: 0.6rem; flex-wrap: wrap; }
+.bill-coupon-row input { flex: 1 1 14rem; min-width: 0; font: inherit; padding: 0.6rem 0.85rem; border: 1px solid var(--border); border-radius: 10px; background: #fff; text-transform: uppercase; letter-spacing: 0.04em; transition: border-color 0.2s, box-shadow 0.2s; }
+.bill-coupon-row input:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.bill-coupon-row input[aria-invalid='true'] { border-color: #b91c1c; }
+.bill-coupon-row input:disabled { background: #f6efe3; }
+.bill-coupon .alert-error, .bill-coupon .team-ok { margin: 0; }
+.bill-disc { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; animation: bill-pop 0.35s ease both; }
+.bill-was { color: #6f665b; }
+.bill-off { background: #dcfce7; color: #166534; font-weight: 700; font-size: 0.8rem; border-radius: 999px; padding: 0.15rem 0.65rem; }
+.bill-cnote { margin: 0; font-size: 0.85rem; color: #92400e; }
+@keyframes bill-pop { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .bill-disc { animation: none; } }
+@media (max-width: 760px) { .bill-coupon-row .btn { width: 100%; } }

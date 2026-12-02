@@ -16,6 +16,7 @@ interface Sub {
   id: string; status: 'TRIAL' | 'ACTIVE' | 'PAST_DUE' | 'SUSPENDED' | 'CANCELLED' | 'EXPIRED';
   interval: Interval; trialEndsAt: string | null; currentPeriodEnd: string | null; plan: Plan;
 }
+interface Preview { code: string; percentOff: number | null; amountOff: string | null; original: string; discount: string; total: string; currency: string }
 interface Invoice { id: string; number: string; amount: string; currency: string; status: string; createdAt: string }
 
 export default function BillingPage() {
@@ -30,6 +31,11 @@ export default function BillingPage() {
   const [error, setError] = useState('');
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [banner, setBanner] = useState<'' | 'checking' | 'paid' | 'paidSlow' | 'failed'>(result === 'success' ? 'checking' : result ? 'failed' : '');
+  const [couponInput, setCouponInput] = useState('');
+  const [appliedCode, setAppliedCode] = useState('');
+  const [previews, setPreviews] = useState<Record<string, Preview | { error: string }>>({});
+  const [couponErr, setCouponErr] = useState('');
+  const [couponBusy, setCouponBusy] = useState(false);
   const polls = useRef(0);
   const token = () => localStorage.getItem('accessToken') ?? '';
 
@@ -62,11 +68,47 @@ export default function BillingPage() {
   const errMsg = (e: unknown) => t(`errors.${(e as { code?: string }).code ?? 'GENERIC'}`);
   const date = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(locale, { year: 'numeric', month: 'long', day: 'numeric' }) : '');
 
+  // Server-side preview per plan: the price shown is what checkout will charge.
+  async function runPreview(code: string, iv: Interval) {
+    setCouponBusy(true); setCouponErr('');
+    const out: Record<string, Preview | { error: string }> = {};
+    let firstErr = '';
+    await Promise.all(plans.map(async (p) => {
+      try {
+        out[p.id] = await apiFetch<Preview>(`/restaurants/${restaurantId}/subscription/coupon-preview`, {
+          method: 'POST', token: token(), body: JSON.stringify({ planId: p.id, interval: iv, couponCode: code }),
+        });
+      } catch (e) {
+        const c = (e as { code?: string }).code ?? 'GENERIC';
+        out[p.id] = { error: c };
+        if (!firstErr) firstErr = c;
+      }
+    }));
+    setCouponBusy(false);
+    if (Object.values(out).every((v) => 'error' in v)) {
+      setPreviews({}); setAppliedCode('');
+      setCouponErr(t(`errors.${firstErr || 'GENERIC'}`));
+      return;
+    }
+    setPreviews(out); setAppliedCode(code);
+  }
+  function applyCoupon(e?: React.FormEvent) {
+    e?.preventDefault();
+    const code = couponInput.trim();
+    if (!code) { setCouponErr(t('billing.coupon.empty')); return; }
+    void runPreview(code, interval);
+  }
+  function removeCoupon() { setAppliedCode(''); setPreviews({}); setCouponErr(''); setCouponInput(''); }
+  function pickInterval(i: Interval) {
+    setIntervalState(i);
+    if (appliedCode) void runPreview(appliedCode, i);
+  }
+
   async function checkout(plan: Plan) {
     setBusy(plan.id); setError('');
     try {
       const r = await apiFetch<{ checkoutUrl: string }>(`/restaurants/${restaurantId}/subscription/checkout`, {
-        method: 'POST', token: token(), body: JSON.stringify({ planId: plan.id, interval }),
+        method: 'POST', token: token(), body: JSON.stringify({ planId: plan.id, interval, ...(appliedCode && previews[plan.id] && !('error' in previews[plan.id]) ? { couponCode: appliedCode } : {}) }),
       });
       window.location.href = r.checkoutUrl;
     } catch (e) { setError(errMsg(e)); setBusy(''); }
@@ -131,11 +173,27 @@ export default function BillingPage() {
 
       <div className="bill-toggle" role="group">
         {(['MONTHLY', 'ANNUAL'] as Interval[]).map((i) => (
-          <button key={i} type="button" className={interval === i ? 'on' : ''} aria-pressed={interval === i} onClick={() => setIntervalState(i)}>
+          <button key={i} type="button" className={interval === i ? 'on' : ''} aria-pressed={interval === i} onClick={() => pickInterval(i)}>
             {t(i === 'MONTHLY' ? 'billing.monthly' : 'billing.annual')}
           </button>
         ))}
       </div>
+
+      <form className="card bill-coupon" onSubmit={applyCoupon} data-testid="coupon-box">
+        <label htmlFor="coupon-input">{t('billing.coupon.have')}</label>
+        <div className="bill-coupon-row">
+          <input id="coupon-input" dir="ltr" autoComplete="off" autoCapitalize="characters" spellCheck={false} placeholder={t('billing.coupon.ph')}
+            value={couponInput} disabled={!!appliedCode} onChange={(e) => { setCouponInput(e.target.value); setCouponErr(''); }}
+            aria-invalid={!!couponErr} aria-describedby={couponErr ? 'coupon-err' : undefined} />
+          {appliedCode ? (
+            <button type="button" className="btn btn-ghost" onClick={removeCoupon}>{t('billing.coupon.remove')}</button>
+          ) : (
+            <button type="submit" className="btn btn-primary" disabled={couponBusy}>{couponBusy ? t('billing.coupon.applying') : t('billing.coupon.apply')}</button>
+          )}
+        </div>
+        {couponErr && <p id="coupon-err" className="alert-error" role="alert" data-testid="coupon-error">{couponErr}</p>}
+        {appliedCode && <p className="team-ok" role="status" data-testid="coupon-applied">✓ {t('billing.coupon.applied')}: <strong dir="ltr">{appliedCode}</strong></p>}
+      </form>
 
       <div className="bill-plans">
         {plans.map((p) => {
@@ -146,7 +204,22 @@ export default function BillingPage() {
             <div key={p.id} className={'card bill-plan' + (p.code === 'pro' ? ' featured' : '') + (isCurrent ? ' current' : '')} data-plan={p.code}>
               {isCurrent && <span className="badge">{t('billing.currentBadge')}</span>}
               <h3>{p.name}</h3>
-              <div className="price-value">{formatPrice(price, p.currency, locale)} <span>{interval === 'ANNUAL' ? t('billing.perYear').split('/')[1] : t('billing.perMonth').split('/')[1]}</span></div>
+              {(() => {
+                const pv = previews[p.id];
+                const ok = pv && !('error' in pv) ? pv : null;
+                return (
+                  <>
+                    {ok && (
+                      <div className="bill-disc" data-testid={`disc-${p.code}`}>
+                        <span className="bill-was" aria-label={t('billing.coupon.was')}><s>{formatPrice(ok.original, ok.currency, locale)}</s></span>
+                        <span className="bill-off">{ok.percentOff != null ? t('billing.coupon.pct').replace('{n}', String(ok.percentOff)) : t('billing.coupon.fixed').replace('{n}', String(parseFloat(ok.discount)))}</span>
+                      </div>
+                    )}
+                    {pv && 'error' in pv && <p className="bill-cnote" role="status">{t(`errors.${pv.error}`)}</p>}
+                  </>
+                );
+              })()}
+              <div className="price-value" data-testid={`price-${p.code}`}>{(() => { const pv = previews[p.id]; return formatPrice(pv && !('error' in pv) ? pv.total : price, p.currency, locale); })()} <span>{interval === 'ANNUAL' ? t('billing.perYear').split('/')[1] : t('billing.perMonth').split('/')[1]}</span></div>
               <ul className="check-list">{features(p).map((f) => <li key={f}>{f}</li>)}</ul>
               {isCurrent ? (
                 <button type="button" className="btn btn-ghost" disabled>{t('billing.currentBadge')}</button>

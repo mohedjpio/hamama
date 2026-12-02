@@ -11,6 +11,13 @@ export default {
     close: 'Fermer', back: 'Retour', yes: 'Oui', no: 'Non',
   },
   errors: {
+    COUPON_NOT_FOUND: 'Ce code n\'existe pas. Vérifiez la saisie.',
+    COUPON_INACTIVE: 'Ce code n\'est plus actif.',
+    COUPON_EXPIRED: 'Ce code a expiré.',
+    COUPON_ALREADY_USED: 'Vous avez déjà utilisé ce code.',
+    COUPON_EXHAUSTED: 'Ce code a atteint sa limite d\'utilisation.',
+    COUPON_TOTAL_ZERO: 'Ce code ramènerait le total à zéro, ce qui ne peut pas être payé en ligne. Essayez un autre code.',
+    COUPON_INVALID: 'Ce code n\'est pas valide.',
     AUTH_INVALID_CREDENTIALS: 'E-mail ou mot de passe incorrect',
     AUTH_REFRESH_INVALID: 'Votre session a expiré. Veuillez vous reconnecter',
     RATE_LIMITED: 'Trop de tentatives. Réessayez dans un instant',
@@ -286,6 +293,7 @@ export default {
     loading: "Vérification de l'invitation…",
   },
   billing: {
+    coupon: { have: 'Un code promo ?', ph: 'Saisissez le code', apply: 'Appliquer', applying: 'Vérification…', remove: 'Retirer le code', applied: 'Code appliqué', off: 'Remise', total: 'Total après remise', was: 'Avant remise', payNote: 'C\'est le montant que vous paierez au paiement.', pct: '{n} % de remise', fixed: '{n} EGP de remise', empty: 'Saisissez un code' },
     nav: 'Abonnement', title: 'Forfait et facturation', lead: 'Consultez votre forfait et ses limites, et passez à Pro pour activer les comptes d\'équipe.',
     current: 'Forfait actuel', currentBadge: 'Forfait actuel', monthly: 'Mensuel', annual: 'Annuel (2 mois offerts)',
     perMonth: 'EGP/mois', perYear: 'EGP/an',
