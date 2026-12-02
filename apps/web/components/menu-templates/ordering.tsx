@@ -42,6 +42,8 @@ export interface OrderingCtx {
 
 export const CART_KEY = (slug: string) => `menusaas-cart:${slug}`;
 export const LAST_ORDER_KEY = (slug: string) => `menusaas-last-order:${slug}`;
+/** Fired on this tab when an order is placed, so the chip updates without a reload. */
+export const LAST_ORDER_EVENT = 'menusaas:last-order';
 
 export function t(lang: string, key: string): string {
   return menuT(lang, key);
@@ -353,18 +355,19 @@ function LastOrderChip({ slug, lang, colors }: { slug: string; lang: string; col
   const [last, setLast] = useState<{ orderNumber: number; phone: string } | null>(null);
   const [open, setOpen] = useState(false);
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem(LAST_ORDER_KEY(slug));
-      if (raw) setLast(JSON.parse(raw));
-    } catch { /* no last order */ }
-    const onFocus = () => {
+    const read = () => {
       try {
         const raw = localStorage.getItem(LAST_ORDER_KEY(slug));
         if (raw) setLast(JSON.parse(raw));
-      } catch { /* ignore */ }
+      } catch { /* no last order */ }
     };
-    window.addEventListener('focus', onFocus);
-    return () => window.removeEventListener('focus', onFocus);
+    read();
+    window.addEventListener('focus', read);
+    window.addEventListener(LAST_ORDER_EVENT, read);
+    return () => {
+      window.removeEventListener('focus', read);
+      window.removeEventListener(LAST_ORDER_EVENT, read);
+    };
   }, [slug]);
 
   if (!last) return null;

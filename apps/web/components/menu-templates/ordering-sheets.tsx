@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { API_URL, mediaUrl } from '../../lib/api';
 import { formatPrice } from '../../lib/format';
-import { LAST_ORDER_KEY, OrderStatus, PriceChip, flyToCart, linePrice, t } from './ordering';
+import { LAST_ORDER_EVENT, LAST_ORDER_KEY, OrderStatus, PriceChip, flyToCart, linePrice, t } from './ordering';
 import type { CartLine, Product, Props } from './ordering';
 
 /* ---------------- Item options modal ---------------- */
@@ -235,6 +235,8 @@ export function CartDrawer({ slug, cart, setCart, lang, currency, isRtl, colors,
       setPlaced(body);
       try {
         localStorage.setItem(LAST_ORDER_KEY(slug), JSON.stringify({ orderNumber: body.orderNumber, phone: form.phone.trim() }));
+        // wake the pinned order chip in this tab, not only on the next visit
+        window.dispatchEvent(new Event(LAST_ORDER_EVENT));
       } catch { /* fine */ }
       setCart([]);
       setStep('done');
