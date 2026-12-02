@@ -33,6 +33,7 @@ describe('Coupons: admin management + checkout discounts (e2e, mock Paymob)', ()
   let t: TestApp;
   let paymob: Server;
   let intentions: Array<Record<string, unknown>>;
+  let failIntentions = false;
 
   beforeAll(async () => {
     intentions = [];
@@ -40,6 +41,7 @@ describe('Coupons: admin management + checkout discounts (e2e, mock Paymob)', ()
       let body = '';
       req.on('data', (c) => { body += c; });
       req.on('end', () => {
+        if (req.url === '/v1/intention/' && req.method === 'POST' && failIntentions) { res.writeHead(500).end('down'); return; }
         if (req.url === '/v1/intention/' && req.method === 'POST') {
           intentions.push(JSON.parse(body));
           res.writeHead(200, { 'content-type': 'application/json' });
@@ -58,7 +60,7 @@ describe('Coupons: admin management + checkout discounts (e2e, mock Paymob)', ()
     await new Promise<void>((r) => paymob.close(() => r()));
     delete process.env.PAYMOB_BASE_URL;
   });
-  beforeEach(async () => { await cleanAll(t); intentions.length = 0; });
+  beforeEach(async () => { await cleanAll(t); intentions.length = 0; failIntentions = false; });
 
   async function adminToken() {
     const admin = await registerAndLogin(t.http, 'root@platform.com', 'Root');
@@ -126,32 +128,81 @@ describe('Coupons: admin management + checkout discounts (e2e, mock Paymob)', ()
     expect(sub.status).toBe('ACTIVE');
   });
 
-  it('amountOff floors at zero; invalid, reused and deactivated coupons are rejected', async () => {
+  const base = (id: string) => `/api/v1/restaurants/${id}/subscription`;
+
+  it('preview: percent and fixed discounts, no redemption recorded, owner-only', async () => {
     const admin = await adminToken();
-    const big = await t.http.post('/api/v1/admin/coupons').set('Authorization', admin)
-      .send({ code: 'FREE', amountOff: 9999 }).expect(201);
+    await t.http.post('/api/v1/admin/coupons').set('Authorization', admin).send({ code: 'TEN', percentOff: 10 }).expect(201);
+    await t.http.post('/api/v1/admin/coupons').set('Authorization', admin).send({ code: 'FIFTY', amountOff: 50 }).expect(201);
     const { rest, plan, auth } = await ownerSetup();
 
-    await t.http.post(`/api/v1/restaurants/${rest.id}/subscription/checkout`)
-      .set('Authorization', auth)
-      .send({ planId: plan.id, interval: 'MONTHLY', couponCode: 'DOES-NOT-EXIST' }).expect(400);
+    const p1 = (await t.http.post(`${base(rest.id)}/coupon-preview`).set('Authorization', auth)
+      .send({ planId: plan.id, interval: 'MONTHLY', couponCode: 'TEN' }).expect(200)).body;
+    expect(p1).toMatchObject({ original: '199.00', discount: '19.90', total: '179.10', percentOff: 10, currency: 'EGP' });
+    // lower-case and padded input finds the code
+    const p2 = (await t.http.post(`${base(rest.id)}/coupon-preview`).set('Authorization', auth)
+      .send({ planId: plan.id, interval: 'MONTHLY', couponCode: '  fifty ' }).expect(200)).body;
+    expect(p2).toMatchObject({ discount: '50.00', total: '149.00' });
+    expect(p2.couponId).toBeUndefined();
+    expect(await t.prisma.couponRedemption.count()).toBe(0);
+    expect(intentions).toHaveLength(0);
 
-    const free = (await t.http.post(`/api/v1/restaurants/${rest.id}/subscription/checkout`)
-      .set('Authorization', auth)
-      .send({ planId: plan.id, interval: 'MONTHLY', couponCode: 'FREE' }).expect(201)).body;
-    expect(free.invoice.amount).toBe('0');
+    // preview and checkout agree
+    const co = (await t.http.post(`${base(rest.id)}/checkout`).set('Authorization', auth)
+      .send({ planId: plan.id, interval: 'MONTHLY', couponCode: 'TEN' }).expect(201)).body;
+    expect(Number(co.invoice.amount)).toBe(Number(p1.total));
+    expect(intentions[0].amount).toBe(17910);
 
-    // same restaurant cannot redeem the same coupon twice
-    await t.http.post(`/api/v1/restaurants/${rest.id}/subscription/checkout`)
-      .set('Authorization', auth)
-      .send({ planId: plan.id, interval: 'MONTHLY', couponCode: 'FREE' }).expect(400);
+    // a user who is not a member of the restaurant cannot preview
+    const staff = await registerAndLogin(t.http, 'staff@shop.com', 'Staff');
+    await t.http.post(`${base(rest.id)}/coupon-preview`).set('Authorization', `Bearer ${staff.accessToken}`)
+      .send({ planId: plan.id, interval: 'MONTHLY', couponCode: 'TEN' }).expect(404);
+  });
 
-    // deactivated coupon rejected
-    await t.http.post(`/api/v1/admin/coupons/${big.body.id}/deactivate`).set('Authorization', admin).expect(201);
+  it('clear distinct errors: not found, inactive, expired, used, exhausted, zero total', async () => {
+    const admin = await adminToken();
+    const mk = (b: Record<string, unknown>) => t.http.post('/api/v1/admin/coupons').set('Authorization', admin).send(b).expect(201);
+    const off = await mk({ code: 'OFF', percentOff: 10 });
+    await mk({ code: 'OLD', percentOff: 10, expiresAt: '2020-01-01T00:00:00Z' });
+    await mk({ code: 'ONCE', percentOff: 10, maxRedemptions: 1 });
+    await mk({ code: 'FREE', amountOff: 9999 });
+    await t.http.post(`/api/v1/admin/coupons/${off.body.id}/deactivate`).set('Authorization', admin).expect(201);
+    const { rest, plan, auth } = await ownerSetup();
+    const code = async (c: string) => (await t.http.post(`${base(rest.id)}/coupon-preview`).set('Authorization', auth)
+      .send({ planId: plan.id, interval: 'MONTHLY', couponCode: c }).expect(400)).body;
+    const codeOf = (b: { code?: string; error?: { code?: string } }) => b.code ?? b.error?.code;
+    expect(codeOf(await code('NOPE'))).toBe('COUPON_NOT_FOUND');
+    expect(codeOf(await code('OFF'))).toBe('COUPON_INACTIVE');
+    expect(codeOf(await code('OLD'))).toBe('COUPON_EXPIRED');
+    expect(codeOf(await code('FREE'))).toBe('COUPON_TOTAL_ZERO');
+
+    // ONCE: used by this restaurant -> ALREADY_USED; used by another -> EXHAUSTED
+    await t.http.post(`${base(rest.id)}/checkout`).set('Authorization', auth)
+      .send({ planId: plan.id, interval: 'MONTHLY', couponCode: 'ONCE' }).expect(201);
+    expect(codeOf(await code('ONCE'))).toBe('COUPON_ALREADY_USED');
     const other = await registerAndLogin(t.http, 'other@shop.com');
     const rest2 = await createRestaurant(t.http, other.accessToken, 'Other Cafe');
-    await t.http.post(`/api/v1/restaurants/${rest2.id}/subscription/checkout`)
-      .set('Authorization', `Bearer ${other.accessToken}`)
+    const b2 = (await t.http.post(`${base(rest2.id)}/coupon-preview`).set('Authorization', `Bearer ${other.accessToken}`)
+      .send({ planId: plan.id, interval: 'MONTHLY', couponCode: 'ONCE' }).expect(400)).body;
+    expect(codeOf(b2)).toBe('COUPON_EXHAUSTED');
+    // checkout rejects the same way and creates no invoice for a bad code
+    const before = await t.prisma.invoice.count();
+    await t.http.post(`${base(rest2.id)}/checkout`).set('Authorization', `Bearer ${other.accessToken}`)
       .send({ planId: plan.id, interval: 'MONTHLY', couponCode: 'FREE' }).expect(400);
+    expect(await t.prisma.invoice.count()).toBe(before);
+  });
+
+  it('a provider outage does not burn the coupon', async () => {
+    const admin = await adminToken();
+    await t.http.post('/api/v1/admin/coupons').set('Authorization', admin).send({ code: 'KEEP', percentOff: 20 }).expect(201);
+    const { rest, plan, auth } = await ownerSetup();
+    failIntentions = true;
+    await t.http.post(`${base(rest.id)}/checkout`).set('Authorization', auth)
+      .send({ planId: plan.id, interval: 'MONTHLY', couponCode: 'KEEP' });
+    failIntentions = false;
+    expect(await t.prisma.couponRedemption.count()).toBe(0);
+    await t.http.post(`${base(rest.id)}/checkout`).set('Authorization', auth)
+      .send({ planId: plan.id, interval: 'MONTHLY', couponCode: 'KEEP' }).expect(201);
+    expect(await t.prisma.couponRedemption.count()).toBe(1);
   });
 });

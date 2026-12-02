@@ -32,17 +32,15 @@ export class BillingService {
 
     let amount = dto.interval === 'ANNUAL' ? plan.annualPrice : plan.monthlyPrice;
 
-    // Optional coupon: validated + redeemed at checkout (D-020). The webhook's
-    // amount check compares against the discounted invoice amount, so the
-    // discount is what Paymob must actually charge.
+    // Optional coupon: validated first, redeemed only after the payment
+    // provider accepted the intention (so a provider outage never burns a code).
+    // The webhook's amount check compares against the discounted invoice
+    // amount, so the discount is what Paymob must actually charge.
+    let couponToRedeem: string | null = null;
     if (dto.couponCode) {
-      const coupon = await this.redeemCoupon(restaurantId, dto.couponCode);
-      const c = await this.prisma.client.coupon.findUniqueOrThrow({ where: { id: coupon.id } });
-      const base = Number(amount);
-      const discounted = c.percentOff != null
-        ? base * (100 - c.percentOff) / 100
-        : Math.max(0, base - Number(c.amountOff ?? 0));
-      amount = new Prisma.Decimal(discounted.toFixed(2));
+      const ev = await this.evaluateCoupon(restaurantId, dto.couponCode, amount);
+      amount = new Prisma.Decimal(ev.total);
+      couponToRedeem = ev.couponId;
     }
     const amountCents = Math.round(Number(amount) * 100);
 
@@ -74,6 +72,8 @@ export class BillingService {
       returnUrl: `${(process.env.WEB_BASE_URL ?? 'http://localhost:3000').replace(/\/$/, '')}/dashboard/restaurants/${restaurantId}/billing`,
     });
 
+    if (couponToRedeem) await this.redeemCoupon(restaurantId, couponToRedeem);
+
     const transaction = await this.prisma.client.paymentTransaction.create({
       data: {
         restaurantId,
@@ -94,24 +94,58 @@ export class BillingService {
   }
 
   /**
-   * Validates a coupon and records the redemption atomically enough for MVP:
-   * active, unexpired, under maxRedemptions, not already redeemed by this
-   * restaurant (the unique constraint is the final guard). D-020: redemption
-   * happens at checkout; a failed payment does not return the redemption.
+   * Read-only coupon check used by the preview endpoint and by checkout.
+   * Nothing is recorded. Distinct error codes let the UI say exactly what is wrong.
    */
-  private async redeemCoupon(restaurantId: string, code: string): Promise<{ id: string; code: string }> {
-    const coupon = await this.prisma.client.coupon.findUnique({ where: { code }, include: { redemptions: true } });
-    const invalid = () => errors.badRequest('COUPON_INVALID', 'This coupon is not valid');
-    if (!coupon || !coupon.isActive) throw invalid();
-    if (coupon.expiresAt && coupon.expiresAt < new Date()) throw invalid();
-    if (coupon.maxRedemptions != null && coupon.redemptions.length >= coupon.maxRedemptions) throw invalid();
-    if (coupon.redemptions.some((r) => r.restaurantId === restaurantId)) throw invalid();
-    try {
-      await this.prisma.client.couponRedemption.create({ data: { couponId: coupon.id, restaurantId } });
-    } catch {
-      throw invalid(); // unique constraint: raced or repeat redemption
+  async evaluateCoupon(restaurantId: string, rawCode: string, basePrice: Prisma.Decimal) {
+    const code = rawCode.trim();
+    const include = { redemptions: true };
+    // Platform-wide data: read through the admin client so redemptions by OTHER
+    // restaurants count toward maxRedemptions (tenant-scoped reads hide them).
+    const coupon = (await this.adminDb.coupon.findUnique({ where: { code }, include }))
+      ?? (await this.adminDb.coupon.findUnique({ where: { code: code.toUpperCase() }, include }));
+    if (!coupon) throw errors.badRequest('COUPON_NOT_FOUND', 'Coupon code not found');
+    if (!coupon.isActive) throw errors.badRequest('COUPON_INACTIVE', 'This coupon is no longer active');
+    if (coupon.expiresAt && coupon.expiresAt < new Date()) throw errors.badRequest('COUPON_EXPIRED', 'This coupon has expired');
+    if (coupon.redemptions.some((r) => r.restaurantId === restaurantId)) {
+      throw errors.badRequest('COUPON_ALREADY_USED', 'You already used this coupon');
     }
-    return { id: coupon.id, code: coupon.code };
+    if (coupon.maxRedemptions != null && coupon.redemptions.length >= coupon.maxRedemptions) {
+      throw errors.badRequest('COUPON_EXHAUSTED', 'This coupon has reached its usage limit');
+    }
+    const baseCents = Math.round(Number(basePrice) * 100);
+    const offCents = coupon.percentOff != null
+      ? Math.round(baseCents * coupon.percentOff / 100)
+      : Math.min(baseCents, Math.round(Number(coupon.amountOff ?? 0) * 100));
+    const totalCents = baseCents - offCents;
+    // Paymob cannot charge zero; free activation is not built.
+    if (totalCents <= 0) throw errors.badRequest('COUPON_TOTAL_ZERO', 'This coupon would make the total zero');
+    return {
+      couponId: coupon.id,
+      code: coupon.code,
+      percentOff: coupon.percentOff,
+      amountOff: coupon.amountOff != null ? coupon.amountOff.toString() : null,
+      original: (baseCents / 100).toFixed(2),
+      discount: (offCents / 100).toFixed(2),
+      total: (totalCents / 100).toFixed(2),
+    };
+  }
+
+  async previewCoupon(restaurantId: string, dto: { planId: string; interval: 'MONTHLY' | 'ANNUAL'; couponCode: string }) {
+    const plan = await this.prisma.client.plan.findUnique({ where: { id: dto.planId } });
+    if (!plan || !plan.isActive) throw errors.badRequest('PLAN_NOT_FOUND', 'Plan not found');
+    const base = dto.interval === 'ANNUAL' ? plan.annualPrice : plan.monthlyPrice;
+    const { couponId: _omit, ...ev } = await this.evaluateCoupon(restaurantId, dto.couponCode, base);
+    return { ...ev, currency: plan.currency };
+  }
+
+  /** Records the redemption; the unique constraint is the final guard against races. */
+  private async redeemCoupon(restaurantId: string, couponId: string) {
+    try {
+      await this.adminDb.couponRedemption.create({ data: { couponId, restaurantId } });
+    } catch {
+      throw errors.badRequest('COUPON_ALREADY_USED', 'You already used this coupon');
+    }
   }
 
   invoices(restaurantId: string) {

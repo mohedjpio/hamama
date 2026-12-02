@@ -12,3 +12,15 @@ export class CheckoutDto {
   @MaxLength(64)
   couponCode?: string;
 }
+
+export class CouponPreviewDto {
+  @IsUUID()
+  planId!: string;
+
+  @IsIn(['MONTHLY', 'ANNUAL'])
+  interval!: 'MONTHLY' | 'ANNUAL';
+
+  @IsString()
+  @MaxLength(64)
+  couponCode!: string;
+}

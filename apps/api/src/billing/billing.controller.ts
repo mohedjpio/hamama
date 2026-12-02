@@ -5,7 +5,7 @@ import { RestaurantRole } from '@prisma/client';
 import { BillingService } from './billing.service';
 import { SubscriptionsService } from './subscriptions.service';
 import { PaymobService } from './paymob.service';
-import { CheckoutDto } from './dto/billing.dto';
+import { CheckoutDto, CouponPreviewDto } from './dto/billing.dto';
 import { RestaurantGuard } from '../common/guards/restaurant.guard';
 import { CurrentMembership, CurrentUser, AuthUser, MembershipInfo, Public, RestaurantRoles } from '../common/decorators';
 import { PrismaService } from '../prisma/prisma.service';
@@ -42,6 +42,14 @@ export class BillingController {
   ) {
     const fullUser = await this.prisma.client.user.findUniqueOrThrow({ where: { id: user.id } });
     return this.billing.createCheckout(m.restaurantId, fullUser, dto);
+  }
+
+  @Post('restaurants/:restaurantId/subscription/coupon-preview')
+  @HttpCode(200)
+  @UseGuards(RestaurantGuard)
+  @RestaurantRoles(RestaurantRole.OWNER)
+  couponPreview(@CurrentMembership() m: MembershipInfo, @Body() dto: CouponPreviewDto) {
+    return this.billing.previewCoupon(m.restaurantId, dto);
   }
 
   @Post('restaurants/:restaurantId/subscription/cancel')
