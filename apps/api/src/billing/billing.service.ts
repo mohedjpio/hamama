@@ -72,7 +72,7 @@ export class BillingService {
       returnUrl: `${(process.env.WEB_BASE_URL ?? 'http://localhost:3000').replace(/\/$/, '')}/dashboard/restaurants/${restaurantId}/billing`,
     });
 
-    if (couponToRedeem) await this.redeemCoupon(restaurantId, couponToRedeem);
+    if (couponToRedeem) await this.redeemCoupon(restaurantId, couponToRedeem, invoice.id);
 
     const transaction = await this.prisma.client.paymentTransaction.create({
       data: {
@@ -140,9 +140,9 @@ export class BillingService {
   }
 
   /** Records the redemption; the unique constraint is the final guard against races. */
-  private async redeemCoupon(restaurantId: string, couponId: string) {
+  private async redeemCoupon(restaurantId: string, couponId: string, invoiceId: string) {
     try {
-      await this.adminDb.couponRedemption.create({ data: { couponId, restaurantId } });
+      await this.adminDb.couponRedemption.create({ data: { couponId, restaurantId, invoiceId } });
     } catch {
       throw errors.badRequest('COUPON_ALREADY_USED', 'You already used this coupon');
     }
@@ -223,6 +223,9 @@ export class BillingService {
           ? { status: 'ACTIVE', currentPeriodStart: periodStart, currentPeriodEnd: periodEnd, cancelledAt: null, interval, ...(invoice.planId ? { planId: invoice.planId } : {}) }
           : { status: subscription.status === 'ACTIVE' ? 'PAST_DUE' : subscription.status },
       }),
+      // A failed payment releases the coupon: the usage no longer counts toward the cap
+      // and the restaurant can try the code again.
+      ...(success ? [] : [this.adminDb.couponRedemption.deleteMany({ where: { invoiceId: invoice.id } })]),
       this.adminDb.paymentWebhookEvent.update({
         where: { provider_eventKey: { provider: 'paymob', eventKey } },
         data: { processedAt: new Date() },

@@ -205,4 +205,42 @@ describe('Coupons: admin management + checkout discounts (e2e, mock Paymob)', ()
       .send({ planId: plan.id, interval: 'MONTHLY', couponCode: 'KEEP' }).expect(201);
     expect(await t.prisma.couponRedemption.count()).toBe(1);
   });
+
+  it('a failed payment releases the coupon; a paid one keeps it counted', async () => {
+    const admin = await adminToken();
+    await t.http.post('/api/v1/admin/coupons').set('Authorization', admin)
+      .send({ code: 'RELEASE', percentOff: 50, maxRedemptions: 1 }).expect(201);
+    const { rest, plan, auth } = await ownerSetup();
+    const other = await registerAndLogin(t.http, 'other2@shop.com');
+    const rest2 = await createRestaurant(t.http, other.accessToken, 'Other Cafe 2');
+    const otherAuth = `Bearer ${other.accessToken}`;
+    const preview = (id: string, a: string) => t.http.post(`${base(id)}/coupon-preview`).set('Authorization', a)
+      .send({ planId: plan.id, interval: 'MONTHLY', couponCode: 'RELEASE' });
+
+    const co = (await t.http.post(`${base(rest.id)}/checkout`).set('Authorization', auth)
+      .send({ planId: plan.id, interval: 'MONTHLY', couponCode: 'RELEASE' }).expect(201)).body;
+    expect(co.invoice.amount).toBe('99.5');
+    expect(await t.prisma.couponRedemption.count()).toBe(1);
+    // while the checkout is open the single use is taken
+    expect((await preview(rest2.id, otherAuth)).status).toBe(400);
+
+    // payment fails: webhook for the exact discounted amount with success=false
+    const failed = webhookObj({ special_reference: co.invoice.id, amount_cents: 9950, success: false, id: 900002 });
+    const res = await t.http.post(`/api/v1/billing/webhooks/paymob?hmac=${paymobHmac(failed, 'test-paymob-hmac-secret')}`).send({ obj: failed });
+    expect(res.status).toBe(200);
+    expect(res.body.status).toBe('failed');
+    expect(await t.prisma.couponRedemption.count()).toBe(0);
+    const sub = (await t.http.get(`${base(rest.id)}`).set('Authorization', auth).expect(200)).body;
+    expect(sub.status).not.toBe('ACTIVE');
+    // the cap is free again and the same restaurant can retry
+    expect((await preview(rest2.id, otherAuth)).status).toBe(200);
+    const retry = (await t.http.post(`${base(rest.id)}/checkout`).set('Authorization', auth)
+      .send({ planId: plan.id, interval: 'MONTHLY', couponCode: 'RELEASE' }).expect(201)).body;
+
+    // payment succeeds: the redemption stays and the cap is used up
+    const ok = webhookObj({ special_reference: retry.invoice.id, amount_cents: 9950, id: 900003 });
+    await t.http.post(`/api/v1/billing/webhooks/paymob?hmac=${paymobHmac(ok, 'test-paymob-hmac-secret')}`).send({ obj: ok }).expect(200);
+    expect(await t.prisma.couponRedemption.count()).toBe(1);
+    expect((await preview(rest2.id, otherAuth)).status).toBe(400);
+  });
 });

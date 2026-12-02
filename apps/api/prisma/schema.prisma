@@ -540,6 +540,8 @@ model CouponRedemption {
   coupon       Coupon   @relation(fields: [couponId], references: [id])
   restaurantId String   @db.Uuid
   redeemedAt   DateTime @default(now()) @db.Timestamptz
+  /// Invoice this redemption was made for; a failed payment deletes the row (usage released).
+  invoiceId    String?  @unique @db.Uuid
 
   @@unique([couponId, restaurantId])
 }
