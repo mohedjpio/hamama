@@ -9,6 +9,15 @@ export const GRACE_DAYS = 3;
 
 const USABLE: SubscriptionStatus[] = ['TRIAL', 'ACTIVE', 'PAST_DUE'];
 
+/**
+ * Usable now: trial/active/past-due, or CANCELLED while the paid period has
+ * not ended (cancel stops renewal, it does not take away what was paid for).
+ */
+export function isUsable(sub: { status: SubscriptionStatus; currentPeriodEnd: Date | null }, now = new Date()): boolean {
+  if (USABLE.includes(sub.status)) return true;
+  return sub.status === 'CANCELLED' && !!sub.currentPeriodEnd && sub.currentPeriodEnd > now;
+}
+
 @Injectable()
 export class SubscriptionsService {
   constructor(
@@ -42,7 +51,7 @@ export class SubscriptionsService {
   /** The plan whose limits apply right now, or null when unusable. */
   async effectivePlan(restaurantId: string): Promise<{ subscription: Subscription; plan: Plan } | null> {
     const sub = await this.current(restaurantId);
-    if (!sub || !USABLE.includes(sub.status)) return null;
+    if (!sub || !isUsable(sub)) return null;
     return { subscription: sub, plan: (sub as Subscription & { plan: Plan }).plan };
   }
 
@@ -111,6 +120,19 @@ export class SubscriptionsService {
     return this.prisma.client.subscription.update({
       where: { id: sub.id },
       data: { status: 'CANCELLED', cancelledAt: new Date() },
+      include: { plan: true },
+    });
+  }
+
+  /** Undo a cancel while the paid period is still running. No charge: it was already paid. */
+  async resume(restaurantId: string) {
+    const sub = await this.current(restaurantId);
+    if (!sub || sub.status !== 'CANCELLED' || !sub.currentPeriodEnd || sub.currentPeriodEnd <= new Date()) {
+      throw errors.badRequest('SUBSCRIPTION_NOT_RESUMABLE', 'Only a cancelled subscription with time left can be resumed');
+    }
+    return this.prisma.client.subscription.update({
+      where: { id: sub.id },
+      data: { status: 'ACTIVE', cancelledAt: null },
       include: { plan: true },
     });
   }

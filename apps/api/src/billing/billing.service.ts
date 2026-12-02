@@ -58,6 +58,8 @@ export class BillingService {
         number: `INV-${Date.now()}-${randomBytes(3).toString('hex')}`,
         amount,
         currency: plan.currency,
+        planId: plan.id,
+        interval: dto.interval,
         status: 'PENDING',
       },
     });
@@ -69,6 +71,7 @@ export class BillingService {
       itemName: `${plan.name} plan (${dto.interval.toLowerCase()})`,
       buyerEmail: user.email,
       buyerName: user.name,
+      returnUrl: `${(process.env.WEB_BASE_URL ?? 'http://localhost:3000').replace(/\/$/, '')}/dashboard/restaurants/${restaurantId}/billing`,
     });
 
     const transaction = await this.prisma.client.paymentTransaction.create({
@@ -166,7 +169,8 @@ export class BillingService {
         });
     if (!subscription) throw errors.paymentFailed('WEBHOOK_SUBSCRIPTION_UNKNOWN', 'No subscription for invoice');
 
-    const periodMs = subscription.interval === 'ANNUAL' ? 365 : 30;
+    const interval = invoice.interval ?? subscription.interval;
+    const periodMs = interval === 'ANNUAL' ? 365 : 30;
     const periodStart = success ? new Date() : undefined;
     const periodEnd = success ? new Date(Date.now() + periodMs * 24 * 3600 * 1000) : undefined;
 
@@ -182,7 +186,7 @@ export class BillingService {
       this.adminDb.subscription.update({
         where: { id: subscription.id },
         data: success
-          ? { status: 'ACTIVE', currentPeriodStart: periodStart, currentPeriodEnd: periodEnd }
+          ? { status: 'ACTIVE', currentPeriodStart: periodStart, currentPeriodEnd: periodEnd, cancelledAt: null, interval, ...(invoice.planId ? { planId: invoice.planId } : {}) }
           : { status: subscription.status === 'ACTIVE' ? 'PAST_DUE' : subscription.status },
       }),
       this.adminDb.paymentWebhookEvent.update({

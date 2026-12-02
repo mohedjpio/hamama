@@ -1,3 +1,4 @@
+import { isUsable } from '../billing/subscriptions.service';
 import { Injectable } from '@nestjs/common';
 import { SubscriptionStatus } from '@prisma/client';
 import { AdminPrismaService } from '../prisma/admin-prisma.service';
@@ -7,7 +8,6 @@ import { CacheService, PUBLIC_MENU_KEY, PUBLIC_MENU_TTL_MS } from '../cache/cach
 import { errors } from '../common/errors';
 
 /** Same rule as billing: only these statuses keep a restaurant online. */
-const USABLE: SubscriptionStatus[] = ['TRIAL', 'ACTIVE', 'PAST_DUE'];
 
 /**
  * Public, unauthenticated menu. One aggregate query per cold read, cached
@@ -43,9 +43,9 @@ export class PublicMenuService {
     const subscription = await this.prisma.client.subscription.findFirst({
       where: { restaurantId: restaurant.id },
       orderBy: { createdAt: 'desc' },
-      select: { status: true },
+      select: { status: true, currentPeriodEnd: true },
     });
-    if (subscription && !USABLE.includes(subscription.status)) throw errors.publicMenuNotFound();
+    if (subscription && !isUsable(subscription)) throw errors.publicMenuNotFound();
 
     const menu = await this.prisma.client.menu.findFirst({
       where: { restaurantId: restaurant.id, status: 'PUBLISHED' },

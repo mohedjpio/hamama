@@ -51,6 +51,13 @@ export class BillingController {
     return this.subscriptions.cancel(m.restaurantId);
   }
 
+  @Post('restaurants/:restaurantId/subscription/resume')
+  @UseGuards(RestaurantGuard)
+  @RestaurantRoles(RestaurantRole.OWNER)
+  resume(@CurrentMembership() m: MembershipInfo) {
+    return this.subscriptions.resume(m.restaurantId);
+  }
+
   @Post('restaurants/:restaurantId/subscription/renew')
   @UseGuards(RestaurantGuard)
   @RestaurantRoles(RestaurantRole.OWNER)

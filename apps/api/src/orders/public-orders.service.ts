@@ -1,3 +1,4 @@
+import { isUsable } from '../billing/subscriptions.service';
 import { Injectable } from '@nestjs/common';
 import { OrderStatus, Prisma, SubscriptionStatus } from '@prisma/client';
 import { PaymobService } from '../billing/paymob.service';
@@ -9,7 +10,6 @@ import { CreateOrderDto } from './dto/orders.dto';
 import { OrderEventsService } from './order-events.service';
 
 /** Same rule as billing/public-menu: only these keep a restaurant online. */
-const USABLE: SubscriptionStatus[] = ['TRIAL', 'ACTIVE', 'PAST_DUE'];
 
 /** Orders one phone can have open at a restaurant before it is capped. */
 const ACTIVE_ORDER_STATUSES: OrderStatus[] = ['NEW', 'CONFIRMED', 'PREPARING'];
@@ -47,9 +47,9 @@ export class PublicOrdersService {
     const subscription = await this.adminDb.subscription.findFirst({
       where: { restaurantId: restaurant.id },
       orderBy: { createdAt: 'desc' },
-      select: { status: true },
+      select: { status: true, currentPeriodEnd: true },
     });
-    if (subscription && !USABLE.includes(subscription.status)) throw errors.publicMenuNotFound();
+    if (subscription && !isUsable(subscription)) throw errors.publicMenuNotFound();
     return restaurant;
   }
 

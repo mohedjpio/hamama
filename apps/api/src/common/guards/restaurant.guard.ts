@@ -1,3 +1,4 @@
+import { isUsable } from '../../billing/subscriptions.service';
 import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { RestaurantRole } from '@prisma/client';
@@ -36,7 +37,7 @@ export class RestaurantGuard implements CanActivate {
       const sub = await this.prisma.client.subscription.findFirst({
         where: { restaurantId }, include: { plan: true }, orderBy: { createdAt: 'desc' },
       });
-      const usable = sub && ['TRIAL', 'ACTIVE', 'PAST_DUE'].includes(sub.status);
+      const usable = sub && isUsable(sub);
       if (!usable || !sub.plan.staffAccounts) throw errors.staffDisabled();
     }
 

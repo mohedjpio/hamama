@@ -483,6 +483,9 @@ model Invoice {
   status       PaymentStatus @default(PENDING)
   dueAt        DateTime? @db.Timestamptz
   paidAt       DateTime? @db.Timestamptz
+  /// Plan and interval this invoice buys; applied by the webhook on success.
+  planId       String?  @db.Uuid
+  interval     BillingInterval?
   createdAt    DateTime @default(now()) @db.Timestamptz
 
   transactions PaymentTransaction[]
