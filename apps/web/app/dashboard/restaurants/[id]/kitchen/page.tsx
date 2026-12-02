@@ -96,7 +96,7 @@ export default function KitchenPage() {
   ];
 
   return (
-    <section className="kitchen" aria-label={t('kitchen.title')}>
+    <main className="kitchen" aria-label={t('kitchen.title')}>
       <div className="kitchen-bar">
         <span className={'kitchen-live' + (live ? ' on' : '')} role="status">
           <i aria-hidden="true" />{live ? t('kitchen.live') : t('kitchen.offline')}
@@ -145,6 +145,6 @@ export default function KitchenPage() {
           </div>
         ))}
       </div>
-    </section>
+    </main>
   );
 }

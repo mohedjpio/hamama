@@ -59,7 +59,7 @@ export default function TeamPage() {
   const hasInactive = data?.members.some((m) => !m.active);
 
   return (
-    <section className="team">
+    <main className="team">
       <h1 className="team-title">{t('staff.title')}</h1>
       <p className="muted">{t('staff.lead')}</p>
 
@@ -123,6 +123,6 @@ export default function TeamPage() {
           {okMsg && <p className="team-ok" role="status">{okMsg}</p>}
         </form>
       </div>
-    </section>
+    </main>
   );
 }

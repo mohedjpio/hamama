@@ -90,7 +90,7 @@ export default function BillingPage() {
   ];
 
   return (
-    <section className="bill">
+    <main className="bill">
       <h1 className="team-title">{t('billing.title')}</h1>
       <p className="muted">{t('billing.lead')}</p>
 
@@ -176,6 +176,6 @@ export default function BillingPage() {
           </ul>
         )}
       </div>
-    </section>
+    </main>
   );
 }
