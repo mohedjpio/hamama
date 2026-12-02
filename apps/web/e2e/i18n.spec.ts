@@ -58,7 +58,7 @@ test.describe('i18n (real browser + real API)', () => {
     await expect(page.getByRole('heading', { name: 'مشروبات' })).toBeVisible();
     await expect(page.locator('main[dir]').first()).toHaveAttribute('dir', 'rtl');
 
-    await page.getByRole('button', { name: 'Français' }).click();
+    await page.getByRole('button', { name: 'Français' }).last().click();
     await expect(page).toHaveURL(/lang=fr/);
     await expect(page.getByRole('heading', { name: 'Boissons' })).toBeVisible();
     await expect(page.getByText('Café', { exact: true })).toBeVisible();

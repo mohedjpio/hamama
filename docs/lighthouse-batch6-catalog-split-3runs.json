@@ -1,0 +1,245 @@
+{
+ "t1": {
+  "landing": {
+   "perf": 81,
+   "a11y": 100,
+   "bp": 96,
+   "FCP": "1.0\u00a0s",
+   "LCP": "3.0\u00a0s",
+   "TBT": "540\u00a0ms",
+   "CLS": "0",
+   "SI": "1.6\u00a0s",
+   "failedA11y": [],
+   "details": {
+    "color-contrast": [],
+    "aria-hidden-focus": [],
+    "landmark-one-main": [],
+    "heading-order": [],
+    "label-content-name-mismatch": [],
+    "bootup-time": [
+     "http://localhost:3100/ :: 2206.188000000005",
+     "http://localhost:3100/_next/static/chunks/39_j1bdzreq0m.js :: 822.5440000000007",
+     "Unattributable :: 480.4759999999999",
+     "http://localhost:3100/_next/static/chunks/3y705tc4v-41-.js :: 392.3960000000002",
+     "http://localhost:3100/_next/static/chunks/3e69mtl60cxgm.css :: 74.916"
+    ]
+   },
+   "totalKiB": "Total size was 236\u00a0KiB",
+   "finalUrl": "http://localhost:3100/"
+  },
+  "login": {
+   "perf": 84,
+   "a11y": 100,
+   "bp": 96,
+   "FCP": "0.9\u00a0s",
+   "LCP": "0.9\u00a0s",
+   "TBT": "630\u00a0ms",
+   "CLS": "0",
+   "SI": "1.2\u00a0s",
+   "failedA11y": [],
+   "details": {
+    "color-contrast": [],
+    "aria-hidden-focus": [],
+    "landmark-one-main": [],
+    "heading-order": [],
+    "label-content-name-mismatch": [],
+    "bootup-time": [
+     "http://localhost:3100/login :: 844.6000000000005",
+     "http://localhost:3100/_next/static/chunks/39_j1bdzreq0m.js :: 811.1600000000003",
+     "Unattributable :: 662.1239999999956",
+     "http://localhost:3100/_next/static/chunks/3y705tc4v-41-.js :: 454.0120000000004",
+     "http://localhost:3100/_next/static/chunks/3e69mtl60cxgm.css :: 64.824"
+    ]
+   },
+   "totalKiB": "Total size was 231\u00a0KiB",
+   "finalUrl": "http://localhost:3100/login"
+  },
+  "public-menu": {
+   "perf": 71,
+   "a11y": 100,
+   "bp": 96,
+   "FCP": "1.1\u00a0s",
+   "LCP": "3.5\u00a0s",
+   "TBT": "870\u00a0ms",
+   "CLS": "0",
+   "SI": "1.4\u00a0s",
+   "failedA11y": [],
+   "details": {
+    "color-contrast": [],
+    "aria-hidden-focus": [],
+    "landmark-one-main": [],
+    "heading-order": [],
+    "label-content-name-mismatch": [],
+    "bootup-time": [
+     "http://localhost:3100/_next/static/chunks/39_j1bdzreq0m.js :: 1319.7839999999987",
+     "http://localhost:3100/m/mtam-alqyas-1796169078899 :: 838.8280000000002",
+     "Unattributable :: 554.6199999999993",
+     "http://localhost:3100/_next/static/chunks/3e69mtl60cxgm.css :: 81.048"
+    ]
+   },
+   "totalKiB": "Total size was 264\u00a0KiB",
+   "finalUrl": "http://localhost:3100/m/mtam-alqyas-1796169078899"
+  }
+ },
+ "t2": {
+  "landing": {
+   "perf": 77,
+   "a11y": 100,
+   "bp": 96,
+   "FCP": "1.0\u00a0s",
+   "LCP": "3.0\u00a0s",
+   "TBT": "700\u00a0ms",
+   "CLS": "0",
+   "SI": "1.3\u00a0s",
+   "failedA11y": [],
+   "details": {
+    "color-contrast": [],
+    "aria-hidden-focus": [],
+    "landmark-one-main": [],
+    "heading-order": [],
+    "label-content-name-mismatch": [],
+    "bootup-time": [
+     "http://localhost:3100/ :: 2072.2440000000033",
+     "http://localhost:3100/_next/static/chunks/39_j1bdzreq0m.js :: 1106.7000000000007",
+     "Unattributable :: 412.20799999999934",
+     "http://localhost:3100/_next/static/chunks/3e69mtl60cxgm.css :: 83.152"
+    ]
+   },
+   "totalKiB": "Total size was 236\u00a0KiB",
+   "finalUrl": "http://localhost:3100/"
+  },
+  "login": {
+   "perf": 87,
+   "a11y": 100,
+   "bp": 96,
+   "FCP": "0.9\u00a0s",
+   "LCP": "0.9\u00a0s",
+   "TBT": "510\u00a0ms",
+   "CLS": "0",
+   "SI": "1.2\u00a0s",
+   "failedA11y": [],
+   "details": {
+    "color-contrast": [],
+    "aria-hidden-focus": [],
+    "landmark-one-main": [],
+    "heading-order": [],
+    "label-content-name-mismatch": [],
+    "bootup-time": [
+     "http://localhost:3100/login :: 886.6320000000006",
+     "http://localhost:3100/_next/static/chunks/39_j1bdzreq0m.js :: 558.0640000000004",
+     "Unattributable :: 547.387999999998",
+     "http://localhost:3100/_next/static/chunks/3y705tc4v-41-.js :: 418.15200000000027"
+    ]
+   },
+   "totalKiB": "Total size was 231\u00a0KiB",
+   "finalUrl": "http://localhost:3100/login"
+  },
+  "public-menu": {
+   "perf": 69,
+   "a11y": 100,
+   "bp": 96,
+   "FCP": "1.0\u00a0s",
+   "LCP": "3.6\u00a0s",
+   "TBT": "940\u00a0ms",
+   "CLS": "0",
+   "SI": "1.3\u00a0s",
+   "failedA11y": [],
+   "details": {
+    "color-contrast": [],
+    "aria-hidden-focus": [],
+    "landmark-one-main": [],
+    "heading-order": [],
+    "label-content-name-mismatch": [],
+    "bootup-time": [
+     "http://localhost:3100/_next/static/chunks/39_j1bdzreq0m.js :: 1673.7279999999994",
+     "http://localhost:3100/m/mtam-alqyas-1796169132089 :: 873.296",
+     "Unattributable :: 559.4800000000002"
+    ]
+   },
+   "totalKiB": "Total size was 264\u00a0KiB",
+   "finalUrl": "http://localhost:3100/m/mtam-alqyas-1796169132089"
+  }
+ },
+ "t3": {
+  "landing": {
+   "perf": 81,
+   "a11y": 100,
+   "bp": 96,
+   "FCP": "1.0\u00a0s",
+   "LCP": "3.0\u00a0s",
+   "TBT": "540\u00a0ms",
+   "CLS": "0",
+   "SI": "1.5\u00a0s",
+   "failedA11y": [],
+   "details": {
+    "color-contrast": [],
+    "aria-hidden-focus": [],
+    "landmark-one-main": [],
+    "heading-order": [],
+    "label-content-name-mismatch": [],
+    "bootup-time": [
+     "http://localhost:3100/ :: 2061.568000000007",
+     "http://localhost:3100/_next/static/chunks/39_j1bdzreq0m.js :: 745.1800000000003",
+     "Unattributable :: 471.52399999999983",
+     "http://localhost:3100/_next/static/chunks/3y705tc4v-41-.js :: 396.1320000000005",
+     "http://localhost:3100/_next/static/chunks/3e69mtl60cxgm.css :: 67.036"
+    ]
+   },
+   "totalKiB": "Total size was 236\u00a0KiB",
+   "finalUrl": "http://localhost:3100/"
+  },
+  "login": {
+   "perf": 90,
+   "a11y": 100,
+   "bp": 96,
+   "FCP": "0.9\u00a0s",
+   "LCP": "0.9\u00a0s",
+   "TBT": "420\u00a0ms",
+   "CLS": "0",
+   "SI": "1.2\u00a0s",
+   "failedA11y": [],
+   "details": {
+    "color-contrast": [],
+    "aria-hidden-focus": [],
+    "landmark-one-main": [],
+    "heading-order": [],
+    "label-content-name-mismatch": [],
+    "bootup-time": [
+     "http://localhost:3100/login :: 926.7759999999992",
+     "http://localhost:3100/_next/static/chunks/39_j1bdzreq0m.js :: 611.9640000000011",
+     "Unattributable :: 520.2520000000003",
+     "http://localhost:3100/_next/static/chunks/3y705tc4v-41-.js :: 436.2840000000003"
+    ]
+   },
+   "totalKiB": "Total size was 231\u00a0KiB",
+   "finalUrl": "http://localhost:3100/login"
+  },
+  "public-menu": {
+   "perf": 71,
+   "a11y": 100,
+   "bp": 96,
+   "FCP": "1.0\u00a0s",
+   "LCP": "3.5\u00a0s",
+   "TBT": "840\u00a0ms",
+   "CLS": "0",
+   "SI": "1.5\u00a0s",
+   "failedA11y": [],
+   "details": {
+    "color-contrast": [],
+    "aria-hidden-focus": [],
+    "landmark-one-main": [],
+    "heading-order": [],
+    "label-content-name-mismatch": [],
+    "bootup-time": [
+     "http://localhost:3100/_next/static/chunks/39_j1bdzreq0m.js :: 1361.475999999998",
+     "http://localhost:3100/m/mtam-alqyas-1796169180979 :: 751.1400000000001",
+     "Unattributable :: 701.2640000000019",
+     "http://localhost:3100/_next/static/chunks/3e69mtl60cxgm.css :: 110.32",
+     "http://localhost:3100/_next/static/chunks/1r4tpu9kyu516.js :: 55.355999999999995"
+    ]
+   },
+   "totalKiB": "Total size was 264\u00a0KiB",
+   "finalUrl": "http://localhost:3100/m/mtam-alqyas-1796169180979"
+  }
+ }
+}
