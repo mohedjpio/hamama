@@ -1,3 +1,4 @@
+import { jest } from '@jest/globals';
 import { TestApp, cleanAll, createRestaurant, createTestApp, makePlatformAdmin, registerAndLogin } from './app.helper';
 
 describe('Security: rate limits on public token and webhook endpoints (e2e)', () => {
@@ -66,5 +67,18 @@ describe('Security: rate limits on public token and webhook endpoints (e2e)', ()
     await post(`restaurants/${rest.id}/change-plan`, {}).expect(400);
     await post(`restaurants/${rest.id}/suspend`, { reason: 'x'.repeat(501) }).expect(400);
     await post(`restaurants/${rest.id}/suspend`, { reason: 'abuse' }).expect(201);
+  });
+
+  it('request logs keep the path but never the query string (tokens, phones, signatures)', async () => {
+    const lines: string[] = [];
+    const spy = jest.spyOn(process.stdout, 'write').mockImplementation(((chunk: unknown) => { lines.push(String(chunk)); return true; }) as never);
+    try {
+      await t.http.get('/api/v1/invites/preview?token=SECRETTOKEN123');
+      await t.http.post('/api/v1/billing/webhooks/paymob?hmac=SECRETSIG456').send({ obj: {} });
+    } finally { spy.mockRestore(); }
+    const joined = lines.join('');
+    expect(joined).toContain('/api/v1/invites/preview');
+    expect(joined).not.toContain('SECRETTOKEN123');
+    expect(joined).not.toContain('SECRETSIG456');
   });
 });

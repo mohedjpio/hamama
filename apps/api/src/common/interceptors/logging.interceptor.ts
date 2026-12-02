@@ -22,7 +22,8 @@ export class LoggingInterceptor implements NestInterceptor {
     process.stdout.write(JSON.stringify({
       requestId,
       method: req.method,
-      url: req.url,
+      // Path only: query strings carry tokens (invite preview), phone numbers and webhook signatures.
+      url: String(req.url).split('?')[0],
       userId: req.user?.id,
       ms: Date.now() - start,
       error: err ? (err as Error).name : undefined,
