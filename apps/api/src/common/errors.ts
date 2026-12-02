@@ -45,6 +45,8 @@ export const errors = {
     new ApiException(HttpStatus.NOT_FOUND, 'MEMBER_NOT_FOUND', 'Membership not found'),
   memberExists: () =>
     new ApiException(HttpStatus.CONFLICT, 'MEMBER_EXISTS', 'This user is already a member'),
+  planNotFound: () =>
+    new ApiException(HttpStatus.NOT_FOUND, 'PLAN_NOT_FOUND', 'Plan not found'),
   userNotFound: () =>
     new ApiException(HttpStatus.NOT_FOUND, 'USER_NOT_FOUND', 'No account with that email'),
   menuNotFound: () =>

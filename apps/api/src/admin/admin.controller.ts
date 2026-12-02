@@ -1,8 +1,9 @@
 import {
-  Body, Controller, DefaultValuePipe, Get, Param, ParseIntPipe, ParseUUIDPipe, Post, Query, Req, UseGuards,
+  Body, Controller, DefaultValuePipe, Get, Param, ParseIntPipe, Patch, ParseUUIDPipe, Post, Query, Req, UseGuards,
 } from '@nestjs/common';
 import { SubscriptionStatus } from '@prisma/client';
 import { AdminService } from './admin.service';
+import { CreatePlanDto, UpdatePlanDto } from './plan.dto';
 import { PlatformAdminGuard } from '../common/guards/platform-admin.guard';
 import { AdminPermission } from '../common/decorators';
 
@@ -130,6 +131,36 @@ export class AdminController {
   @AdminPermission('restaurants.read')
   plans() {
     return this.admin.listPlans();
+  }
+
+  @Get('plans/all')
+  @AdminPermission('plans.manage')
+  allPlans() {
+    return this.admin.listAllPlans();
+  }
+
+  @Post('plans')
+  @AdminPermission('plans.manage')
+  createPlan(@Req() req: AdminRequest, @Body() body: CreatePlanDto) {
+    return this.admin.createPlan(req.platformAdmin.userId, body);
+  }
+
+  @Patch('plans/:id')
+  @AdminPermission('plans.manage')
+  updatePlan(@Param('id', ParseUUIDPipe) id: string, @Req() req: AdminRequest, @Body() body: UpdatePlanDto) {
+    return this.admin.updatePlan(req.platformAdmin.userId, id, body);
+  }
+
+  @Post('plans/:id/deactivate')
+  @AdminPermission('plans.manage')
+  deactivatePlan(@Param('id', ParseUUIDPipe) id: string, @Req() req: AdminRequest) {
+    return this.admin.setPlanActive(req.platformAdmin.userId, id, false);
+  }
+
+  @Post('plans/:id/activate')
+  @AdminPermission('plans.manage')
+  activatePlan(@Param('id', ParseUUIDPipe) id: string, @Req() req: AdminRequest) {
+    return this.admin.setPlanActive(req.platformAdmin.userId, id, true);
   }
 
   @Post('restaurants/:id/extend-trial')

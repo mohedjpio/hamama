@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma, SubscriptionStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { errors } from '../common/errors';
+import { CreatePlanDto, UpdatePlanDto } from './plan.dto';
 import { CacheService, PUBLIC_MENU_KEY } from '../cache/cache.service';
 import { generateTotpSecret, totpUri, verifyTotp } from '../common/totp.util';
 
@@ -329,6 +330,61 @@ export class AdminService {
 
   async listPlans() {
     return this.prisma.client.plan.findMany({ where: { isActive: true }, orderBy: { monthlyPrice: 'asc' } });
+  }
+
+  // ---------- Plan management ----------
+
+  /** Every plan, active or not, with how many restaurants sit on it right now. */
+  async listAllPlans() {
+    const plans = await this.prisma.client.plan.findMany({ orderBy: [{ isActive: 'desc' }, { monthlyPrice: 'asc' }] });
+    const counts = await this.prisma.client.subscription.groupBy({ by: ['planId'], _count: { _all: true } });
+    const byPlan = new Map(counts.map((c) => [c.planId, c._count._all]));
+    return plans.map((p) => ({ ...p, subscribers: byPlan.get(p.id) ?? 0 }));
+  }
+
+  async createPlan(adminId: string, dto: CreatePlanDto) {
+    const exists = await this.prisma.client.plan.findUnique({ where: { code: dto.code } });
+    if (exists) throw errors.badRequest('PLAN_CODE_TAKEN', 'A plan with this code already exists');
+    const plan = await this.prisma.client.plan.create({
+      data: {
+        code: dto.code, name: dto.name, monthlyPrice: dto.monthlyPrice, annualPrice: dto.annualPrice,
+        currency: dto.currency ?? 'EGP',
+        maxProducts: dto.maxProducts ?? null, maxMenus: dto.maxMenus ?? null,
+        maxTeamMembers: dto.maxTeamMembers ?? null, maxStorageMb: dto.maxStorageMb ?? null,
+        staffAccounts: dto.staffAccounts ?? false, analyticsEnabled: dto.analyticsEnabled ?? false,
+        advancedCustomization: dto.advancedCustomization ?? false,
+      },
+    });
+    await this.audit(adminId, 'plans.create', 'plan', plan.id, { code: plan.code, name: plan.name });
+    return plan;
+  }
+
+  async updatePlan(adminId: string, planId: string, dto: UpdatePlanDto) {
+    const before = await this.prisma.client.plan.findUnique({ where: { id: planId } });
+    if (!before) throw errors.planNotFound();
+    const data = Object.fromEntries(Object.entries(dto).filter(([, v]) => v !== undefined)) as Prisma.PlanUpdateInput;
+    if (Object.keys(data).length === 0) throw errors.badRequest('NO_CHANGES', 'Nothing to update');
+    const after = await this.prisma.client.plan.update({ where: { id: planId }, data });
+    const changes: Record<string, { from: unknown; to: unknown }> = {};
+    for (const k of Object.keys(data)) {
+      const f = (before as Record<string, unknown>)[k]; const t = (after as Record<string, unknown>)[k];
+      if (String(f) !== String(t)) changes[k] = { from: f == null ? null : String(f), to: t == null ? null : String(t) };
+    }
+    await this.audit(adminId, 'plans.update', 'plan', planId, { code: after.code, changes } as Prisma.InputJsonValue);
+    return after;
+  }
+
+  /** Stops new sales only: existing subscribers keep the plan and its limits. */
+  async setPlanActive(adminId: string, planId: string, active: boolean) {
+    const plan = await this.prisma.client.plan.findUnique({ where: { id: planId } });
+    if (!plan) throw errors.planNotFound();
+    // New restaurants start their trial on this plan (see SubscriptionsService.startTrial).
+    if (!active && plan.code === 'starter') {
+      throw errors.badRequest('PLAN_PROTECTED', 'The starter plan is the trial default and cannot be deactivated');
+    }
+    const updated = await this.prisma.client.plan.update({ where: { id: planId }, data: { isActive: active } });
+    await this.audit(adminId, active ? 'plans.activate' : 'plans.deactivate', 'plan', planId, { code: plan.code });
+    return updated;
   }
 
   async extendTrial(restaurantId: string, adminId: string, days: number) {
