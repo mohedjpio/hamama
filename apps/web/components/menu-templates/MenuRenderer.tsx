@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { formatPrice } from '../../lib/format';
 import { API_URL, mediaUrl } from '../../lib/api';
 import type { MenuTemplate } from '../../lib/templates';
-import { translate } from '../../lib/i18n';
+import { menuT as translate, registerMenuStrings, type MenuStrings } from '../../lib/i18n/menu-strings';
 import MenuLanguageToggle from '../MenuLanguageToggle';
 import ThemeGlow from '../ThemeGlow';
 import { AddButton, OrderingLayer } from './ordering';
@@ -914,7 +914,7 @@ function LiquidCatNav({ categories, colors, lang }: {
   );
 }
 
-export function MenuRenderer({ data, tpl, colors, lang, preview }: {
+export function MenuRenderer({ data, tpl, colors, lang, preview, strings }: {
   data: PublicMenuData;
   tpl: MenuTemplate;
   colors: { bg: string; fg: string; card: string; accent: string };
@@ -922,8 +922,11 @@ export function MenuRenderer({ data, tpl, colors, lang, preview }: {
   lang?: string;
   /** Non-interactive dashboard thumbnail; carousels auto-advance so owners see motion. */
   preview?: boolean;
+  /** Menu/order strings for the active language (server-picked; see lib/i18n/menu-strings). */
+  strings?: { lang: string; dict: MenuStrings };
 }) {
   const { restaurant, menu } = data;
+  if (strings) registerMenuStrings(strings.lang, strings.dict);
   const effectiveLang = lang === 'en' || lang === 'fr' ? lang : lang === 'ar' ? 'ar' : restaurant.locale;
   const isRtl = effectiveLang === 'ar';
   const baseCtx: Ctx = { tpl, isRtl, lang: effectiveLang, currency: restaurant.currency, locale: effectiveLang, colors, preview };

@@ -5,6 +5,7 @@ import { isLocale, LOCALE_COOKIE, Locale, lookup } from '../lib/i18n/core';
 interface I18nCtx {
   locale: Locale;
   t: (key: string) => string;
+  catalog: Record<string, unknown>;
 }
 
 function make(locale: Locale, catalog: Record<string, unknown>): I18nCtx {
@@ -14,10 +15,10 @@ function make(locale: Locale, catalog: Record<string, unknown>): I18nCtx {
     if (key.startsWith('errors.') && key !== 'errors.GENERIC') return t('errors.GENERIC');
     return key;
   };
-  return { locale, t };
+  return { locale, t, catalog };
 }
 
-const Ctx = createContext<I18nCtx>({ locale: 'ar', t: (k) => k });
+const Ctx = createContext<I18nCtx>({ locale: 'ar', t: (k) => k, catalog: {} });
 
 /** The server passes ONLY the active language's catalog, so the client bundle carries no other language. */
 export function I18nProvider({ locale, catalog, children }: { locale: Locale; catalog: Record<string, unknown>; children: React.ReactNode }) {

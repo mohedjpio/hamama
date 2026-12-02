@@ -1,8 +1,10 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { MenuRenderer } from './MenuRenderer';
 import type { PublicMenuData } from './MenuRenderer';
 import type { MenuTemplate } from '../../lib/templates';
+import { useI18n } from '../I18n';
+import { pickMenuStrings } from '../../lib/i18n/menu-strings';
 
 /** Live animated thumbnail of a menu template for the dashboard picker.
  *  Renders the REAL MenuRenderer with sample data, scaled down and made
@@ -59,6 +61,8 @@ const SAMPLE: PublicMenuData = {
 };
 
 export function TemplatePreview({ tpl, lang }: { tpl: MenuTemplate; lang: string }) {
+  const { catalog } = useI18n();
+  const strings = useMemo(() => ({ lang, dict: pickMenuStrings(catalog) }), [lang, catalog]);
   const boxRef = useRef<HTMLDivElement | null>(null);
   const [scale, setScale] = useState(0.35);
   useEffect(() => {
@@ -74,7 +78,7 @@ export function TemplatePreview({ tpl, lang }: { tpl: MenuTemplate; lang: string
     <div ref={boxRef} dir="ltr" aria-hidden inert
       style={{ height: STAGE_H, overflow: 'hidden', borderRadius: 6, background: tpl.bg, marginBottom: 6 }}>
       <div style={{ width: STAGE_W, height: STAGE_H / scale, transform: `scale(${scale})`, transformOrigin: 'top left', pointerEvents: 'none' }}>
-        <MenuRenderer data={SAMPLE} tpl={tpl} colors={{ bg: tpl.bg, fg: tpl.fg, card: tpl.card, accent: tpl.accent }} lang={lang} preview />
+        <MenuRenderer data={SAMPLE} tpl={tpl} colors={{ bg: tpl.bg, fg: tpl.fg, card: tpl.card, accent: tpl.accent }} lang={lang} preview strings={strings} />
       </div>
     </div>
   );

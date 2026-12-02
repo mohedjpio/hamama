@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { API_URL } from '../../lib/api';
 import { formatPriceParts } from '../../lib/format';
-import { translate } from '../../lib/i18n';
+import { menuT } from '../../lib/i18n/menu-strings';
 import type { PublicMenuData } from './MenuRenderer';
 
 export type Product = PublicMenuData['menu']['categories'][number]['products'][number];
@@ -44,7 +44,7 @@ export const CART_KEY = (slug: string) => `menusaas-cart:${slug}`;
 export const LAST_ORDER_KEY = (slug: string) => `menusaas-last-order:${slug}`;
 
 export function t(lang: string, key: string): string {
-  return translate(lang === 'fr' ? 'fr' : lang === 'en' ? 'en' : 'ar', key);
+  return menuT(lang, key);
 }
 
 /** Small "+" affordance rendered inside each template's item layout. */

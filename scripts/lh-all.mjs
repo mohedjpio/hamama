@@ -65,13 +65,16 @@ const pages = [
   ['analytics', base + '/analytics', true], ['billing', base + '/billing', true], ['admin', WEB + '/admin', true],
 ];
 const res = existsSync(OUT) ? JSON.parse(readFileSync(OUT, 'utf8')) : {};
+const ONLY = process.env.ONLY ? process.env.ONLY.split(',') : null;
 for (const [name, url, authed] of pages) {
+  if (ONLY && !ONLY.includes(name)) continue;
   res[name] ??= [];
   while (res[name].length < RUNS) {
     const args = [url, '--output=json', '--quiet', '--only-categories=performance,accessibility,best-practices', '--max-wait-for-load=25000'];
     if (authed) args.push('--port=9333', '--disable-storage-reset', '--preset=desktop');
     else args.push('--chrome-flags=--headless=new --no-sandbox');
     const r = spawnSync(LH, args, { env: { ...process.env, CHROME_PATH: CHROME }, encoding: 'utf8', maxBuffer: 80_000_000, timeout: 90000 });
+    if (process.env.FULL_DIR) writeFileSync(`${process.env.FULL_DIR}/${name}.json`, r.stdout);
     try { res[name].push(summarize(JSON.parse(r.stdout))); } catch { res[name].push({ error: (r.stderr || 'no output').slice(0, 200) }); }
     writeFileSync(OUT, JSON.stringify(res, null, 1));
     console.log(name, res[name].length, JSON.stringify(res[name].at(-1)).slice(0, 160));

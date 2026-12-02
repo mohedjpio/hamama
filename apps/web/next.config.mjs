@@ -22,6 +22,7 @@ const securityHeaders = [
 ];
 
 const nextConfig = {
+  distDir: process.env.NEXT_DIST || '.next',
   reactStrictMode: true,
   // T-0xx anti-copy hardening: never ship source maps, strip console.*
   // from the client bundle in production builds.

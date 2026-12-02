@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import { API_URL } from '../../../lib/api';
 import { asHex, getTemplate } from '../../../lib/templates';
 import { MenuRenderer, PublicMenuData } from '../../../components/menu-templates/MenuRenderer';
+import { menuStringsFor } from '../../../lib/i18n/menu-server';
 import type { Metadata } from 'next';
 
 interface ApiPayload extends PublicMenuData {
@@ -69,5 +70,9 @@ export default async function PublicMenuPage({
   // iframe, not a customer: analytics events stay off (and carousels can
   // auto-advance so the owner sees the motion).
   const isPreview = ['template', 'backgroundColor', 'textColor', 'cardColor', 'primaryColor'].some((k) => sp[k] !== undefined);
-  return <MenuRenderer data={data} tpl={tpl} colors={colors} lang={lang} preview={isPreview} />;
+  // Same rule MenuRenderer uses, so the one language the customer sees is the one shipped.
+  const eff = lang === 'en' || lang === 'fr' || lang === 'ar' ? lang : data.restaurant.locale;
+  const strLang = eff === 'en' ? 'en' : eff === 'fr' ? 'fr' : 'ar';
+  const strings = { lang: strLang, dict: menuStringsFor(strLang) };
+  return <MenuRenderer data={data} tpl={tpl} colors={colors} lang={lang} preview={isPreview} strings={strings} />;
 }
