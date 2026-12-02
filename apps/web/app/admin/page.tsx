@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import Nav from '../../components/Nav';
 import { apiFetch } from '../../lib/api';
 import { useI18n } from '../../components/I18n';
-import { intlLocale } from '../../lib/i18n';
+import { intlLocale } from '../../lib/i18n/core';
 import { formatPrice } from '../../lib/format';
 import PlansSection from '../../components/admin/PlansSection';
 

@@ -27,8 +27,3 @@ export function catalogKeys(cat: Record<string, unknown>, prefix = ''): string[]
     return v && typeof v === 'object' ? catalogKeys(v as Record<string, unknown>, path) : [path];
   });
 }
-
-/** Intl locale for numbers/currency. */
-export function intlLocale(locale: string): string {
-  return locale === 'ar' ? 'ar-EG' : locale === 'fr' ? 'fr-FR' : 'en-US';
-}

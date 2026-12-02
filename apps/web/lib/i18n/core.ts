@@ -17,3 +17,8 @@ export function lookup(cat: Record<string, unknown>, key: string): string | unde
   const v = key.split('.').reduce<unknown>((node, part) => (node && typeof node === 'object' ? (node as Record<string, unknown>)[part] : undefined), cat);
   return typeof v === 'string' ? v : undefined;
 }
+
+/** Intl locale for numbers/currency. */
+export function intlLocale(locale: string): string {
+  return locale === 'ar' ? 'ar-EG' : locale === 'fr' ? 'fr-FR' : 'en-US';
+}
