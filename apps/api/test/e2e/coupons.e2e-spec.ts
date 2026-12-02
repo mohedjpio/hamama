@@ -169,7 +169,9 @@ describe('Coupons: admin management + checkout discounts (e2e, mock Paymob)', ()
     expect(codeOf(await post({ code: 'BADSTR', percentOff: '50' }).expect(400))).toBe('COUPON_PERCENT_INVALID');
     expect(codeOf(await post({ code: 'BADA0', amountOff: 0 }).expect(400))).toBe('COUPON_AMOUNT_INVALID');
     expect(codeOf(await post({ code: 'BADAN', amountOff: -10 }).expect(400))).toBe('COUPON_AMOUNT_INVALID');
+    expect(codeOf(await post({ code: 'BADFRAC', percentOff: 10.5 }).expect(400))).toBe('COUPON_PERCENT_INVALID');
     await post({ code: 'EDGE1', percentOff: 1 }).expect(201);
+    expect(codeOf(await post({ code: 'edge1', percentOff: 5 }).expect(400))).toBe('COUPON_CODE_TAKEN');
     await post({ code: 'EDGE99', percentOff: 99 }).expect(201);
     const list = await t.http.get('/api/v1/admin/coupons').set('Authorization', admin).expect(200);
     expect(list.body.map((c: { code: string }) => c.code).sort()).toEqual(['EDGE1', 'EDGE99']);

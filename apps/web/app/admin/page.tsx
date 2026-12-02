@@ -145,8 +145,9 @@ export default function AdminPage() {
   async function createCoupon(e: React.FormEvent) {
     e.preventDefault();
     setCouponErr('');
+    if (!couponForm.code.trim()) { setCouponErr(t('errors.BAD_REQUEST')); return; }
     const pct = Number(couponForm.percentOff);
-    if (!Number.isFinite(pct) || pct < 1 || pct > 99) { setCouponErr(t('errors.COUPON_PERCENT_INVALID')); return; }
+    if (!Number.isFinite(pct) || !Number.isInteger(pct) || pct < 1 || pct > 99) { setCouponErr(t('errors.COUPON_PERCENT_INVALID')); return; }
     try {
       await apiFetch('/admin/coupons', {
         method: 'POST', token: token(),
@@ -256,7 +257,7 @@ export default function AdminPage() {
           <a href="/dashboard" className="oside-link">{t('owner.navRestaurants')}</a>
         </nav>
       </aside>
-      <main className="omain ocontent admin-main" style={{ display: 'grid', gap: '1.4rem', alignContent: 'start' }}>
+      <main className="omain ocontent admin-main" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '1.4rem', alignContent: 'start' }}>
         <h1 style={{ margin: '0.6rem 0 0' }}>{t('admin.title')}</h1>
 
         <section id="stats" className="kpi-grid">
@@ -276,7 +277,7 @@ export default function AdminPage() {
               style={{ width: 260 }} />
             <button className="btn btn-ghost" style={{ padding: '0.45rem 1rem' }}>{t('common.search')}</button>
           </form>
-          <table className="table">
+          <div className="table-scroll"><table className="table">
             <thead><tr><th>{t('admin.name')}</th><th>{t('admin.owner')}</th><th>{t('admin.plan')}</th><th>{t('admin.status')}</th><th><span className="sr-only">{t('common.actions')}</span></th></tr></thead>
             <tbody>
               {restaurants.map((r) => (
@@ -305,14 +306,14 @@ export default function AdminPage() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         </section>
 
         <PlansSection />
 
         <section id="coupons" className="card">
           <h2 style={{ marginBottom: '1rem' }}>{t('admin.coupons')}</h2>
-          <form onSubmit={createCoupon} style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem', flexWrap: 'wrap' }}>
+          <form onSubmit={createCoupon} noValidate style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem', flexWrap: 'wrap' }}>
             <input value={couponForm.code} onChange={(e) => setCouponForm({ ...couponForm, code: e.target.value })}
               placeholder="CODE" required style={{ width: 160 }} />
             <input value={couponForm.percentOff} onChange={(e) => setCouponForm({ ...couponForm, percentOff: e.target.value })}
@@ -336,7 +337,7 @@ export default function AdminPage() {
 
         <section id="users" className="card">
           <h2 style={{ marginBottom: '1rem' }}>{t('admin.usersList')}</h2>
-          <table className="table">
+          <div className="table-scroll"><table className="table">
             <thead><tr><th>{t('admin.email')}</th><th>{t('admin.name')}</th><th>{t('admin.restaurants')}</th><th>{t('admin.verified')}</th></tr></thead>
             <tbody>
               {users.map((u) => (
@@ -345,7 +346,7 @@ export default function AdminPage() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         </section>
 
         <section id="analytics" className="card">
@@ -398,7 +399,7 @@ export default function AdminPage() {
                 <span>{platform.series[0]?.date}</span><span>{platform.series[platform.series.length - 1]?.date}</span>
               </div>
               <h3 style={{ fontSize: '0.95rem', margin: '0.9rem 0 0.4rem' }}>{t('admin.topRestaurants')}</h3>
-              <table className="table">
+              <div className="table-scroll"><table className="table">
                 <thead><tr><th>{t('admin.restaurant')}</th><th>{t('admin.orders')}</th><th>{t('admin.totalRevenue')}</th></tr></thead>
                 <tbody>
                   {platform.topRestaurants.map((r) => (
@@ -406,7 +407,7 @@ export default function AdminPage() {
                   ))}
                   {platform.topRestaurants.length === 0 && <tr><td colSpan={3} className="muted small">{t('admin.noData')}</td></tr>}
                 </tbody>
-              </table>
+              </table></div>
             </>
           )}
         </section>
@@ -422,7 +423,7 @@ export default function AdminPage() {
             </select>
             <button className="btn btn-primary" style={{ padding: '0.45rem 1rem' }}>{t('admin.grantAdmin')}</button>
           </form>
-          <table className="table">
+          <div className="table-scroll"><table className="table">
             <thead><tr><th>{t('admin.owner')}</th><th>{t('admin.role')}</th><th>2FA</th><th><span className="sr-only">{t('common.actions')}</span></th></tr></thead>
             <tbody>
               {admins.map((a) => (
@@ -436,7 +437,7 @@ export default function AdminPage() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
           <h3 style={{ margin: '1.2rem 0 0.5rem', fontSize: '1rem' }}>{t('admin.myTwoFactor')}</h3>
           {admins.find((a) => a.userId === myUserId)?.totpEnabled ? (
             <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'center' }}>

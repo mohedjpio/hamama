@@ -18,6 +18,8 @@ export default {
     COUPON_EXHAUSTED: 'This coupon has reached its usage limit.',
     COUPON_TOTAL_ZERO: 'This coupon would make the total zero, which cannot be paid online. Try another coupon.',
     COUPON_INVALID: 'This coupon is not valid.',
+    COUPON_CODE_TAKEN: "That coupon code already exists.",
+    BAD_REQUEST: "Check the values and try again.",
     COUPON_PERCENT_INVALID: "The discount must be a whole number from 1 to 99. A 100% coupon is not allowed.",
     COUPON_AMOUNT_INVALID: "The fixed discount must be a positive amount.",
     AUTH_INVALID_CREDENTIALS: 'Invalid email or password',

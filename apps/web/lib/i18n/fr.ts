@@ -18,6 +18,8 @@ export default {
     COUPON_EXHAUSTED: 'Ce code a atteint sa limite d\'utilisation.',
     COUPON_TOTAL_ZERO: 'Ce code ramènerait le total à zéro, ce qui ne peut pas être payé en ligne. Essayez un autre code.',
     COUPON_INVALID: 'Ce code n\'est pas valide.',
+    COUPON_CODE_TAKEN: "Ce code de coupon existe déjà.",
+    BAD_REQUEST: "Vérifiez les valeurs et réessayez.",
     COUPON_PERCENT_INVALID: "La remise doit être comprise entre 1 et 99. Un code à 100 % n'est pas autorisé.",
     COUPON_AMOUNT_INVALID: "La remise fixe doit être un montant positif.",
     AUTH_INVALID_CREDENTIALS: 'E-mail ou mot de passe incorrect',

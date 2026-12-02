@@ -213,12 +213,14 @@ export class AdminService {
     if (dto.percentOff == null && dto.amountOff == null) {
       throw errors.badRequest('COUPON_NO_DISCOUNT', 'Coupon needs percentOff or amountOff');
     }
-    if (dto.percentOff != null && (typeof dto.percentOff !== 'number' || !Number.isFinite(dto.percentOff) || dto.percentOff < 1 || dto.percentOff > 99)) {
-      throw errors.badRequest('COUPON_PERCENT_INVALID', 'percentOff must be a number from 1 to 99');
+    if (dto.percentOff != null && (!Number.isInteger(dto.percentOff) || dto.percentOff < 1 || dto.percentOff > 99)) {
+      throw errors.badRequest('COUPON_PERCENT_INVALID', 'percentOff must be a whole number from 1 to 99');
     }
     if (dto.amountOff != null && (typeof dto.amountOff !== 'number' || !Number.isFinite(dto.amountOff) || dto.amountOff <= 0)) {
       throw errors.badRequest('COUPON_AMOUNT_INVALID', 'amountOff must be a positive number');
     }
+    const taken = await this.prisma.client.coupon.findFirst({ where: { code: { equals: dto.code, mode: 'insensitive' } }, select: { id: true } });
+    if (taken) throw errors.badRequest('COUPON_CODE_TAKEN', 'A coupon with this code already exists');
     const coupon = await this.prisma.client.coupon.create({
       data: {
         code: dto.code,
