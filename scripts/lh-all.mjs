@@ -44,6 +44,7 @@ function summarize(r) {
   return { perf: Math.round(c.performance.score * 100), a11y: Math.round(c.accessibility.score * 100), bp: Math.round(c['best-practices'].score * 100),
     FCP: a['first-contentful-paint'].numericValue, LCP: a['largest-contentful-paint'].numericValue, TBT: a['total-blocking-time'].numericValue,
     CLS: a['cumulative-layout-shift'].numericValue, SI: a['speed-index'].numericValue, finalUrl: r.finalDisplayedUrl,
+    contrast: (a['color-contrast']?.details?.items || []).slice(0, 8).map((i) => (i.node?.snippet || '').slice(0, 110) + ' | ' + (i.node?.explanation || '').slice(0, 130)),
     failedA11y: Object.values(a).filter((x) => x.score === 0 && c.accessibility.auditRefs.some((f) => f.id === x.id)).map((x) => x.id) };
 }
 

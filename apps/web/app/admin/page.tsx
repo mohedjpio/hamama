@@ -247,7 +247,7 @@ export default function AdminPage() {
           <a href="/dashboard" className="oside-link">{t('owner.navRestaurants')}</a>
         </nav>
       </aside>
-      <main className="omain ocontent" style={{ display: 'grid', gap: '1.4rem', alignContent: 'start' }}>
+      <main className="omain ocontent admin-main" style={{ display: 'grid', gap: '1.4rem', alignContent: 'start' }}>
         <h1 style={{ margin: '0.6rem 0 0' }}>{t('admin.title')}</h1>
 
         <section id="stats" className="kpi-grid">
