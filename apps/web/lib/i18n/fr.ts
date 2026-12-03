@@ -302,6 +302,7 @@ export default {
     CHAT_SENDER_LIMIT: 'Trop de messages sur cette commande. Réessayez plus tard.',
   },
   couriers: {
+    collectedByMethod: 'Encaissé par méthode', noCollections: 'Rien encaissé ce jour-là',
     title: 'Livreurs', lead: 'Jour par jour : ce que chaque livreur a livré, encaissé, et en combien de temps.',
     day: 'Jour', delivered: 'Livrées', collectedTotal: 'Encaissé', unassigned: 'Commandes livraison sans livreur',
     noCouriers: "Aucun compte livreur pour l'instant. Invitez-en depuis la page équipe.",

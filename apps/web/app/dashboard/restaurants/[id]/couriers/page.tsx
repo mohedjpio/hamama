@@ -31,6 +31,12 @@ interface Summary {
   couriers: CourierSummary[];
 }
 
+interface CollectedReport {
+  date: string; currency: string;
+  methods: { method: string; count: number; amount: number }[];
+  totalCollected: number; paidOnline: { count: number; amount: number };
+}
+
 const todayIn = (tz: string) => new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(new Date());
 
 export default function CouriersPage() {
@@ -39,6 +45,7 @@ export default function CouriersPage() {
   const { t, locale } = useI18n();
   const [date, setDate] = useState<string>('');
   const [data, setData] = useState<Summary | null>(null);
+  const [report, setReport] = useState<CollectedReport | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [error, setError] = useState('');
   const token = () => localStorage.getItem('accessToken') ?? '';
@@ -50,6 +57,10 @@ export default function CouriersPage() {
       setData(res);
       setDate((cur) => cur || res.date);
       setError('');
+      try {
+        setReport(await apiFetch<CollectedReport>(
+          `/restaurants/${restaurantId}/reports/collected?date=${date || res.date}`, { token: token() }));
+      } catch { setReport(null); }
     } catch (e) {
       if ((e as { status?: number }).status === 401) { router.replace('/login'); return; }
       setError(t('couriers.failed'));
@@ -83,6 +94,22 @@ export default function CouriersPage() {
             <div className="card"><span className="muted small">{t('couriers.collectedTotal')}</span><h3 style={{ margin: '0.2rem 0 0' }}>{money(data.totals.collected)}</h3></div>
             <div className="card"><span className="muted small">{t('couriers.unassigned')}</span><h3 style={{ margin: '0.2rem 0 0' }}>{data.totals.unassignedToday}</h3></div>
           </div>
+
+          {report && (
+            <section className="card" style={{ marginTop: '0.7rem' }}>
+              <span className="muted small">{t('couriers.collectedByMethod')}</span>
+              <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', marginTop: '0.3rem', alignItems: 'baseline' }}>
+                <strong>{money(report.totalCollected)}</strong>
+                {report.methods.length === 0 && <span className="muted small">{t('couriers.noCollections')}</span>}
+                {report.methods.map((m) => (
+                  <span key={m.method} className="small">
+                    {t(`method.${m.method}`)}: {m.count} · {money(m.amount)}
+                  </span>
+                ))}
+                <span className="muted small">{t('couriers.paidOnline')}: {report.paidOnline.count} · {money(report.paidOnline.amount)}</span>
+              </div>
+            </section>
+          )}
 
           {data.couriers.length === 0 && <p className="muted" style={{ marginTop: '1rem' }}>{t('couriers.noCouriers')}</p>}
 
