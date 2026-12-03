@@ -322,6 +322,7 @@ export default {
     refresh: 'Refresh', stepReady: 'Ready at the kitchen', stepPickedUp: 'Picked up', stepOnTheRoad: 'On the way', stepDelivered: 'Delivered',
     hello: 'Welcome back', deliveredToday: 'Delivered today', cashWithYou: 'Cash with you',
     tabOrders: 'Orders', tabHistory: 'History', tabProfile: 'My profile', noHistory: 'No finished orders yet.',
+    myPhoto: 'My photo', myPhotoHint: 'The customer sees your photo while you are on the way. JPG, PNG or WebP, up to 2 MB.', photoChoose: 'Choose a photo', photoRemove: 'Remove photo', photoType: 'The photo must be JPG, PNG or WebP.', photoSize: 'The photo is larger than 2 MB.', photoSaved: 'Photo saved.', photoRemoved: 'Photo removed.', photoFailed: 'Could not save the photo. Try again.',
     myPhone: 'My phone', myPhoneHint: 'The customer sees your number in the chat only if you turn this on. Off by default.', phonePlaceholder: '01xxxxxxxxx', sharePhone: 'Show my number to the customer', savePhone: 'Save', phoneSaved: 'Saved. With the switch on, the customer sees your number in the chat.', phoneInvalid: 'That number does not look right.',
     nav: 'Deliveries',
     title: 'My deliveries', lead: 'Only the orders assigned to you.',

@@ -65,8 +65,8 @@ const get = async (url, token) => {
   return r.json();
 };
 
-const register = async (email) => {
-  const reg = await post('/auth/register', { email, password: 'password123', name: 'Chart Owner' });
+const register = async (email, name = 'Chart Owner') => {
+  const reg = await post('/auth/register', { email, password: 'password123', name });
   return reg?.accessToken ?? (await post('/auth/login', { email, password: 'password123' })).accessToken;
 };
 
@@ -75,8 +75,8 @@ await waitFor('http://localhost:3100', 60000);
 
 const SHOT_ONLY = process.env.RID && process.env.TOKEN;
 const owner = SHOT_ONLY ? process.env.TOKEN : await register(`charts-${stamp}@test.com`);
-const courier1 = await register(`c1-${stamp}@test.com`);
-const courier2 = await register(`c2-${stamp}@test.com`);
+const courier1 = await register(`c1-${stamp}@test.com`, 'Karim Adel');
+const courier2 = await register(`c2-${stamp}@test.com`, 'Mona Salem');
 
 const rest = SHOT_ONLY ? { id: process.env.RID } : await post('/restaurants', { name: `مطعم المندوبين ${stamp}`, nameEn: `Courier Kitchen ${stamp}` }, owner);
 const rid = rest.id;
@@ -142,6 +142,14 @@ await setStatus(live.id, 'READY');
 const liveCourier = byEmail(`c1-${stamp}@test.com`) ?? members[0]?.userId;
 if (liveCourier) await assign(live.id, liveCourier);
 await setStatus(live.id, 'OUT_FOR_DELIVERY');
+// courier 1 sets a photo through the real endpoint (courier 2 keeps the initial)
+{
+  const { readFileSync } = await import('node:fs');
+  const fd = new FormData();
+  fd.append('file', new Blob([readFileSync(process.env.AVATAR ?? '/tmp/avatar.png')], { type: 'image/png' }), 'a.png');
+  const up = await fetch(`${API}/restaurants/${rid}/courier/photo`, { method: 'POST', headers: { authorization: `Bearer ${courier1}` }, body: fd });
+  console.log('photo upload', up.status);
+}
 console.log('data ready', rid);
 }
 

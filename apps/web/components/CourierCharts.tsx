@@ -1,11 +1,13 @@
 'use client';
 
+import { mediaUrl } from '../lib/api';
+
 /**
  * Small charts for the couriers page. No chart library: plain divs that follow
  * the page direction, so the bars grow from the inline start in Arabic too.
  */
 
-const PALETTE = ['var(--accent)', 'var(--accent-strong)', '#8a6d3b', 'var(--success)', '#6b7f8a'];
+const PALETTE = ['var(--accent)', '#d9a441', 'var(--success)', '#6b7f8a', '#8a6d3b'];
 
 export function MethodSplit({ segments, total, format }: {
   segments: { label: string; value: number; color?: string }[];
@@ -89,6 +91,82 @@ export function MiniBars({ items, format }: {
           <span className="small" style={{ fontVariantNumeric: 'tabular-nums' }}>{format(i.value)}</span>
         </div>
       ))}
+    </div>
+  );
+}
+
+/** A courier's face, or his initial when he has not uploaded one. */
+export function CourierAvatar({ name, photoUrl, size = 44 }: { name: string; photoUrl?: string | null; size?: number }) {
+  const initial = (name || '?').trim().charAt(0);
+  if (photoUrl) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={mediaUrl(photoUrl) ?? undefined}
+        alt={name}
+        width={size}
+        height={size}
+        style={{ width: size, height: size, borderRadius: '50%', objectFit: 'cover', flex: '0 0 auto', background: 'var(--accent-soft)' }}
+      />
+    );
+  }
+  return (
+    <span
+      aria-hidden
+      style={{
+        width: size, height: size, borderRadius: '50%', flex: '0 0 auto',
+        display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+        background: 'linear-gradient(140deg, var(--accent), var(--accent-strong))',
+        color: '#fff', fontWeight: 800, fontSize: size * 0.42,
+      }}
+    >{initial}</span>
+  );
+}
+
+/** The day's money as a ring, with the total in the middle. */
+export function Donut({ segments, total, format, label }: {
+  segments: { label: string; value: number; color?: string }[];
+  total: number;
+  format: (n: number) => string;
+  label: string;
+}) {
+  const shown = segments.filter((s) => s.value > 0);
+  const sum = total > 0 ? total : shown.reduce((n, s) => n + s.value, 0);
+  const R = 54;
+  const C = 2 * Math.PI * R;
+  let offset = 0;
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: '1.1rem', flexWrap: 'wrap' }}>
+      <svg width="132" height="132" viewBox="0 0 132 132" role="img" aria-label={label} style={{ flex: '0 0 auto' }}>
+        <circle cx="66" cy="66" r={R} fill="none" stroke="#00000010" strokeWidth="16" />
+        {shown.map((s, i) => {
+          const len = sum > 0 ? (s.value / sum) * C : 0;
+          const dash = `${len} ${C - len}`;
+          const el = (
+            <circle
+              key={s.label}
+              cx="66" cy="66" r={R} fill="none"
+              stroke={s.color ?? PALETTE[i % PALETTE.length]}
+              strokeWidth="16" strokeLinecap="butt"
+              strokeDasharray={dash} strokeDashoffset={-offset}
+              transform="rotate(-90 66 66)"
+            />
+          );
+          offset += len;
+          return el;
+        })}
+        <text x="66" y="63" textAnchor="middle" fontSize="17" fontWeight="800" fill="var(--ink)">{format(sum)}</text>
+        <text x="66" y="81" textAnchor="middle" fontSize="9.5" fill="var(--muted)">{label}</text>
+      </svg>
+      <div style={{ display: 'grid', gap: '0.4rem' }}>
+        {shown.length === 0 && <span className="muted small">—</span>}
+        {shown.map((s, i) => (
+          <span key={s.label} className="small" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
+            <i style={{ width: 9, height: 9, borderRadius: 3, background: s.color ?? PALETTE[i % PALETTE.length], display: 'inline-block' }} />
+            {s.label} <strong>{format(s.value)}</strong>
+          </span>
+        ))}
+      </div>
     </div>
   );
 }

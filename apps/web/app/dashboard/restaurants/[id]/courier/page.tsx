@@ -1,7 +1,8 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { apiFetch } from '../../../../../lib/api';
+import { apiFetch, API_URL } from '../../../../../lib/api';
+import { CourierAvatar } from '../../../../../components/CourierCharts';
 import { formatPrice } from '../../../../../lib/format';
 import { useI18n } from '../../../../../components/I18n';
 import { OrderChat } from '../../../../../components/OrderChat';
@@ -19,7 +20,7 @@ interface COrder {
   timeline?: Timeline;
 }
 interface Profile {
-  name: string | null; phone: string | null; sharePhone: boolean;
+  name: string | null; phone: string | null; sharePhone: boolean; photoUrl?: string | null;
   today: { delivered: number; cashCollected: number };
 }
 
@@ -87,6 +88,34 @@ export default function CourierPage() {
   const [phoneDraft, setPhoneDraft] = useState('');
   const [profileMsg, setProfileMsg] = useState('');
   const [savingProfile, setSavingProfile] = useState(false);
+  const [photoBusy, setPhotoBusy] = useState(false);
+
+  const uploadPhoto = async (file: File | undefined) => {
+    if (!file) return;
+    setProfileMsg('');
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) { setProfileMsg(t('courier.photoType')); return; }
+    if (file.size > 2 * 1024 * 1024) { setProfileMsg(t('courier.photoSize')); return; }
+    setPhotoBusy(true);
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await fetch(`${API_URL}/restaurants/${restaurantId}/courier/photo`, { method: 'POST', headers: { authorization: `Bearer ${token()}` }, body: fd });
+      if (!res.ok) throw new Error(String(res.status));
+      const j = await res.json() as { photoUrl: string | null };
+      setProfile((p) => ({ ...p, photoUrl: j.photoUrl }));
+      setProfileMsg(t('courier.photoSaved'));
+    } catch { setProfileMsg(t('courier.photoFailed')); }
+    finally { setPhotoBusy(false); }
+  };
+  const removePhoto = async () => {
+    setPhotoBusy(true);
+    try {
+      await apiFetch(`/restaurants/${restaurantId}/courier/photo`, { method: 'DELETE', token: token() });
+      await loadProfile();
+      setProfileMsg(t('courier.photoRemoved'));
+    } catch { setProfileMsg(t('courier.photoFailed')); }
+    finally { setPhotoBusy(false); }
+  };
   const token = () => localStorage.getItem('accessToken') ?? '';
 
   const load = useCallback(async () => {
@@ -278,7 +307,7 @@ export default function CourierPage() {
   return (
     <main className="team courier-main">
       <header className="c-top">
-        <span className="c-avatar" aria-hidden>{(profile.name ?? '؟').trim().charAt(0)}</span>
+        <CourierAvatar name={profile.name ?? '؟'} photoUrl={profile.photoUrl} size={46} />
         <div className="c-top-text">
           <p className="c-hello">{t('courier.hello')}</p>
           <h1 className="c-hero-name">{profile.name ?? t('courier.title')}</h1>
@@ -362,6 +391,24 @@ export default function CourierPage() {
 
       {tab === 'profile' && (
         <section className="c-section">
+          <div className="c-card" style={{ display: 'flex', alignItems: 'center', gap: '0.9rem', flexWrap: 'wrap' }}>
+            <CourierAvatar name={profile.name ?? '؟'} photoUrl={profile.photoUrl} size={64} />
+            <div style={{ flex: 1, minWidth: 180 }}>
+              <h2 className="c-section-title">{t('courier.myPhoto')}</h2>
+              <p className="c-hint">{t('courier.myPhotoHint')}</p>
+              <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                <label className="c-btn primary" style={{ cursor: 'pointer' }}>
+                  {photoBusy ? '…' : t('courier.photoChoose')}
+                  <input type="file" accept="image/jpeg,image/png,image/webp" hidden disabled={photoBusy}
+                    data-testid="courier-photo-input"
+                    onChange={(e) => { void uploadPhoto(e.target.files?.[0]); e.target.value = ''; }} />
+                </label>
+                {profile.photoUrl && (
+                  <button type="button" className="c-btn" disabled={photoBusy} onClick={() => void removePhoto()}>{t('courier.photoRemove')}</button>
+                )}
+              </div>
+            </div>
+          </div>
           <div className="c-card">
             <h2 className="c-section-title">{t('courier.myPhone')}</h2>
             <p className="c-hint">{t('courier.myPhoneHint')}</p>

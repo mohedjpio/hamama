@@ -137,7 +137,7 @@ test('the whole courier flow: assign, deliver, collect, chat, report', async ({ 
   const report = await take('report');
   await signIn(report, owner.accessToken, owner.refreshToken, `/dashboard/restaurants/${rest.id}/couriers`);
   await expect(report.locator('h1:has-text("المندوبين")')).toBeVisible({ timeout: 20000 });
-  await expect(report.locator('text=المحصّل حسب طريقة الدفع')).toBeVisible({ timeout: 15000 });
+  await expect(report.locator('text=المحصّل حسب طريقة الدفع').first()).toBeVisible({ timeout: 15000 });
   await expect(report.locator('text=كاش').first()).toBeVisible();
   await report.waitForTimeout(1000);
   await report.locator('button:has-text("الطلبات")').first().click();

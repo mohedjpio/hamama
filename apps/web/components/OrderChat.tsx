@@ -1,13 +1,13 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { apiFetch } from '../lib/api';
+import { apiFetch, mediaUrl } from '../lib/api';
 import { useI18n } from './I18n';
 
 interface ChatMsg { id: string; side: 'CUSTOMER' | 'COURIER' | 'STAFF'; body: string; at: string }
 interface Thread {
   open: boolean;
   messages: ChatMsg[];
-  courier?: { name: string | null; phone: string | null } | null;
+  courier?: { name: string | null; phone: string | null; photoUrl?: string | null } | null;
   muted: { customer: boolean; courier: boolean };
 }
 
@@ -91,6 +91,11 @@ export function OrderChat({ path, authToken, onClose, mutePath }: {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <strong style={{ fontSize: '0.85rem' }}>💬 {t('chat.title')}</strong>
         <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
+          {thread?.courier?.photoUrl && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={mediaUrl(thread.courier.photoUrl) ?? undefined} alt="" width={26} height={26}
+              style={{ width: 26, height: 26, borderRadius: '50%', objectFit: 'cover' }} />
+          )}
           {thread?.courier?.name && <span className="muted small">{thread.courier.name}</span>}
           {/* Only when he turned sharing on: his own number, tappable on a phone. */}
           {thread?.courier?.phone && (

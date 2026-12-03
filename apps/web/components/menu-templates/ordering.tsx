@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { API_URL } from '../../lib/api';
+import { API_URL, mediaUrl } from '../../lib/api';
 import { formatPriceParts } from '../../lib/format';
 import { menuT } from '../../lib/i18n/menu-strings';
 import type { PublicMenuData } from './MenuRenderer';
@@ -280,7 +280,7 @@ const CartDrawer = dynamic(() => import('./ordering-sheets').then((m) => m.CartD
 
 interface OrderLookup {
   status: string; type: 'DELIVERY' | 'PICKUP';
-  courierName: string | null; courierPhone: string | null;
+  courierName: string | null; courierPhone: string | null; courierPhotoUrl?: string | null;
   paymentMethod?: 'CASH' | 'ONLINE'; paymentStatus?: 'UNPAID' | 'PENDING' | 'PAID' | 'FAILED';
 }
 
@@ -411,8 +411,13 @@ export function OrderStatus({ slug, orderNumber, phone, lang, colors, onPaymentS
           marginTop: '0.7rem', padding: '0.7rem 0.9rem', borderRadius: 12,
           background: `${colors.accent}12`, border: `1.5px solid ${colors.accent}44`,
         }}>
-          <p style={{ margin: 0, fontWeight: 800, fontSize: '0.9rem' }}>
-            🛵 {t(lang, 'order.courierTitle')}{order.courierName ? ` · ${order.courierName}` : ''}
+          <p style={{ margin: 0, fontWeight: 800, fontSize: '0.9rem', display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
+            {order.courierPhotoUrl
+              // eslint-disable-next-line @next/next/no-img-element
+              ? <img src={mediaUrl(order.courierPhotoUrl) ?? undefined} alt={order.courierName ?? ''} width={40} height={40}
+                  data-testid="courier-photo" style={{ width: 40, height: 40, borderRadius: '50%', objectFit: 'cover' }} />
+              : '🛵'}
+            <span>{t(lang, 'order.courierTitle')}{order.courierName ? ` · ${order.courierName}` : ''}</span>
           </p>
           <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.5rem' }}>
             <a href={`tel:${order.courierPhone}`} dir="ltr" style={{

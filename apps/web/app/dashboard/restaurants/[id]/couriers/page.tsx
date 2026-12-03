@@ -4,7 +4,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { apiFetch } from '../../../../../lib/api';
 import { formatPrice } from '../../../../../lib/format';
 import { useI18n } from '../../../../../components/I18n';
-import { MethodSplit, MiniBars, RankedBars } from '../../../../../components/CourierCharts';
+import { CourierAvatar, Donut, MiniBars, RankedBars } from '../../../../../components/CourierCharts';
 
 interface Row {
   id: string; orderNumber: number; status: string; address: string | null;
@@ -14,7 +14,7 @@ interface Row {
   delayed: boolean | null;
 }
 interface CourierSummary {
-  userId: string; name: string; delivered: number;
+  userId: string; name: string; photoUrl: string | null; delivered: number;
   collected: {
     total: number; cashToHandIn: number;
     methods: { method: string; count: number; amount: number }[];
@@ -90,40 +90,57 @@ export default function CouriersPage() {
 
       {data && (
         <>
-          <div className="grid-3" style={{ marginTop: '1rem', display: 'grid', gap: '0.7rem', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))' }}>
-            <div className="card"><span className="muted small">{t('couriers.delivered')}</span><h3 style={{ margin: '0.2rem 0 0' }}>{data.totals.delivered}</h3></div>
-            <div className="card"><span className="muted small">{t('couriers.collectedTotal')}</span><h3 style={{ margin: '0.2rem 0 0' }}>{money(data.totals.collected)}</h3></div>
-            <div className="card"><span className="muted small">{t('couriers.unassigned')}</span><h3 style={{ margin: '0.2rem 0 0' }}>{data.totals.unassignedToday}</h3></div>
+          <div style={{ display: 'grid', gap: '0.7rem', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', marginTop: '1rem' }}>
+            {[
+              { label: t('couriers.delivered'), value: String(data.totals.delivered), hint: t('couriers.chartDeliveredBy') },
+              { label: t('couriers.collectedTotal'), value: money(data.totals.collected), hint: t('couriers.collectedByMethod') },
+              { label: t('couriers.unassigned'), value: String(data.totals.unassignedToday), hint: t('couriers.lead') },
+            ].map((stat) => (
+              <div key={stat.label} className="card" style={{ padding: '0.85rem 0.95rem', display: 'grid', gap: '0.15rem' }}>
+                <span className="muted small">{stat.label}</span>
+                <strong style={{ fontSize: '1.5rem', lineHeight: 1.15, fontVariantNumeric: 'tabular-nums' }}>{stat.value}</strong>
+                <span className="muted small" style={{ fontSize: '0.7rem', opacity: 0.75 }}>{stat.hint}</span>
+              </div>
+            ))}
           </div>
 
           {data.couriers.length > 0 && (
-            <div style={{ display: 'grid', gap: '0.7rem', gridTemplateColumns: 'repeat(auto-fit, minmax(255px, 1fr))', marginTop: '0.7rem' }}>
+            <div style={{ display: 'grid', gap: '0.7rem', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', marginTop: '0.7rem' }}>
               <section className="card">
                 <span className="muted small">{t('couriers.collectedByMethod')}</span>
-                <h3 style={{ margin: '0.15rem 0 0.7rem' }}>{money(report ? report.totalCollected : data.totals.collected)}</h3>
-                {(report ? report.methods.length : 0) === 0 && (report?.paidOnline.amount ?? 0) === 0
-                  ? <p className="muted small" style={{ margin: 0 }}>{t('couriers.noCollections')}</p>
-                  : (
-                    <MethodSplit
-                      total={report ? report.totalCollected : data.totals.collected}
-                      format={money}
-                      segments={[
-                        ...(report?.methods ?? []).map((m) => ({ label: t(`method.${m.method}`), value: m.amount })),
-                        ...(report && report.paidOnline.amount > 0 ? [{ label: t('couriers.paidOnline'), value: report.paidOnline.amount }] : []),
-                      ]}
-                    />
-                  )}
-              </section>
-              <section className="card">
-                <span className="muted small">{t('couriers.chartDeliveredBy')}</span>
-                <div style={{ marginTop: '0.7rem' }}>
-                  <RankedBars format={(n) => String(n)} items={data.couriers.map((c) => ({ label: c.name, value: c.delivered }))} />
+                <div style={{ marginTop: '0.8rem' }}>
+                  <Donut
+                    label={t('couriers.collectedTotal')}
+                    total={report ? report.totalCollected : data.totals.collected}
+                    format={money}
+                    segments={[
+                      ...(report?.methods ?? []).map((m) => ({ label: t(`method.${m.method}`), value: m.amount })),
+                      ...(report && report.paidOnline.amount > 0 ? [{ label: t('couriers.paidOnline'), value: report.paidOnline.amount }] : []),
+                    ]}
+                  />
                 </div>
               </section>
               <section className="card">
-                <span className="muted small">{t('couriers.chartCollectedBy')}</span>
-                <div style={{ marginTop: '0.7rem' }}>
-                  <RankedBars format={money} items={data.couriers.map((c) => ({ label: c.name, value: c.collected.total }))} />
+                <span className="muted small">{t('couriers.chartDeliveredBy')}</span>
+                <div style={{ marginTop: '0.8rem', display: 'grid', gap: '0.7rem' }}>
+                  {data.couriers.map((c) => (
+                    <div key={c.userId} style={{ display: 'grid', gridTemplateColumns: 'auto 1fr auto', gap: '0.6rem', alignItems: 'center' }}>
+                      <CourierAvatar name={c.name} photoUrl={c.photoUrl} size={38} />
+                      <div style={{ minWidth: 0 }}>
+                        <div className="small" style={{ fontWeight: 700, overflowWrap: 'anywhere' }}>{c.name}</div>
+                        <div style={{ background: '#00000010', borderRadius: 999, height: 7, marginTop: '0.25rem', overflow: 'hidden' }}>
+                          <div style={{
+                            width: `${Math.max(4, (c.delivered / Math.max(1, ...data.couriers.map((x) => x.delivered))) * 100)}%`,
+                            height: '100%', background: 'var(--accent)', borderRadius: 999,
+                          }} />
+                        </div>
+                      </div>
+                      <div style={{ textAlign: 'end' }}>
+                        <div className="small" style={{ fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>{c.delivered}</div>
+                        <div className="muted small" style={{ fontSize: '0.7rem' }}>{money(c.collected.total)}</div>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </section>
             </div>
@@ -134,11 +151,20 @@ export default function CouriersPage() {
           <div style={{ display: 'grid', gap: '0.9rem', marginTop: '1rem' }}>
             {data.couriers.map((c) => (
               <section key={c.userId} className="card">
-                <header style={{ display: 'flex', justifyContent: 'space-between', gap: '0.6rem', flexWrap: 'wrap', alignItems: 'baseline' }}>
-                  <h2 style={{ margin: 0, fontSize: '1.05rem' }}>{c.name}</h2>
-                  <span className="muted small">
-                    {c.delivered} {t('couriers.delivered')} · {c.collected.cashToHandIn > 0 ? `${t('couriers.cashToHandIn')}: ${money(c.collected.cashToHandIn)}` : t('couriers.noCash')}
-                  </span>
+                <header style={{ display: 'flex', justifyContent: 'space-between', gap: '0.7rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', minWidth: 0 }}>
+                    <CourierAvatar name={c.name} photoUrl={c.photoUrl} size={46} />
+                    <div style={{ minWidth: 0 }}>
+                      <h2 style={{ margin: 0, fontSize: '1.05rem', overflowWrap: 'anywhere' }}>{c.name}</h2>
+                      <span className="muted small">
+                        {c.delivered} {t('couriers.delivered')} · {c.collected.cashToHandIn > 0 ? `${t('couriers.cashToHandIn')}: ${money(c.collected.cashToHandIn)}` : t('couriers.noCash')}
+                      </span>
+                    </div>
+                  </div>
+                  <span style={{
+                    padding: '0.25rem 0.65rem', borderRadius: 999, fontSize: '0.78rem', fontWeight: 800,
+                    background: 'var(--accent-soft)', color: 'var(--accent-strong)',
+                  }}>{money(c.collected.total)}</span>
                 </header>
 
                 <div style={{ marginTop: '0.75rem' }}>

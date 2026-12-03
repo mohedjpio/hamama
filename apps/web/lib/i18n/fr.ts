@@ -322,6 +322,7 @@ export default {
     refresh: 'Actualiser', stepReady: 'Prête en cuisine', stepPickedUp: 'Récupérée', stepOnTheRoad: 'En route', stepDelivered: 'Livrée',
     hello: 'Bon retour', deliveredToday: 'Livrées aujourd’hui', cashWithYou: 'Espèces en main',
     tabOrders: 'Commandes', tabHistory: 'Historique', tabProfile: 'Mon profil', noHistory: 'Aucune commande terminée pour le moment.',
+    myPhoto: 'Ma photo', myPhotoHint: 'Le client voit votre photo pendant la livraison. JPG, PNG ou WebP, 2 Mo maximum.', photoChoose: 'Choisir une photo', photoRemove: 'Supprimer la photo', photoType: 'La photo doit être JPG, PNG ou WebP.', photoSize: 'La photo dépasse 2 Mo.', photoSaved: 'Photo enregistrée.', photoRemoved: 'Photo supprimée.', photoFailed: 'Impossible d’enregistrer la photo. Réessayez.',
     myPhone: 'Mon numéro', myPhoneHint: 'Le client voit votre numéro dans la discussion seulement si vous activez cette option. Désactivée par défaut.', phonePlaceholder: '01xxxxxxxxx', sharePhone: 'Montrer mon numéro au client', savePhone: 'Enregistrer', phoneSaved: 'Enregistré. Avec l’option active, le client voit votre numéro dans la discussion.', phoneInvalid: 'Ce numéro ne semble pas valide.',
     nav: 'Livraisons',
     title: 'Mes livraisons', lead: 'Uniquement les commandes qui vous sont assignées.',

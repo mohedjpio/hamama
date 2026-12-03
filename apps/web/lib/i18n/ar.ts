@@ -322,6 +322,7 @@ export default {
     refresh: 'تحديث', stepReady: 'جاهز من المطبخ', stepPickedUp: 'استلمت الطلب', stepOnTheRoad: 'في الطريق للعميل', stepDelivered: 'اتسلّم',
     hello: 'أهلاً', deliveredToday: 'اتسلّم النهاردة', cashWithYou: 'كاش معاك',
     tabOrders: 'طلباتي', tabHistory: 'السجل', tabProfile: 'بياناتي', noHistory: 'مفيش طلبات خلصت لسه.',
+    myPhoto: 'صورتي', myPhotoHint: 'العميل بيشوف صورتك وانت في الطريق ليه. JPG أو PNG أو WebP، لحد 2 ميجا.', photoChoose: 'اختار صورة', photoRemove: 'امسح الصورة', photoType: 'الصورة لازم تكون JPG أو PNG أو WebP.', photoSize: 'الصورة أكبر من 2 ميجا.', photoSaved: 'الصورة اتحفظت.', photoRemoved: 'الصورة اتمسحت.', photoFailed: 'ماقدرناش نحفظ الصورة. جرّب تاني.',
     myPhone: 'رقمي', myPhoneHint: 'العميل يشوف رقمك في المحادثة بس لو فعّلت الخيار. مقفول افتراضيًا.', phonePlaceholder: '01xxxxxxxxx', sharePhone: 'أظهر رقمي للعميل', savePhone: 'حفظ', phoneSaved: 'اتحفظ. لو الخيار مفعّل، العميل هيشوف رقمك في المحادثة.', phoneInvalid: 'الرقم مش صحيح.',
     nav: 'التوصيلات',
     title: 'توصيلاتي', lead: 'الطلبات المسلّمة لك بس.',
