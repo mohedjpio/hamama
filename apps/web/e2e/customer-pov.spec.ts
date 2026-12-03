@@ -16,7 +16,7 @@ async function cap(page: Page, text: string) {
       el.id = 'cust-cap';
       el.setAttribute('style', [
         'position:fixed', 'inset-inline:0', 'top:0', 'z-index:99999', 'pointer-events:none', 'background:#1c1917', 'color:#fff',
-        'font:600 13px/1.45 system-ui,sans-serif', 'padding:8px 12px', 'text-align:center', 'direction:ltr',
+        'font:600 12.5px/1.35 system-ui,sans-serif', 'padding:6px 10px', 'text-align:center', 'direction:ltr',
       ].join(';'));
       document.body.appendChild(el);
     }
@@ -87,25 +87,36 @@ test('customer point of view on a phone', async ({ browser, request }) => {
   await hold(page, 2400);
 
   /* 2. the language switch, three languages, one tap each */
-  await page.locator('header').getByRole('button', { name: 'English' }).click();
-  await expect(page.locator('input[type=search]').first()).toHaveAttribute('placeholder', /Search dishes/);
+  // A tap that lands before the page finishes hydrating is a no-op, so a switch
+  // that did not take is retried once instead of failing the recording.
+  const switchLang = async (label: string, placeholder: RegExp) => {
+    const search = page.locator('input[type=search]').first();
+    await page.locator('header').getByRole('button', { name: label }).click();
+    try {
+      await expect(search).toHaveAttribute('placeholder', placeholder, { timeout: 4000 });
+    } catch {
+      await page.locator('header').getByRole('button', { name: label }).click();
+      await expect(search).toHaveAttribute('placeholder', placeholder, { timeout: 20000 });
+    }
+  };
+  await switchLang('English', /Search/);
   await cap(page, '2. English: the same menu, translated');
   await hold(page, 2200);
-  await page.locator('header').getByRole('button', { name: 'Français' }).click();
-  await cap(page, '3. French too: the whole menu, not just the header');
+  await switchLang('Français', /Rechercher/);
+  await cap(page, '3. French too, the whole menu');
   await hold(page, 2200);
-  await page.locator('header').getByRole('button', { name: 'عربي' }).click();
+  await switchLang('عربي', /أكلة/);
   await cap(page, '4. Back to Arabic, right to left');
   await hold(page, 1600);
 
   /* 3. browsing and search */
   await page.locator('.menu-cat-chip', { hasText: 'مشروبات' }).click();
-  await cap(page, '5. Categories jump straight to a section');
+  await cap(page, '5. Categories jump to a section');
   await hold(page, 2000);
   await page.locator('.menu-cat-chip', { hasText: 'أطباق رئيسية' }).click();
   await page.locator('input[type=search]').first().fill('بيتزا');
   await expect(page.locator('article', { hasText: 'كبسة لحم' })).toHaveCount(0);
-  await cap(page, '6. Search finds a dish by name and hides the rest');
+  await cap(page, '6. Search finds a dish by name');
   await hold(page, 2400);
   await page.locator('input[type=search]').first().fill('');
   await expect(page.locator('article', { hasText: 'كبسة لحم' }).first()).toBeVisible();
@@ -114,12 +125,12 @@ test('customer point of view on a phone', async ({ browser, request }) => {
   await page.locator('article', { hasText: 'بيتزا مارغريتا' }).first().locator('button[aria-label="customize and add"]').click();
   const modal = page.getByRole('dialog');
   await expect(modal).toHaveClass(/ob-backdrop/);
-  await cap(page, '7. A dish opens with its sizes and extras');
+  await cap(page, '7. A dish with its sizes and extras');
   await hold(page, 2000);
   await modal.getByText('كبير').click();
   await modal.getByText('جبنة زيادة').click();
   await expect(modal.locator('button', { hasText: 'أضف للطلب' })).toContainText('١٤٠');
-  await cap(page, '8. The price follows the choices: 120 + 20');
+  await cap(page, '8. The price follows the choices');
   await hold(page, 2200);
   await modal.locator('button', { hasText: 'أضف للطلب' }).click();
   await expect(page.getByRole('dialog').getByText('بيتزا مارغريتا')).toBeVisible();
@@ -128,7 +139,7 @@ test('customer point of view on a phone', async ({ browser, request }) => {
 
   /* 5. checkout: delivery or pickup, the zone, cash */
   await drawer.locator('button', { hasText: 'إتمام الطلب' }).click();
-  await cap(page, '10. Delivery or pickup: the form changes with the choice');
+  await cap(page, '10. Delivery or pickup, your choice');
   await hold(page, 1800);
   await drawer.locator('button', { hasText: 'استلام' }).first().click();
   await hold(page, 1500);
@@ -139,12 +150,12 @@ test('customer point of view on a phone', async ({ browser, request }) => {
   await drawer.locator('textarea').first().fill('١٢ شارع سعد زغلول، سموحة');
   await drawer.locator('button', { hasText: 'سموحة' }).click();
   await hasNum(drawer.getByText('الإجمالي').last().locator('..'), '155');
-  await cap(page, '11. The delivery zone brings its own fee and time');
+  await cap(page, '11. The zone brings its fee and time');
   await hold(page, 2400);
   await drawer.locator('textarea').nth(1).fill('الدور الثالث، الجرس مش شغال');
   const payRadios = drawer.getByRole('radio');
   if (await payRadios.count()) {
-    await cap(page, '12. Cash at the door, or pay online (Paymob is a local mock here)');
+    await cap(page, '12. Cash at the door, or pay online');
     await hold(page, 2600);
     await payRadios.first().click();
   } else {
@@ -153,7 +164,7 @@ test('customer point of view on a phone', async ({ browser, request }) => {
   }
   await drawer.locator('button', { hasText: 'أكّد الطلب' }).click();
   await expect(drawer.getByText('تم استلام طلبك')).toBeVisible({ timeout: 20000 });
-  await cap(page, '13. Ordered: a number to follow and the first step');
+  await cap(page, '13. Ordered, with a number to follow');
   await hold(page, 2600);
   const placedText = await drawer.innerText();
   const orderNumber = Number(placedText.match(/#(\d+)/)?.[1]);
@@ -170,7 +181,7 @@ test('customer point of view on a phone', async ({ browser, request }) => {
   await closeDrawer();
   await page.locator(`button:has-text("#${orderNumber}")`).first().click();
   await expect(page.getByText('بانتظار تأكيد المطعم')).toBeVisible({ timeout: 20000 });
-  await cap(page, '14. The order is pinned to the menu: every step, live');
+  await cap(page, '14. Pinned to the menu, live');
   await hold(page, 2200);
 
   await setStatus('CONFIRMED');
@@ -198,7 +209,7 @@ test('customer point of view on a phone', async ({ browser, request }) => {
   await refreshStatus.click();
   await expect(page.getByText('طلبك في الطريق إليك')).toBeVisible({ timeout: 20000 });
   await expect(page.locator('a:has-text("اتصل بالمندوب")')).toHaveAttribute('href', 'tel:01005556677');
-  await cap(page, '18. On the way: the courier, and a button that calls him');
+  await cap(page, '18. On the way: one tap to call him');
   await hold(page, 2600);
 
   /* 8. the chat, both sides */
@@ -207,7 +218,7 @@ test('customer point of view on a phone', async ({ browser, request }) => {
   await chat.locator('input[placeholder="اكتب رسالة"]').fill('أنا في الدور الثالث، الجرس مش شغال');
   await chat.locator('button:has-text("إرسال")').click();
   await expect(chat.getByText('الجرس مش شغال')).toBeVisible({ timeout: 15000 });
-  await cap(page, '19. He answers the courier in the order, not on WhatsApp');
+  await cap(page, '19. He writes to the courier in the order');
   await hold(page, 2200);
   const replied = await request.post(`${API}/restaurants/${rest.id}/courier/orders/${order.id}/chat`, {
     headers: { authorization: `Bearer ${courierAuth.accessToken}` }, data: { text: 'وصلت، مستنيك تحت بخمس دقايق' },
@@ -221,7 +232,7 @@ test('customer point of view on a phone', async ({ browser, request }) => {
   await setStatus('COMPLETED');
   await refreshStatus.click();
   await expect(page.getByText('تم التسليم').first()).toBeVisible({ timeout: 20000 });
-  await cap(page, '21. Delivered: the number and the chat close with it');
+  await cap(page, '21. Delivered: the chat closes too');
   await hold(page, 2400);
 
   /* 10. order it again in one tap */
@@ -229,7 +240,7 @@ test('customer point of view on a phone', async ({ browser, request }) => {
   await page.locator(`button:has-text("#${orderNumber}")`).first().click();
   await page.locator('button:has-text("اطلب تاني")').click();
   await expect(drawer.getByText('بيتزا مارغريتا')).toBeVisible({ timeout: 20000 });
-  await cap(page, "22. Order again: the same basket, at today's prices");
+  await cap(page, "22. Order again, today's prices");
   await hold(page, 2600);
   await closeDrawer();
 
@@ -246,11 +257,11 @@ test('customer point of view on a phone', async ({ browser, request }) => {
   await page.locator(`button:has-text("#${secondNumber}")`).first().click();
   await page.locator('button:has-text("إلغاء الطلب")').click();
   await expect(page.getByText('متأكد إنك عايز تلغي الطلب؟')).toBeVisible();
-  await cap(page, '23. Changed his mind: cancel while the order is still new');
+  await cap(page, '23. Cancel while the order is still new');
   await hold(page, 2400);
   await page.locator('button:has-text("أيوه، الغي الطلب")').click();
   await expect(page.getByText('ملغي').first()).toBeVisible({ timeout: 15000 });
-  await cap(page, '24. Cancelled, and it cannot be cancelled twice');
+  await cap(page, '24. Cancelled, and final');
   await hold(page, 2200);
 
   /* 12. closed restaurant: browsing stays, ordering stops */
@@ -259,7 +270,7 @@ test('customer point of view on a phone', async ({ browser, request }) => {
   expect((await request.patch(`${API}/restaurants/${rest.id}/settings`, { headers: H, data: { openingHours: closedHours } })).ok()).toBe(true);
   await page.goto(`/m/${rest.slug}`);
   await expect(page.getByText('المطعم مقفول دلوقتي')).toBeVisible({ timeout: 25000 });
-  await cap(page, '25. Closed: a banner with the next opening time, browsing still open');
+  await cap(page, '25. Closed: next opening time shown');
   await hold(page, 3000);
   expect((await request.patch(`${API}/restaurants/${rest.id}/settings`, { headers: H, data: { openingHours: null } })).ok()).toBe(true);
 
