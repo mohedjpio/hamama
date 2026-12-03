@@ -134,6 +134,7 @@ export default function OwnerShell({
     { key: 'orders', label: t('owner.navOrders'), icon: 'orders' },
     { key: 'kitchen', label: t('staff.navKitchen'), icon: 'kitchen' },
     { key: 'courier', label: t('courier.nav'), icon: 'orders' },
+    { key: 'couriers', label: t('couriers.title'), icon: 'orders' },
     { key: 'menu', label: t('owner.navMenu'), icon: 'menu' },
     { key: 'analytics', label: t('owner.navAnalytics'), icon: 'analytics' },
     { key: 'team', label: t('staff.navTeam'), icon: 'team' },
