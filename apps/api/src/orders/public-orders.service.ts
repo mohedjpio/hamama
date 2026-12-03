@@ -207,6 +207,7 @@ export class PublicOrdersService {
           total,
           currency: restaurant.currency,
           items: { create: itemCreates },
+          statusLogs: { create: { status: 'NEW' } },
         },
         select: { id: true, orderNumber: true, subtotal: true, deliveryFee: true, deliveryZone: true, total: true, currency: true, paymentMethod: true, paymentStatus: true, createdAt: true },
       });
@@ -380,7 +381,10 @@ export class PublicOrdersService {
       throw errors.badRequest('ORDER_PAYMENT_PENDING', 'A payment attempt is in progress for this order');
     }
     await this.prisma.withTenant(restaurant.id, () =>
-      this.prisma.client.order.update({ where: { id: order.id }, data: { status: 'CANCELLED' } }),
+      this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+        await tx.order.update({ where: { id: order.id }, data: { status: 'CANCELLED' } });
+        await tx.orderStatusLog.create({ data: { orderId: order.id, status: 'CANCELLED' } });
+      }),
     );
     this.prisma.afterCommit(() =>
       this.orderEvents.publishStatus({

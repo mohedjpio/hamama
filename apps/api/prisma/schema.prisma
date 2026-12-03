@@ -19,6 +19,7 @@ model User {
   passwordHash  String
   name          String
   courierOrders Order[]   @relation("OrderCourier")
+  orderStatusLogs OrderStatusLog[]
   locale        String    @default("ar") // UI + transactional email language: ar, en, fr
   emailVerifiedAt DateTime? @db.Timestamptz
   createdAt     DateTime  @default(now()) @db.Timestamptz
@@ -681,6 +682,8 @@ model Order {
   courierUserId     String?   @db.Uuid
   courier           User?     @relation("OrderCourier", fields: [courierUserId], references: [id], onDelete: SetNull)
   courierAssignedAt DateTime? @db.Timestamptz
+  /// Append-only: one row per status change, written with the status it moved to.
+  statusLogs        OrderStatusLog[]
   total        Decimal  @db.Decimal(12, 2)
   currency     String   @db.Char(3)
   paymentMethod   OrderPaymentMethod @default(CASH)
@@ -695,6 +698,21 @@ model Order {
   @@unique([restaurantId, orderNumber])
   @@index([restaurantId, status, createdAt])
   @@index([restaurantId, courierUserId])
+}
+
+/// Append-only status trail. Old orders have no rows here, so timings that
+/// depend on it read as "not measured" instead of being invented.
+model OrderStatusLog {
+  id          String      @id @default(uuid()) @db.Uuid
+  orderId     String      @db.Uuid
+  order       Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  status      OrderStatus
+  at          DateTime    @default(now()) @db.Timestamptz
+  actorUserId String?     @db.Uuid
+  actor       User?       @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([orderId, at])
+  @@index([status, at])
 }
 
 model OrderItem {

@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { OrderStatus } from '@prisma/client';
+import { OrderStatus, Prisma } from '@prisma/client';
 import { ORDER_NOTIFIER } from '../notifications/notifications.module';
 import { OrderNotifier } from '../notifications/order-notifier';
 import { PrismaService } from '../prisma/prisma.service';
@@ -110,13 +110,13 @@ export class OrdersService {
   async get(restaurantId: string, orderId: string) {
     const order = await this.prisma.client.order.findFirst({
       where: { id: orderId, restaurantId },
-      include: { items: true },
+      include: { items: true, statusLogs: { orderBy: { at: 'asc' } } },
     });
     if (!order) throw errors.orderNotFound();
     return order;
   }
 
-  async updateStatus(restaurantId: string, orderId: string, next: OrderStatus) {
+  async updateStatus(restaurantId: string, orderId: string, next: OrderStatus, actorUserId: string | null = null) {
     const order = await this.get(restaurantId, orderId);
     if (!TRANSITIONS[order.status].includes(next)) {
       throw errors.badRequest(
@@ -124,10 +124,15 @@ export class OrdersService {
         `Cannot move an order from ${order.status} to ${next}`,
       );
     }
-    const updated = await this.prisma.client.order.update({
-      where: { id: order.id },
-      data: { status: next },
-      include: { items: true, restaurant: { select: { name: true } } },
+    // The status change and its log row land together: no status without a trail.
+    const updated = await this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+      const row = await tx.order.update({
+        where: { id: order.id },
+        data: { status: next },
+        include: { items: true, restaurant: { select: { name: true } } },
+      });
+      await tx.orderStatusLog.create({ data: { orderId: order.id, status: next, actorUserId } });
+      return row;
     });
 
     this.prisma.afterCommit(() => this.events.publishStatus({
@@ -226,7 +231,7 @@ export class OrdersService {
     if (!(COURIER_TRANSITIONS[order.status] ?? []).includes(next)) {
       throw errors.badRequest('ORDER_STATUS_INVALID', `A courier cannot move an order from ${order.status} to ${next}`);
     }
-    return this.updateStatus(restaurantId, orderId, next);
+    return this.updateStatus(restaurantId, orderId, next, courierUserId);
   }
 
   async updateCourier(restaurantId: string, orderId: string, name: string | null, phone: string | null) {

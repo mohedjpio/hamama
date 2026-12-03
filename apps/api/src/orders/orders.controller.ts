@@ -80,7 +80,7 @@ export class OrdersController {
     @Body() dto: UpdateOrderStatusDto,
   ) {
     if (m.role === RestaurantRole.KITCHEN && !KITCHEN_TARGETS.includes(dto.status)) throw errors.forbiddenRole();
-    return this.orders.updateStatus(m.restaurantId, orderId, dto.status);
+    return this.orders.updateStatus(m.restaurantId, orderId, dto.status, m.userId);
   }
 
   @Patch(':orderId/courier-assignment')
