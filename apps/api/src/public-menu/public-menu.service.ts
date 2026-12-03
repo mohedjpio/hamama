@@ -5,6 +5,8 @@ import { PaymobService } from '../billing/paymob.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CacheService, PUBLIC_MENU_KEY, PUBLIC_MENU_TTL_MS } from '../cache/cache.service';
 import { errors } from '../common/errors';
+import { isOpenAt } from '../common/opening-hours';
+import type { OpeningHours } from '../common/opening-hours';
 
 /** Same rule as billing: only these statuses keep a restaurant online. */
 
@@ -25,12 +27,12 @@ export class PublicMenuService {
   async getBySlug(slug: string) {
     const key = PUBLIC_MENU_KEY(slug);
     const cached = await this.cache.get<unknown>(key);
-    if (cached) return { ...(cached as object), cache: 'hit' };
+    if (cached) return this.withOpenNow({ ...(cached as object), cache: 'hit' });
 
     // Bypass client: slug resolution happens before any tenant context exists.
     const restaurant = await this.adminDb.restaurant.findUnique({
       where: { slug },
-      select: { id: true, name: true, nameEn: true, nameFr: true, description: true, descriptionEn: true, descriptionFr: true, slug: true, currency: true, locale: true, settings: true,
+      select: { id: true, name: true, nameEn: true, nameFr: true, description: true, descriptionEn: true, descriptionFr: true, slug: true, currency: true, locale: true, timezone: true, settings: true,
         deliveryZones: { where: { isActive: true }, orderBy: [{ sortOrder: 'asc' as const }, { createdAt: 'asc' as const }], select: { id: true, name: true, fee: true, minOrder: true, etaMinutes: true } } },
     });
     if (!restaurant) throw errors.publicMenuNotFound();
@@ -87,6 +89,8 @@ export class PublicMenuService {
         phone: restaurant.settings?.phone ?? null,
         logoUrl: restaurant.settings?.logoUrl ?? null,
         prepMinutes: restaurant.settings?.prepMinutes ?? null,
+        openingHours: (restaurant.settings?.openingHours as OpeningHours | null) ?? null,
+        timezone: restaurant.timezone,
         // Online payment is offered at checkout only when Paymob is configured.
         onlinePayment: this.paymob.configured,
         deliveryZones: restaurant.deliveryZones.map((z) => ({
@@ -140,6 +144,17 @@ export class PublicMenuService {
     };
     });
     await this.cache.set(key, payload, PUBLIC_MENU_TTL_MS);
-    return { ...payload, cache: 'miss' };
+    return this.withOpenNow({ ...payload, cache: 'miss' });
+  }
+
+  /** openNow changes with the clock, so it is computed on every read from
+   *  the cached payload's hours+zone, never cached. The zone itself is an
+   *  internal detail and is stripped from the response. */
+  private withOpenNow<T extends object>(payload: T): T & { openNow: boolean } {
+    const restaurant = (payload as { restaurant?: { openingHours?: OpeningHours | null; timezone?: string } }).restaurant;
+    const hours = restaurant?.openingHours ?? null;
+    const tz = restaurant?.timezone ?? 'Africa/Cairo';
+    if (restaurant) delete restaurant.timezone;
+    return { ...payload, openNow: isOpenAt(hours, new Date(), tz) };
   }
 }

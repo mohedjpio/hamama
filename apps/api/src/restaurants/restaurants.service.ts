@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { RestaurantRole } from '@prisma/client';
+import { Prisma, RestaurantRole } from '@prisma/client';
 import { AdminPrismaService } from '../prisma/admin-prisma.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { SubscriptionsService } from '../billing/subscriptions.service';
@@ -90,12 +90,18 @@ export class RestaurantsService {
         phone: dto.phone,
         address: dto.address,
         logoUrl: dto.logoUrl,
+        ...(dto.openingHours !== undefined
+          ? { openingHours: dto.openingHours === null ? Prisma.DbNull : (dto.openingHours as Prisma.InputJsonValue) }
+          : {}),
       },
       update: {
         ...(dto.phone !== undefined ? { phone: dto.phone } : {}),
         ...(dto.address !== undefined ? { address: dto.address } : {}),
         ...(dto.logoUrl !== undefined ? { logoUrl: dto.logoUrl } : {}),
         ...(dto.prepMinutes !== undefined ? { prepMinutes: dto.prepMinutes } : {}),
+        ...(dto.openingHours !== undefined
+          ? { openingHours: dto.openingHours === null ? Prisma.DbNull : (dto.openingHours as Prisma.InputJsonValue) }
+          : {}),
       },
     });
     // A replaced/removed logo frees its quota and its stored file.

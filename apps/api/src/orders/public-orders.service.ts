@@ -6,6 +6,8 @@ import { AdminPrismaService } from '../prisma/admin-prisma.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { RateLimitService } from '../common/rate-limit/rate-limit.service';
 import { errors } from '../common/errors';
+import { isOpenAt } from '../common/opening-hours';
+import type { OpeningHours } from '../common/opening-hours';
 import { CreateOrderDto } from './dto/orders.dto';
 import { OrderEventsService } from './order-events.service';
 
@@ -41,7 +43,7 @@ export class PublicOrdersService {
   private async onlineRestaurant(slug: string) {
     const restaurant = await this.adminDb.restaurant.findUnique({
       where: { slug },
-      select: { id: true, currency: true },
+      select: { id: true, currency: true, timezone: true, settings: { select: { openingHours: true } } },
     });
     if (!restaurant) throw errors.publicMenuNotFound();
     const subscription = await this.adminDb.subscription.findFirst({
@@ -55,6 +57,10 @@ export class PublicOrdersService {
 
   async create(slug: string, dto: CreateOrderDto, ip: string) {
     const restaurant = await this.onlineRestaurant(slug);
+    // Tracking and payment retry stay available around the clock; only new
+    // orders respect the owner's opening hours.
+    const hours = (restaurant.settings?.openingHours as OpeningHours | null) ?? null;
+    if (!isOpenAt(hours, new Date(), restaurant.timezone)) throw errors.restaurantClosed();
     return this.prisma.withTenant(restaurant.id, async () => {
 
     // Abuse limits: a global per-IP flood cap, a per-restaurant burst limit,

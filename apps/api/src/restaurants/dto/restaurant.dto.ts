@@ -1,5 +1,17 @@
 import { Type } from 'class-transformer';
-import { IsIn, IsInt, IsOptional, IsString, IsTimeZone, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
+import { IsIn, IsInt, IsOptional, IsString, IsTimeZone, Matches, Max, MaxLength, Min, MinLength, Validate, ValidatorConstraint, ValidatorConstraintInterface } from 'class-validator';
+import { isValidOpeningHours } from '../../common/opening-hours';
+import type { OpeningHours } from '../../common/opening-hours';
+
+@ValidatorConstraint({ name: 'isOpeningHours', async: false })
+class IsOpeningHoursConstraint implements ValidatorConstraintInterface {
+  validate(value: unknown): boolean {
+    return isValidOpeningHours(value);
+  }
+  defaultMessage(): string {
+    return 'openingHours must map weekdays "0"-"6" (Sun-Sat) to at most 3 [open, close] HH:MM ranges; close earlier than open spans midnight; null clears';
+  }
+}
 
 export class CreateRestaurantDto {
   @IsString()
@@ -123,4 +135,9 @@ export class UpdateSettingsDto {
   @Min(0)
   @Max(360)
   prepMinutes?: number | null;
+
+  /** Weekly opening hours in the restaurant's timezone. Pass null to clear (always open). */
+  @IsOptional()
+  @Validate(IsOpeningHoursConstraint)
+  openingHours?: OpeningHours | null;
 }

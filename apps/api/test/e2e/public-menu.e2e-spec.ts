@@ -177,4 +177,50 @@ describe('Public menu, cache, QR, themes, uploads (e2e, real PostgreSQL)', () =>
       .set('Authorization', `Bearer ${(await registerAndLogin(t.http, 'owner2@p.com')).accessToken}`)
       .send({ orderedIds: [menuB.id] }).expect(404);
   });
+
+  describe('opening hours', () => {
+    const setHours = (id: string, auth: string, openingHours: unknown) =>
+      t.http.patch(`/api/v1/restaurants/${id}/settings`).set('Authorization', auth).send({ openingHours });
+    const EVERY_DAY: Record<string, [string, string][]> =
+      Object.fromEntries(['0', '1', '2', '3', '4', '5', '6'].map((d) => [d, [['00:00', '23:59']]]));
+
+    it('validates the shape', async () => {
+      const { rest, auth } = await publishMenuWithContent();
+      await setHours(rest.id, auth, { '7': [['10:00', '12:00']] }).expect(400); // weekday out of range
+      await setHours(rest.id, auth, { '1': [['25:00', '12:00']] }).expect(400); // bad time
+      await setHours(rest.id, auth, { '1': [['10:00', '10:00']] }).expect(400); // equal open/close
+      await setHours(rest.id, auth, { '1': [['10:00', '12:00']] }).expect(200);
+    });
+
+    it('openNow follows the hours on every read, and only new orders are gated', async () => {
+      const { rest, auth, product } = await publishMenuWithContent();
+      const menu = () => t.http.get(`/api/v1/public/menus/${rest.slug}`);
+      const order = () => t.http.post(`/api/v1/public/menus/${rest.slug}/orders`).send({
+        type: 'PICKUP', customerName: 'Cu', customerPhone: '01011110005', items: [{ productId: product.id, quantity: 1 }],
+      });
+
+      // Unset hours: always open (the behavior before opening hours existed).
+      expect((await menu().expect(200)).body.openNow).toBe(true);
+      const placed = await order().expect(201);
+
+      // All-day-every-day hours: open; the echo is in the payload.
+      await setHours(rest.id, auth, EVERY_DAY).expect(200);
+      const open = (await menu().expect(200)).body;
+      expect(open.openNow).toBe(true);
+      expect(open.restaurant.openingHours).toEqual(EVERY_DAY);
+      expect(open.restaurant.timezone).toBeUndefined(); // internal detail stays hidden
+
+      // Empty map: closed. New orders 403; tracking an existing order still works.
+      await setHours(rest.id, auth, {}).expect(200);
+      expect((await menu().expect(200)).body.openNow).toBe(false);
+      const blocked = await order().expect(403);
+      expect(blocked.body.code).toBe('RESTAURANT_CLOSED');
+      await t.http.get(`/api/v1/public/menus/${rest.slug}/orders/${placed.body.orderNumber}?phone=01011110005`).expect(200);
+
+      // null clears back to always open.
+      await setHours(rest.id, auth, null).expect(200);
+      expect((await menu().expect(200)).body.openNow).toBe(true);
+      await order().expect(201);
+    });
+  });
 });

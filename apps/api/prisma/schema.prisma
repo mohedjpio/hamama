@@ -200,6 +200,8 @@ model RestaurantSetting {
   logoUrl      String?
   socialLinks  Json?
   prepMinutes  Int?    // shown on the public menu; base estimate before delivery
+  /// { "0".."6" (Sun..Sat): [[open, close], ...] } HH:MM 24h in the restaurant's timezone; close <= open spans midnight. Null = always open.
+  openingHours Json?
   updatedAt    DateTime @updatedAt @db.Timestamptz
 }
 
