@@ -122,4 +122,14 @@ export class PublicOrdersController {
   ) {
     return this.publicOrders.retryPayment(slug.toLowerCase(), orderNumber, phone ?? '', ip ?? 'unknown');
   }
+
+  @Post(':orderNumber/cancel')
+  cancel(
+    @Param('slug') slug: string,
+    @Param('orderNumber', ParseIntPipe) orderNumber: number,
+    @Body('customerPhone') phone: string,
+    @Ip() ip: string,
+  ) {
+    return this.publicOrders.cancel(slug.toLowerCase(), orderNumber, phone ?? '', ip ?? 'unknown');
+  }
 }

@@ -280,6 +280,9 @@ export function OrderStatus({ slug, orderNumber, phone, lang, colors, onPaymentS
 }) {
   const [order, setOrder] = useState<OrderLookup | null>(null);
   const [loading, setLoading] = useState(false);
+  const [confirmingCancel, setConfirmingCancel] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelError, setCancelError] = useState('');
 
   const refresh = async () => {
     setLoading(true);
@@ -316,6 +319,31 @@ export function OrderStatus({ slug, orderNumber, phone, lang, colors, onPaymentS
   const payKey = order?.paymentStatus
     ? `order.pay${order.paymentStatus === 'UNPAID' ? 'Unpaid' : order.paymentStatus === 'PENDING' ? 'Pending' : order.paymentStatus === 'PAID' ? 'Paid' : 'Failed'}`
     : null;
+
+  const cancel = async () => {
+    setCancelling(true);
+    setCancelError('');
+    try {
+      const res = await fetch(`${API_URL}/public/menus/${slug}/orders/${orderNumber}/cancel`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ customerPhone: phone }),
+      });
+      if (!res.ok) {
+        let code = '';
+        try { code = (await res.json())?.code ?? ''; } catch { /* ignore */ }
+        if (code === 'ORDER_NOT_CANCELLABLE') setCancelError(t(lang, 'order.cancelStarted'));
+        else if (code === 'ORDER_ALREADY_PAID' || code === 'ORDER_PAYMENT_PENDING') setCancelError(t(lang, 'order.cancelContact'));
+        else setCancelError(t(lang, 'order.cancelFailed'));
+      }
+    } catch {
+      setCancelError(t(lang, 'order.cancelFailed'));
+    } finally {
+      setCancelling(false);
+      setConfirmingCancel(false);
+      void refresh();
+    }
+  };
 
   return (
     <div style={{ marginTop: '0.9rem' }}>
@@ -388,6 +416,34 @@ export function OrderStatus({ slug, orderNumber, phone, lang, colors, onPaymentS
           </div>
         </div>
       )}
+      {status === 'NEW' && order?.paymentStatus !== 'PAID' && order?.paymentStatus !== 'PENDING' && !confirmingCancel && (
+        <button type="button" onClick={() => { setConfirmingCancel(true); setCancelError(''); }} style={{
+          display: 'block', margin: '0.7rem auto 0', background: 'none', border: 'none',
+          color: '#c0392b', fontWeight: 700, fontSize: '0.85rem', cursor: 'pointer', textDecoration: 'underline',
+        }}>
+          {t(lang, 'order.cancelOrder')}
+        </button>
+      )}
+      {confirmingCancel && status === 'NEW' && (
+        <div style={{ marginTop: '0.7rem', padding: '0.6rem', borderRadius: 10, border: '1.5px solid #c0392b55' }}>
+          <p style={{ margin: 0, fontSize: '0.85rem', fontWeight: 700 }}>{t(lang, 'order.cancelConfirm')}</p>
+          <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.5rem', justifyContent: 'center' }}>
+            <button type="button" onClick={cancel} disabled={cancelling} style={{
+              background: '#c0392b', color: '#fff', border: 'none', borderRadius: 8,
+              padding: '0.4rem 0.9rem', fontWeight: 800, fontSize: '0.82rem', cursor: 'pointer',
+            }}>
+              {cancelling ? '…' : t(lang, 'order.cancelYes')}
+            </button>
+            <button type="button" onClick={() => setConfirmingCancel(false)} disabled={cancelling} style={{
+              background: 'none', border: `1.5px solid ${colors.fg}44`, color: 'inherit', borderRadius: 8,
+              padding: '0.4rem 0.9rem', fontWeight: 700, fontSize: '0.82rem', cursor: 'pointer',
+            }}>
+              {t(lang, 'order.cancelNo')}
+            </button>
+          </div>
+        </div>
+      )}
+      {cancelError && <p role="alert" style={{ margin: '0.5rem 0 0', fontSize: '0.8rem', color: '#c0392b', fontWeight: 700 }}>{cancelError}</p>}
       <button type="button" onClick={refresh} disabled={loading} style={{
         display: 'block', margin: '0.6rem auto 0', background: 'none', border: `1.5px solid ${colors.accent}`,
         color: colors.accent, borderRadius: 9, padding: '0.4rem 1rem', cursor: 'pointer', fontWeight: 700,

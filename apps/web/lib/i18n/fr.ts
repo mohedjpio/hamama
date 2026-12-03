@@ -226,6 +226,8 @@ export default {
     placedTitle: 'Commande reçue', placedBody: 'Le restaurant a reçu votre commande, numéro', placedHint: 'Votre numéro de commande reste en haut — touchez-le pour suivre son état.',
     refreshStatus: "Actualiser l'état", dismiss: 'Masquer',
     orderAgain: 'Commander à nouveau', reorderPartial: "Certains articles ne sont plus disponibles — nous avons ajouté ce qui l'est à votre panier", reorderNone: "Ces articles ne sont plus disponibles pour le moment",
+    cancelOrder: 'Annuler la commande', cancelConfirm: 'Voulez-vous vraiment annuler cette commande ?', cancelYes: 'Oui, annuler', cancelNo: 'Retour',
+    cancelStarted: "Le restaurant a déjà commencé votre commande — appelez-le pour annuler", cancelContact: "Cette commande ne peut pas être annulée en ligne — contactez le restaurant", cancelFailed: "Annulation impossible — réessayez ou contactez le restaurant",
     status: { NEW: 'Envoyée — en attente du restaurant', CONFIRMED: 'Confirmée par le restaurant', PREPARING: 'En préparation', READY: 'Prête', OUT_FOR_DELIVERY: 'En route vers vous', COMPLETED: 'Livrée', CANCELLED: 'Annulée' },
     tracking: 'Suivi de commande', courierTitle: 'Livreur en route', callCourier: 'Appeler le livreur', whatsappCourier: 'WhatsApp',
   },

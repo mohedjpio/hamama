@@ -228,5 +228,28 @@ test.describe('customer ordering (real browser + real API + real DB)', () => {
     // and nothing new was added, so the cart drawer stays closed
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });
+
+  test('customer cancels a fresh unpaid order from the chip', async ({ page }) => {
+    // place a small cash order for the tea
+    await page.goto(`/m/${slug}`);
+    await page.locator('article', { hasText: 'شاي' }).first().locator('button[aria-label="add to cart"]').click();
+    const drawer = page.getByRole('dialog');
+    await drawer.locator('button', { hasText: 'إتمام الطلب' }).click();
+    await drawer.locator('input').first().fill('ليلى زبونة');
+    await drawer.locator('input[dir=ltr]').fill('01077788899');
+    await drawer.locator('textarea').first().fill('٢٢ شارع الحرية، محطة الرمل');
+    await drawer.locator('button', { hasText: 'أكّد الطلب' }).click();
+    await expect(drawer.getByText('تم استلام طلبك')).toBeVisible({ timeout: 10000 });
+
+    // open the pinned chip and cancel with the inline confirm
+    await page.goto(`/m/${slug}`);
+    await page.locator('button', { hasText: '#3' }).click();
+    await page.locator('button', { hasText: 'إلغاء الطلب' }).click();
+    await expect(page.getByText('متأكد إنك عايز تلغي الطلب؟')).toBeVisible();
+    await page.locator('button', { hasText: 'أيوه، الغي الطلب' }).click();
+    await expect(page.getByText('ملغي')).toBeVisible({ timeout: 10000 });
+    // cancelled is terminal: the cancel affordance is gone
+    await expect(page.locator('button', { hasText: 'إلغاء الطلب' })).toHaveCount(0);
+  });
 });
 

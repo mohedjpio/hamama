@@ -226,6 +226,8 @@ export default {
     placedTitle: 'تم استلام طلبك', placedBody: 'المطعم استلم طلبك ورقمه', placedHint: 'هتلاقي رقم طلبك فوق — اضغط عليه أي وقت لمتابعة حالته.',
     refreshStatus: 'تحديث الحالة', dismiss: 'إخفاء',
     orderAgain: 'اطلب تاني', reorderPartial: 'بعض الأصناف مش متاحة دلوقتي — ضفنا الموجود للسلة', reorderNone: 'الأصناف دي مش متاحة دلوقتي',
+    cancelOrder: 'إلغاء الطلب', cancelConfirm: 'متأكد إنك عايز تلغي الطلب؟', cancelYes: 'أيوه، الغي الطلب', cancelNo: 'رجوع',
+    cancelStarted: 'المطعم بدأ في طلبك خلاص — للإلغاء كلم المطعم', cancelContact: 'مش ممكن الإلغاء أونلاين — كلم المطعم', cancelFailed: 'الإلغاء ما تمش — جرب تاني أو كلم المطعم',
     status: { NEW: 'اتبعت — بانتظار تأكيد المطعم', CONFIRMED: 'المطعم أكّد طلبك', PREPARING: 'طلبك بيتحضّر', READY: 'طلبك جاهز', OUT_FOR_DELIVERY: 'طلبك في الطريق إليك', COMPLETED: 'تم التسليم', CANCELLED: 'ملغي' },
     tracking: 'متابعة الطلب', courierTitle: 'المندوب في الطريق', callCourier: 'اتصل بالمندوب', whatsappCourier: 'واتساب',
   },

@@ -348,4 +348,45 @@ export class PublicOrdersService {
     );
     return { paymentUrl: intention.checkoutUrl, paymentStatus: 'PENDING' };
   }
+
+  /**
+   * Customer self-cancel. Only while the restaurant has not accepted the
+   * order yet (status NEW) and before any money moved: UNPAID cash orders,
+   * or online orders whose payment was never started. A PENDING intention
+   * is refused — the checkout may still complete — and anything PAID needs
+   * the restaurant (refund implications). Phone check matches lookup(): no
+   * existence oracle.
+   */
+  async cancel(slug: string, orderNumber: number, phoneRaw: string, ip: string) {
+    const allowed = await this.rateLimit.allow(`order-cancel:${ip}`, 10, 60 * 1000);
+    if (!allowed) throw errors.tooMany();
+
+    const restaurant = await this.onlineRestaurant(slug);
+    const phone = normalizePhone(phoneRaw);
+    const order = await this.prisma.withTenant(restaurant.id, () =>
+      this.prisma.client.order.findFirst({
+        where: { restaurantId: restaurant.id, orderNumber, customerPhone: phone },
+        select: { id: true, orderNumber: true, status: true, type: true, paymentStatus: true },
+      }),
+    );
+    if (!order) throw errors.orderNotFound();
+    if (order.status !== 'NEW') {
+      throw errors.badRequest('ORDER_NOT_CANCELLABLE', 'The restaurant already started working on this order');
+    }
+    if (order.paymentStatus === 'PAID') {
+      throw errors.badRequest('ORDER_ALREADY_PAID', 'This order is already paid; contact the restaurant');
+    }
+    if (order.paymentStatus === 'PENDING') {
+      throw errors.badRequest('ORDER_PAYMENT_PENDING', 'A payment attempt is in progress for this order');
+    }
+    await this.prisma.withTenant(restaurant.id, () =>
+      this.prisma.client.order.update({ where: { id: order.id }, data: { status: 'CANCELLED' } }),
+    );
+    this.prisma.afterCommit(() =>
+      this.orderEvents.publishStatus({
+        restaurantId: restaurant.id, orderId: order.id, orderNumber: order.orderNumber, status: 'CANCELLED', type: order.type,
+      }),
+    );
+    return { orderNumber: order.orderNumber, status: 'CANCELLED' };
+  }
 }
