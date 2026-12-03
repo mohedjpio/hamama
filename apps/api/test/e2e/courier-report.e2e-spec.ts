@@ -94,6 +94,8 @@ describe('Courier report (e2e)', () => {
     // on the road: 20, 85 and 35
     expect(first.timings.onTheRoad).toEqual({ average: 46.7, slowest: 85 });
     expect(first.orders.length).toBe(4);
+    // 30 + 90 + 40 minutes from assignment to the door
+    expect(first.activeMinutes).toBe(160);
 
     const second = body.couriers.find((c: { userId: string }) => c.userId === c2.userId);
     expect(second.delivered).toBe(1);

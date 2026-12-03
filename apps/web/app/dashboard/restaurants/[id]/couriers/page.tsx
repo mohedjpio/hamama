@@ -20,7 +20,7 @@ interface CourierSummary {
     paidOnline: { count: number; amount: number };
   };
   timings: Record<'assignToPickup' | 'onTheRoad' | 'readyToDelivered', { average: number | null; slowest: number | null }>;
-  delayed: number; delayLimitMinutes: number; ordersPerActiveHour: number | null;
+  delayed: number; delayLimitMinutes: number; activeMinutes: number; ordersPerActiveHour: number | null;
   cancelledAfterAssignment: number;
   chat: { sent: number; medianReplyMinutes: number | null };
   orders: Row[];
@@ -81,7 +81,7 @@ export default function CouriersPage() {
         </div>
         <label className="team-field" style={{ maxWidth: 200 }}>
           {t('couriers.day')}
-          <input type="date" value={date} max={data ? todayIn(data.timezone) : undefined}
+          <input type="date" dir="ltr" value={date} max={data ? todayIn(data.timezone) : undefined}
             onChange={(e) => setDate(e.target.value)} />
         </label>
       </div>
@@ -155,7 +155,9 @@ export default function CouriersPage() {
                     <div style={{ fontWeight: 800, color: c.delayed > 0 ? '#b45309' : undefined }}>
                       {c.delayed} <span className="muted small">/ {c.delayLimitMinutes} {t('couriers.min')}</span>
                     </div>
-                    <div className="muted small">{t('couriers.ordersPerHour')}: {c.ordersPerActiveHour ?? t('couriers.notMeasured')}</div>
+                    <div className="muted small">
+                      {t('couriers.ordersPerHour')}: {c.activeMinutes >= 10 ? (c.ordersPerActiveHour ?? t('couriers.notMeasured')) : t('couriers.notMeasured')}
+                    </div>
                     <p className="muted small" style={{ margin: '0.2rem 0 0' }}>{t('couriers.ordersPerHourHint')}</p>
                   </div>
                   <div>

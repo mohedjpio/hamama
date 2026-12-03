@@ -150,6 +150,9 @@ export class CourierReportService {
         delayLimitMinutes: delayLimit,
         // An estimate, not a shift log: delivered orders over the time he spent
         // on them, so it reads high when he overlaps two deliveries.
+        // Minutes he was actually on the road; the page hides the rate below
+        // ten minutes of it, where the number is noise rather than a measure.
+        activeMinutes: Math.round(activeMinutes.reduce((a, b) => a + b, 0)),
         ordersPerActiveHour: activeHours > 0 ? Math.round((delivered.length / activeHours) * 10) / 10 : null,
         cancelledAfterAssignment: rows.filter((r) => r.status === 'CANCELLED').length,
         chat: { sent: mine.reduce((n, o) => n + o.chatMessages.filter((c) => c.side === 'COURIER' && !c.hiddenAt).length, 0), medianReplyMinutes: median(replies) },
