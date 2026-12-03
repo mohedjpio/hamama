@@ -122,7 +122,8 @@ function Thumb({ p, ctx, size }: { p: Product; ctx: Ctx; size: number }) {
   if (!img) return <LetterTile name={pName(p, ctx.lang)} ctx={ctx} style={{ width: size, height: size, borderRadius: Math.min(12, size / 5) }} />;
   return (
     <ZoomableImage src={img} alt={p.images[0].altText ?? pName(p, ctx.lang)} width={size} height={size}
-      style={{ borderRadius: Math.min(12, size / 5), objectFit: 'cover', flexShrink: 0 }} />
+      style={{ borderRadius: Math.min(12, size / 5), objectFit: 'cover', flexShrink: 0 }}
+      fallback={<LetterTile name={pName(p, ctx.lang)} ctx={ctx} style={{ width: size, height: size, borderRadius: Math.min(12, size / 5) }} />} />
   );
 }
 
@@ -173,7 +174,8 @@ function GridItem({ p, ctx }: { p: Product; ctx: Ctx }) {
   return (
     <article style={{ ...surfaceStyle(ctx), overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
       {img
-        ? <ZoomableImage src={img} alt={p.images[0].altText ?? pName(p, ctx.lang)} style={{ width: '100%', aspectRatio: '4/3', objectFit: 'cover' }} />
+        ? <ZoomableImage src={img} alt={p.images[0].altText ?? pName(p, ctx.lang)} style={{ width: '100%', aspectRatio: '4/3', objectFit: 'cover' }}
+            fallback={<LetterTile name={pName(p, ctx.lang)} ctx={ctx} style={{ width: '100%', aspectRatio: '4/3' }} />} />
         : <LetterTile name={pName(p, ctx.lang)} ctx={ctx} style={{ width: '100%', aspectRatio: '4/3' }} />}
       <div style={{ padding: '0.8rem' }}>
         <h3 style={{ fontSize: '0.95rem', fontWeight: ctx.tpl.nameWeight }}>{pName(p, ctx.lang)}</h3>
@@ -204,7 +206,8 @@ function HeroItem({ p, ctx }: { p: Product; ctx: Ctx }) {
   return (
     <article style={{ ...surfaceStyle(ctx), overflow: 'hidden' }}>
       {img
-        ? <ZoomableImage src={img} alt={p.images[0].altText ?? pName(p, ctx.lang)} style={{ width: '100%', aspectRatio: '16/9', objectFit: 'cover' }} />
+        ? <ZoomableImage src={img} alt={p.images[0].altText ?? pName(p, ctx.lang)} style={{ width: '100%', aspectRatio: '16/9', objectFit: 'cover' }}
+            fallback={<LetterTile name={pName(p, ctx.lang)} ctx={ctx} style={{ width: '100%', aspectRatio: '16/9', fontSize: '2.4rem' }} />} />
         : <LetterTile name={pName(p, ctx.lang)} ctx={ctx} style={{ width: '100%', aspectRatio: '16/9', fontSize: '2.4rem' }} />}
       <div style={{ padding: '1rem' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.6rem', alignItems: 'baseline' }}>

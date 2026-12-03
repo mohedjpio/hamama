@@ -1,4 +1,6 @@
 import { test, expect, Page } from '@playwright/test';
+import fs from 'node:fs';
+import path from 'node:path';
 
 const API = 'http://localhost:3001/api/v1';
 
@@ -13,6 +15,11 @@ test.describe('customer ordering (real browser + real API + real DB)', () => {
   let restaurantId = '';
 
   test.beforeAll(async ({ request }) => {
+    // The pizza image URL must resolve: drop a tiny real png where the API serves /uploads.
+    const uploadsDir = path.resolve(__dirname, '../../api/uploads');
+    fs.mkdirSync(uploadsDir, { recursive: true });
+    fs.writeFileSync(path.join(uploadsDir, 'e2e-pizza.png'), Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64'));
     await request.post(`${API}/auth/register`, { data: { email, password: 'password123', name: 'PW Orders' } });
     const login = await (await request.post(`${API}/auth/login`, { data: { email, password: 'password123' } })).json();
     const headers = { authorization: `Bearer ${login.accessToken}` };

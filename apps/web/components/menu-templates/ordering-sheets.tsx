@@ -66,6 +66,7 @@ export function OptionsModal({ p, lang, currency, colors, onClose, onAdd }: {
   const totalPrice = unit * qty;
   useEffect(() => { setSelKey((k) => k + 1); }, [totalPrice]);
   const heroImg = mediaUrl(p.images[0]?.url);
+  const [heroBroken, setHeroBroken] = useState(false);
   // Deterministic per-variant tint: the reference recording's glow re-tints
   // with the selection (green for lime, red for cola). Modifier-only
   // products keep the template accent.
@@ -91,11 +92,12 @@ export function OptionsModal({ p, lang, currency, colors, onClose, onAdd }: {
           <button type="button" onClick={onClose} aria-label="close" style={{ background: 'none', border: 'none', fontSize: '1.3rem', cursor: 'pointer', color: colors.fg }}>✕</button>
         </div>
 
-        {heroImg && (
+        {heroImg && !heroBroken && (
           <div className="ob-hero">
             <div key={selKey} className="ob-glow" aria-hidden
               style={{ background: `radial-gradient(circle, ${glowColor} 0%, transparent 70%)` }} />
-            <img src={heroImg} alt={p.images[0].altText ?? name(p)} />
+            <img src={heroImg} alt={p.images[0].altText ?? name(p)} onError={() => setHeroBroken(true)}
+              ref={(el) => { if (el && el.complete && el.naturalWidth === 0) setHeroBroken(true); }} />
           </div>
         )}
 
