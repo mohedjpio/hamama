@@ -119,9 +119,9 @@ export class OrderChatService {
   }
 
   /**
-   * The courier's name always. His phone only when he opted in (default off),
-   * and only if the order carries one: couriers have no phone field of their
-   * own yet, so the number is the one recorded on the order.
+   * The courier's name always. His phone only when he turned sharing on
+   * (default off). Falls back to the number the restaurant typed on the order
+   * for couriers who have not filled their own in yet.
    */
   private async courierForCustomer(
     restaurantId: string, courierUserId: string | null, name: string | null, orderPhone: string | null,
@@ -129,9 +129,9 @@ export class OrderChatService {
     if (!courierUserId) return null;
     const member = await this.prisma.client.restaurantMember.findUnique({
       where: { restaurantId_userId: { restaurantId, userId: courierUserId } },
-      select: { sharePhone: true },
+      select: { sharePhone: true, phone: true },
     });
-    return { name, phone: member?.sharePhone ? orderPhone : null };
+    return { name, phone: member?.sharePhone ? (member.phone ?? orderPhone) : null };
   }
 
   /** Staff side: read the thread and write in it while the order is open. */

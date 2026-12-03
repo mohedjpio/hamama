@@ -317,6 +317,7 @@ export default {
     min: 'min', notMeasured: 'not measured', failed: 'Could not load the courier report.',
   },
   courier: {
+    myPhone: 'My phone', myPhoneHint: 'The customer sees your number in the chat only if you turn this on. Off by default.', phonePlaceholder: '01xxxxxxxxx', sharePhone: 'Show my number to the customer', savePhone: 'Save', phoneSaved: 'Saved. With the switch on, the customer sees your number in the chat.', phoneInvalid: 'That number does not look right.',
     nav: 'Deliveries',
     title: 'My deliveries', lead: 'Only the orders assigned to you.',
     active: 'To work on', waiting: 'Waiting for the kitchen', done: 'Finished',

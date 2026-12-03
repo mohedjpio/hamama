@@ -317,6 +317,7 @@ export default {
     min: 'min', notMeasured: 'non mesuré', failed: 'Impossible de charger le rapport des livreurs.',
   },
   courier: {
+    myPhone: 'Mon numéro', myPhoneHint: 'Le client voit votre numéro dans la discussion seulement si vous activez cette option. Désactivée par défaut.', phonePlaceholder: '01xxxxxxxxx', sharePhone: 'Montrer mon numéro au client', savePhone: 'Enregistrer', phoneSaved: 'Enregistré. Avec l’option active, le client voit votre numéro dans la discussion.', phoneInvalid: 'Ce numéro ne semble pas valide.',
     nav: 'Livraisons',
     title: 'Mes livraisons', lead: 'Uniquement les commandes qui vous sont assignées.',
     active: 'À traiter', waiting: 'En attente de la cuisine', done: 'Terminées',

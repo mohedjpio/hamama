@@ -1,7 +1,7 @@
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize, ArrayMinSize, IsArray, IsEnum, IsIn, IsInt, IsOptional,
-  IsBoolean, IsString, IsUUID, Length, Matches, Max, Min, ValidateNested,
+  IsBoolean, IsString, IsUUID, Length, Matches, Max, MaxLength, Min, ValidateNested,
 } from 'class-validator';
 import { OrderStatus, OrderType } from '@prisma/client';
 
@@ -123,6 +123,23 @@ export class CourierStatusDto {
   @IsOptional()
   @IsIn(['CASH', 'CARD', 'INSTAPAY', 'EWALLET'])
   collectedMethod?: 'CASH' | 'CARD' | 'INSTAPAY' | 'EWALLET';
+}
+
+/**
+ * The courier's own contact details. He is the only one who may set them: the
+ * restaurant cannot publish his number for him.
+ */
+export class CourierProfileDto {
+  /** Digits, spaces, dashes and a leading +. Empty clears it. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  @Matches(/^\+?[0-9][0-9\s-]{6,18}$|^$/, { message: 'phone must be a phone number' })
+  phone?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  sharePhone?: boolean;
 }
 
 /** One chat message. Text only, 500 characters; links are stripped to text. */

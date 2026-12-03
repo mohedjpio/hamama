@@ -74,6 +74,11 @@ export function OrderChat({ path, authToken, onClose }: {
         <strong style={{ fontSize: '0.85rem' }}>💬 {t('chat.title')}</strong>
         <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
           {thread?.courier?.name && <span className="muted small">{thread.courier.name}</span>}
+          {/* Only when he turned sharing on: his own number, tappable on a phone. */}
+          {thread?.courier?.phone && (
+            <a href={`tel:${thread.courier.phone.replace(/[^0-9+]/g, '')}`} dir="ltr" className="muted small"
+              style={{ textDecoration: 'none' }}>{thread.courier.phone}</a>
+          )}
           {onClose && <button type="button" className="btn btn-ghost" style={{ padding: '0.15rem 0.5rem' }} onClick={onClose}>{t('chat.close')}</button>}
         </div>
       </div>

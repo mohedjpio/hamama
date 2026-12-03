@@ -317,6 +317,7 @@ export default {
     min: 'دقيقة', notMeasured: 'مش متقاس', failed: 'معرفناش نحمّل تقرير المندوبين.',
   },
   courier: {
+    myPhone: 'رقمي', myPhoneHint: 'العميل يشوف رقمك في المحادثة بس لو فعّلت الخيار. مقفول افتراضيًا.', phonePlaceholder: '01xxxxxxxxx', sharePhone: 'أظهر رقمي للعميل', savePhone: 'حفظ', phoneSaved: 'اتحفظ. لو الخيار مفعّل، العميل هيشوف رقمك في المحادثة.', phoneInvalid: 'الرقم مش صحيح.',
     nav: 'التوصيلات',
     title: 'توصيلاتي', lead: 'الطلبات المسلّمة لك بس.',
     active: 'شغال عليها', waiting: 'مستنية المطبخ', done: 'خلصت',

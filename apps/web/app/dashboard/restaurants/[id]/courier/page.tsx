@@ -42,6 +42,10 @@ export default function CourierPage() {
   const [busy, setBusy] = useState('');
   const [chatFor, setChatFor] = useState<string | null>(null);
   const [error, setError] = useState('');
+  // His own number and whether the customer may see it. Off by default.
+  const [profile, setProfile] = useState({ phone: '', sharePhone: false });
+  const [profileMsg, setProfileMsg] = useState('');
+  const [savingProfile, setSavingProfile] = useState(false);
   const token = () => localStorage.getItem('accessToken') ?? '';
 
   const load = useCallback(async () => {
@@ -54,6 +58,33 @@ export default function CourierPage() {
   }, [restaurantId, router, t]);
 
   useEffect(() => { void load(); }, [load]);
+
+  useEffect(() => {
+    void (async () => {
+      try {
+        const p = await apiFetch<{ phone: string | null; sharePhone: boolean }>(
+          `/restaurants/${restaurantId}/courier/profile`, { token: token() });
+        setProfile({ phone: p.phone ?? '', sharePhone: p.sharePhone });
+      } catch { /* the card just stays empty */ }
+    })();
+  }, [restaurantId]);
+
+  async function saveProfile() {
+    setSavingProfile(true);
+    setProfileMsg('');
+    try {
+      const p = await apiFetch<{ phone: string | null; sharePhone: boolean }>(
+        `/restaurants/${restaurantId}/courier/profile`,
+        { method: 'PATCH', token: token(), body: JSON.stringify({ phone: profile.phone.trim(), sharePhone: profile.sharePhone }) });
+      setProfile({ phone: p.phone ?? '', sharePhone: p.sharePhone });
+      setProfileMsg(t('courier.phoneSaved'));
+    } catch {
+      setProfileMsg(t('courier.phoneInvalid'));
+    } finally {
+      setSavingProfile(false);
+    }
+  }
+
   // A courier keeps this page open on his phone: a slow poll is enough, and it
   // stops while the tab is in the background.
   useEffect(() => {
@@ -166,6 +197,27 @@ export default function CourierPage() {
       <h1 className="team-title">{t('courier.title')}</h1>
       <p className="muted">{t('courier.lead')}</p>
       {error && <p className="alert-error" role="alert">{error}</p>}
+
+      <section className="card" style={{ marginTop: '1rem' }}>
+        <strong style={{ fontSize: '0.95rem' }}>{t('courier.myPhone')}</strong>
+        <p className="muted small" style={{ margin: '0.25rem 0 0.6rem' }}>{t('courier.myPhoneHint')}</p>
+        <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'center', flexWrap: 'wrap' }}>
+          <input value={profile.phone} dir="ltr" inputMode="tel" placeholder={t('courier.phonePlaceholder')}
+            onChange={(e) => setProfile({ ...profile, phone: e.target.value })}
+            className="input" style={{ maxWidth: 190, padding: '0.4rem 0.6rem', fontSize: '0.9rem' }}
+            aria-label={t('courier.myPhone')} />
+          <label className="small" style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+            <input type="checkbox" checked={profile.sharePhone}
+              onChange={(e) => setProfile({ ...profile, sharePhone: e.target.checked })} />
+            {t('courier.sharePhone')}
+          </label>
+          <button type="button" className="btn btn-primary" disabled={savingProfile}
+            onClick={() => void saveProfile()} style={{ padding: '0.4rem 0.9rem' }}>
+            {savingProfile ? '…' : t('courier.savePhone')}
+          </button>
+          {profileMsg && <span className="muted small">{profileMsg}</span>}
+        </div>
+      </section>
 
       <section style={{ marginTop: '1.2rem' }}>
         <h2 style={{ fontSize: '1rem' }}>{t('courier.active')}</h2>

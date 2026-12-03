@@ -8,7 +8,7 @@ import { KITCHEN_TARGETS, kitchenStatusEvent } from './orders.service';
 import { OrdersService } from './orders.service';
 import { PublicOrdersService } from './public-orders.service';
 import {
-  AssignCourierDto, ChatMessageDto, ChatMuteDto, CourierStatusDto, CreateOrderDto, ListOrdersQueryDto,
+  AssignCourierDto, ChatMessageDto, ChatMuteDto, CourierProfileDto, CourierStatusDto, CreateOrderDto, ListOrdersQueryDto,
   UpdateCourierDto, UpdateOrderStatusDto,
 } from './dto/orders.dto';
 import { RestaurantGuard } from '../common/guards/restaurant.guard';
@@ -206,6 +206,25 @@ export class CourierSelfController {
   @RestaurantRoles(RestaurantRole.COURIER)
   board(@CurrentMembership() m: MembershipInfo) {
     return this.orders.courierBoard(m.restaurantId, m.userId);
+  }
+
+  @Get('profile')
+  @RestaurantRoles(RestaurantRole.COURIER)
+  profile(@CurrentMembership() m: MembershipInfo) {
+    if (m.role !== RestaurantRole.COURIER) throw errors.forbiddenRole();
+    return this.orders.courierProfile(m.restaurantId, m.userId);
+  }
+
+  /**
+   * Only he can set these, including whether the customer sees his number.
+   * The role check is exact: an owner is not a courier, so he cannot fill in
+   * someone else's number, or his own, through this door.
+   */
+  @Patch('profile')
+  @RestaurantRoles(RestaurantRole.COURIER)
+  updateProfile(@CurrentMembership() m: MembershipInfo, @Body() dto: CourierProfileDto) {
+    if (m.role !== RestaurantRole.COURIER) throw errors.forbiddenRole();
+    return this.orders.courierUpdateProfile(m.restaurantId, m.userId, dto);
   }
 
   /** The same order thread, from the courier's side. */

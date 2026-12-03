@@ -133,4 +133,51 @@ describe('Order chat (e2e)', () => {
       .set('Authorization', bearer(owner)).send({ text: 'thanks' }).expect(400);
     expect(closed.body.code).toBe('CHAT_CLOSED');
   });
+
+  it('shows the customer the courier number only after he turns sharing on himself', async () => {
+    const { owner, rest, cashier, c1, c2 } = await setup();
+    const o = await order(rest.id, 1, { courierUserId: c1.userId });
+    const token = (await t.prisma.order.findUniqueOrThrow({ where: { id: o.id } })).chatToken!;
+
+    // nothing set yet: the thread has his name and no number
+    const before = await t.http.get(`/api/v1/public/order-chat/${token}`).expect(200);
+    expect(before.body.courier.phone).toBeNull();
+
+    // he saves his own number but keeps sharing off
+    const saved = await t.http.patch(`/api/v1/restaurants/${rest.id}/courier/profile`)
+      .set('Authorization', bearer(c1)).send({ phone: '01005556677' }).expect(200);
+    expect(saved.body).toEqual({ phone: '01005556677', sharePhone: false });
+    expect((await t.http.get(`/api/v1/public/order-chat/${token}`).expect(200)).body.courier.phone).toBeNull();
+
+    // he turns sharing on: the customer now gets his own number
+    await t.http.patch(`/api/v1/restaurants/${rest.id}/courier/profile`)
+      .set('Authorization', bearer(c1)).send({ sharePhone: true }).expect(200);
+    const shared = await t.http.get(`/api/v1/public/order-chat/${token}`).expect(200);
+    expect(shared.body.courier.phone).toBe('01005556677');
+
+    // turning it back off hides it again
+    await t.http.patch(`/api/v1/restaurants/${rest.id}/courier/profile`)
+      .set('Authorization', bearer(c1)).send({ sharePhone: false }).expect(200);
+    expect((await t.http.get(`/api/v1/public/order-chat/${token}`).expect(200)).body.courier.phone).toBeNull();
+
+    // the owner and the cashier are not couriers: this door is shut to them
+    for (const who of [owner, cashier]) {
+      const r = await t.http.patch(`/api/v1/restaurants/${rest.id}/courier/profile`)
+        .set('Authorization', bearer(who)).send({ phone: '01000000000', sharePhone: true });
+      expect(r.status).toBe(403);
+    }
+    // another courier writes only his own row
+    await t.http.patch(`/api/v1/restaurants/${rest.id}/courier/profile`)
+      .set('Authorization', bearer(c2)).send({ phone: '01007778888', sharePhone: true }).expect(200);
+    const still = await t.http.get(`/api/v1/restaurants/${rest.id}/courier/profile`)
+      .set('Authorization', bearer(c1)).expect(200);
+    expect(still.body).toEqual({ phone: '01005556677', sharePhone: false });
+
+    // a malformed number is refused, and an empty one clears the field
+    await t.http.patch(`/api/v1/restaurants/${rest.id}/courier/profile`)
+      .set('Authorization', bearer(c1)).send({ phone: 'abc' }).expect(400);
+    const cleared = await t.http.patch(`/api/v1/restaurants/${rest.id}/courier/profile`)
+      .set('Authorization', bearer(c1)).send({ phone: '' }).expect(200);
+    expect(cleared.body.phone).toBeNull();
+  });
 });

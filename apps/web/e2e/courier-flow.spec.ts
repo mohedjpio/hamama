@@ -91,6 +91,12 @@ test('the whole courier flow: assign, deliver, collect, chat, report', async ({ 
   await expect(card).toBeVisible({ timeout: 15000 });
   await expect(card.locator('text=01099887766')).toBeVisible();
   await expect(card.locator('text=المطلوب تحصيله')).toBeVisible();
+  // he fills in his own number and turns sharing on for the customer
+  await cp.locator('input[aria-label="رقمي"]').fill('01005556677');
+  await cp.locator('input[type="checkbox"]').check();
+  await cp.locator('button:has-text("حفظ")').click();
+  await expect(cp.locator('text=اتحفظ')).toBeVisible({ timeout: 10000 });
+  await cp.waitForTimeout(800);
   await cp.waitForTimeout(800);
   await card.locator('button:has-text("ابدأ التوصيل")').click();
   await expect(card.locator('text=في الطريق')).toBeVisible({ timeout: 15000 });
@@ -105,6 +111,8 @@ test('the whole courier flow: assign, deliver, collect, chat, report', async ({ 
   /* 4. the customer answers from the tracking screen */
   const chatBox = customer.locator('.order-chat').first();
   await expect(chatBox.locator('text=خمس دقايق')).toBeVisible({ timeout: 20000 });
+  // the number he chose to share is on the customer's thread
+  await expect(chatBox.locator('text=01005556677')).toBeVisible({ timeout: 15000 });
   await chatBox.scrollIntoViewIfNeeded();
   await customer.waitForTimeout(2000);
   await chatBox.locator('input[placeholder="اكتب رسالة"]').fill('تمام، الدور الثالث والجرس مش شغال');

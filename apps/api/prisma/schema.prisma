@@ -172,6 +172,8 @@ model RestaurantMember {
   role         RestaurantRole
   /// A courier may let the customer see his phone in the order chat. Off by default.
   sharePhone   Boolean  @default(false)
+  /// The courier's own number, entered by him. Null until he sets one.
+  phone        String?
   createdAt    DateTime @default(now()) @db.Timestamptz
 
   restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)

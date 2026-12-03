@@ -232,6 +232,31 @@ export class OrdersService {
       .map(courierView);
   }
 
+  /** His own contact details, and whether the customer may see his number. */
+  async courierProfile(restaurantId: string, courierUserId: string) {
+    const member = await this.prisma.client.restaurantMember.findUnique({
+      where: { restaurantId_userId: { restaurantId, userId: courierUserId } },
+      select: { phone: true, sharePhone: true },
+    });
+    return { phone: member?.phone ?? null, sharePhone: member?.sharePhone ?? false };
+  }
+
+  async courierUpdateProfile(
+    restaurantId: string,
+    courierUserId: string,
+    dto: { phone?: string; sharePhone?: boolean },
+  ) {
+    const phone = dto.phone === undefined ? undefined : (dto.phone.trim() || null);
+    await this.prisma.client.restaurantMember.update({
+      where: { restaurantId_userId: { restaurantId, userId: courierUserId } },
+      data: {
+        ...(phone !== undefined ? { phone } : {}),
+        ...(dto.sharePhone !== undefined ? { sharePhone: dto.sharePhone } : {}),
+      },
+    });
+    return this.courierProfile(restaurantId, courierUserId);
+  }
+
   /** READY -> OUT_FOR_DELIVERY -> COMPLETED, on his own assigned order only. */
   async courierSetStatus(
     restaurantId: string,
