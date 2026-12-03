@@ -81,6 +81,7 @@ test('the whole courier flow: assign, deliver, collect, chat, report', async ({ 
   await board.locator(`select[aria-label="حساب المندوب"]`).first().selectOption({ label: 'PW' });
   await expect(board.locator('text=اتحدد المندوب.')).toBeVisible({ timeout: 10000 });
   await board.waitForTimeout(800);
+  await board.waitForTimeout(600);
   await board.waitForTimeout(1200);
   await save('board');
 

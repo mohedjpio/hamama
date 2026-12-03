@@ -111,6 +111,8 @@ test('courier point of view on a phone', async ({ browser, request }) => {
   await cap(page, '6. He starts the delivery');
   await page.waitForTimeout(1800);
   await page.locator('button:has-text("محادثة")').first().click();
+  await page.locator('input[placeholder="اكتب رسالة"]').scrollIntoViewIfNeeded();
+  await page.waitForTimeout(700);
   await page.locator('input[placeholder="اكتب رسالة"]').fill('أنا في الطريق، خمس دقايق وأكون عندك');
   await page.locator('button:has-text("إرسال")').click();
   await expect(page.locator('text=خمس دقايق')).toBeVisible({ timeout: 15000 });

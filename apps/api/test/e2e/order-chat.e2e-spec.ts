@@ -146,7 +146,7 @@ describe('Order chat (e2e)', () => {
     // he saves his own number but keeps sharing off
     const saved = await t.http.patch(`/api/v1/restaurants/${rest.id}/courier/profile`)
       .set('Authorization', bearer(c1)).send({ phone: '01005556677' }).expect(200);
-    expect(saved.body).toEqual({ phone: '01005556677', sharePhone: false });
+    expect(saved.body).toMatchObject({ phone: '01005556677', sharePhone: false });
     expect((await t.http.get(`/api/v1/public/order-chat/${token}`).expect(200)).body.courier.phone).toBeNull();
 
     // he turns sharing on: the customer now gets his own number
@@ -171,7 +171,7 @@ describe('Order chat (e2e)', () => {
       .set('Authorization', bearer(c2)).send({ phone: '01007778888', sharePhone: true }).expect(200);
     const still = await t.http.get(`/api/v1/restaurants/${rest.id}/courier/profile`)
       .set('Authorization', bearer(c1)).expect(200);
-    expect(still.body).toEqual({ phone: '01005556677', sharePhone: false });
+    expect(still.body).toMatchObject({ phone: '01005556677', sharePhone: false });
 
     // a malformed number is refused, and an empty one clears the field
     await t.http.patch(`/api/v1/restaurants/${rest.id}/courier/profile`)

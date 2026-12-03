@@ -3,6 +3,7 @@ import { CollectedMethod, OrderStatus, Prisma } from '@prisma/client';
 import { ORDER_NOTIFIER } from '../notifications/notifications.module';
 import { OrderNotifier } from '../notifications/order-notifier';
 import { PrismaService } from '../prisma/prisma.service';
+import { AdminPrismaService } from '../prisma/admin-prisma.service';
 import { errors } from '../common/errors';
 import { OrderEventsService } from './order-events.service';
 import { SubscriptionsService } from '../billing/subscriptions.service';
@@ -79,6 +80,7 @@ export class OrdersService {
     @Inject(ORDER_NOTIFIER) private readonly notifier: OrderNotifier,
     private readonly events: OrderEventsService,
     private readonly subscriptions: SubscriptionsService,
+    private readonly adminDb: AdminPrismaService,
   ) {}
 
   list(restaurantId: string, status: OrderStatus | undefined, limit = 50) {
@@ -232,13 +234,45 @@ export class OrdersService {
       .map(courierView);
   }
 
-  /** His own contact details, and whether the customer may see his number. */
+  /**
+   * His own contact details, whether the customer may see his number, and the
+   * two numbers he cares about today: how many he delivered, and how much cash
+   * he is carrying from those deliveries.
+   */
   async courierProfile(restaurantId: string, courierUserId: string) {
     const member = await this.prisma.client.restaurantMember.findUnique({
       where: { restaurantId_userId: { restaurantId, userId: courierUserId } },
-      select: { phone: true, sharePhone: true },
+      select: { phone: true, sharePhone: true, user: { select: { name: true } } },
     });
-    return { phone: member?.phone ?? null, sharePhone: member?.sharePhone ?? false };
+    const restaurant = await this.adminDb.restaurant.findUnique({
+      where: { id: restaurantId }, select: { timezone: true },
+    });
+    const tz = restaurant?.timezone ?? 'Africa/Cairo';
+    const [window] = await this.adminDb.$queryRaw<{ start: Date; end: Date }[]>`
+      SELECT (d::timestamp AT TIME ZONE ${tz}) AS "start",
+             ((d + 1)::timestamp AT TIME ZONE ${tz}) AS "end"
+      FROM (SELECT (now() AT TIME ZONE ${tz})::date AS d) s`;
+    const [delivered, cash] = await Promise.all([
+      this.prisma.client.orderStatusLog.count({
+        where: {
+          status: 'COMPLETED', at: { gte: window.start, lt: window.end },
+          order: { restaurantId, courierUserId },
+        },
+      }),
+      this.prisma.client.order.aggregate({
+        where: {
+          restaurantId, courierUserId, status: 'COMPLETED', collectedMethod: 'CASH',
+          collectedAt: { gte: window.start, lt: window.end },
+        },
+        _sum: { total: true },
+      }),
+    ]);
+    return {
+      name: member?.user?.name ?? null,
+      phone: member?.phone ?? null,
+      sharePhone: member?.sharePhone ?? false,
+      today: { delivered, cashCollected: Number(cash._sum.total ?? 0) },
+    };
   }
 
   async courierUpdateProfile(
