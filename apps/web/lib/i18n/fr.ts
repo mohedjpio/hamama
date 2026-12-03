@@ -134,7 +134,7 @@ export default {
   dashboard: {
     title: 'Mes restaurants', lead: 'Choisissez un restaurant pour gérer son menu, ou créez-en un nouveau.',
     newRestaurant: 'Nom du nouveau restaurant', createBtn: 'Créer',
-    roleOwner: 'Propriétaire', roleManager: 'Gérant', roleCashier: 'Caissier', roleKitchen: 'Cuisine', roleStaff: 'Employé',
+    roleOwner: 'Propriétaire', roleManager: 'Gérant', roleCashier: 'Caissier', roleKitchen: 'Cuisine', roleCourier: 'Livreur', roleStaff: 'Employé',
     empty: 'Pas encore de restaurant. Créez le premier ci-dessous pour commencer votre menu.',
   },
   builder: {
@@ -289,6 +289,18 @@ export default {
     inactiveNote: "Ces comptes sont désactivés tant que votre offre n'inclut pas l'équipe. Rien n'est supprimé : ils refonctionnent après la mise à niveau.",
     expires: 'Expire',
     courierSeats: 'Comptes livreurs utilisés', courierSeatsOf: 'sur', courierSeatsNone: "Votre offre n'inclut pas de comptes livreurs.",
+  },
+  courier: {
+    nav: 'Livraisons',
+    title: 'Mes livraisons', lead: 'Uniquement les commandes qui vous sont assignées.',
+    active: 'À traiter', waiting: 'En attente de la cuisine', done: 'Terminées',
+    empty: "Rien ne vous est assigné pour l'instant.",
+    emptyActive: 'Aucune livraison à traiter. Les nouvelles assignations apparaissent ici.',
+    order: 'Commande', items: 'Articles', address: 'Adresse', notes: 'Remarques',
+    collect: 'À encaisser à la livraison', paidOnline: 'Payée en ligne, rien à encaisser',
+    call: 'Appeler', startDelivery: 'Démarrer la livraison', delivered: 'Livrée',
+    working: 'En route', ready: 'Prête pour le retrait', status: 'Statut',
+    failed: 'Impossible de mettre à jour la commande. Réessayez.',
   },
   kitchen: {
     title: 'Cuisine', live: 'En direct', offline: 'Reconnexion…',

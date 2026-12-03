@@ -8,7 +8,7 @@ import { KITCHEN_TARGETS, kitchenStatusEvent } from './orders.service';
 import { OrdersService } from './orders.service';
 import { PublicOrdersService } from './public-orders.service';
 import {
-  AssignCourierDto, CreateOrderDto, ListOrdersQueryDto, UpdateCourierDto, UpdateOrderStatusDto,
+  AssignCourierDto, CourierStatusDto, CreateOrderDto, ListOrdersQueryDto, UpdateCourierDto, UpdateOrderStatusDto,
 } from './dto/orders.dto';
 import { RestaurantGuard } from '../common/guards/restaurant.guard';
 import { OrderEventsService } from './order-events.service';
@@ -113,6 +113,33 @@ export class CouriersController {
   @RestaurantRoles(RestaurantRole.CASHIER)
   list(@CurrentMembership() m: MembershipInfo) {
     return this.orders.listCouriers(m.restaurantId);
+  }
+}
+
+/**
+ * The courier's own surface: his assigned orders and the two moves he may make.
+ * Nothing else of the restaurant is reachable from here, and a staff role is
+ * refused, so the two surfaces never overlap.
+ */
+@Controller('restaurants/:restaurantId/courier')
+@UseGuards(RestaurantGuard)
+export class CourierSelfController {
+  constructor(private readonly orders: OrdersService) {}
+
+  @Get('orders')
+  @RestaurantRoles(RestaurantRole.COURIER)
+  board(@CurrentMembership() m: MembershipInfo) {
+    return this.orders.courierBoard(m.restaurantId, m.userId);
+  }
+
+  @Patch('orders/:orderId/status')
+  @RestaurantRoles(RestaurantRole.COURIER)
+  setStatus(
+    @CurrentMembership() m: MembershipInfo,
+    @Param('orderId', ParseUUIDPipe) orderId: string,
+    @Body() dto: CourierStatusDto,
+  ) {
+    return this.orders.courierSetStatus(m.restaurantId, m.userId, orderId, dto.status);
   }
 }
 

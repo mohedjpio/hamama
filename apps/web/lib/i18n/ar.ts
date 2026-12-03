@@ -134,7 +134,7 @@ export default {
   dashboard: {
     title: 'مطاعمي', lead: 'اختر مطعمًا لإدارة منيوه، أو أنشئ مطعمًا جديدًا.',
     newRestaurant: 'اسم مطعم جديد', createBtn: 'إنشاء',
-    roleOwner: 'مالك', roleManager: 'مدير', roleCashier: 'كاشير', roleKitchen: 'مطبخ', roleStaff: 'موظف',
+    roleOwner: 'مالك', roleManager: 'مدير', roleCashier: 'كاشير', roleKitchen: 'مطبخ', roleCourier: 'مندوب', roleStaff: 'موظف',
     empty: 'لسه مفيش مطاعم. أنشئ أول مطعم من تحت وابدأ منيوك.',
   },
   builder: {
@@ -289,6 +289,18 @@ export default {
     inactiveNote: 'الحسابات دي متوقفة طول ما خطتك مش فيها فريق. مفيش حاجة اتمسحت: هترجع تشتغل أول ما ترقّي.',
     expires: 'تنتهي',
     courierSeats: 'حسابات المندوبين المستخدمة', courierSeatsOf: 'من', courierSeatsNone: 'خطتك مش بتشمل حسابات مندوبين.',
+  },
+  courier: {
+    nav: 'التوصيلات',
+    title: 'توصيلاتي', lead: 'الطلبات المسلّمة لك بس.',
+    active: 'شغال عليها', waiting: 'مستنية المطبخ', done: 'خلصت',
+    empty: 'مفيش طلبات مسلّمة لك دلوقتي.',
+    emptyActive: 'مفيش توصيل تشتغل عليه دلوقتي. أي طلب جديد هيظهر هنا.',
+    order: 'طلب', items: 'الأصناف', address: 'العنوان', notes: 'ملاحظات',
+    collect: 'المطلوب تحصيله', paidOnline: 'مدفوع أونلاين، مفيش حاجة تتحصّل',
+    call: 'اتصل', startDelivery: 'ابدأ التوصيل', delivered: 'اتسلّم',
+    working: 'في الطريق', ready: 'جاهز للاستلام', status: 'الحالة',
+    failed: 'معرفناش نحدّث الطلب. جرّب تاني.',
   },
   kitchen: {
     title: 'المطبخ', live: 'مباشر', offline: 'بنعيد الاتصال…',

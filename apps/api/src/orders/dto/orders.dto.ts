@@ -107,3 +107,9 @@ export class ListOrdersQueryDto {
   @Max(200)
   limit?: number;
 }
+
+/** What a courier may set on his own order: pickup, then delivered. Never cancel. */
+export class CourierStatusDto {
+  @IsIn(['OUT_FOR_DELIVERY', 'COMPLETED'])
+  status!: 'OUT_FOR_DELIVERY' | 'COMPLETED';
+}

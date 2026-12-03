@@ -133,6 +133,7 @@ export default function OwnerShell({
     { key: 'overview', label: t('owner.navOverview'), icon: 'overview' },
     { key: 'orders', label: t('owner.navOrders'), icon: 'orders' },
     { key: 'kitchen', label: t('staff.navKitchen'), icon: 'kitchen' },
+    { key: 'courier', label: t('courier.nav'), icon: 'orders' },
     { key: 'menu', label: t('owner.navMenu'), icon: 'menu' },
     { key: 'analytics', label: t('owner.navAnalytics'), icon: 'analytics' },
     { key: 'team', label: t('staff.navTeam'), icon: 'team' },
@@ -142,7 +143,7 @@ export default function OwnerShell({
   const menuLinks = allLinks
     .filter((l) => (role ? SECTIONS[role].includes(l.key) : false))
     .map((l) => ({ ...l, href: sectionHref(restaurantId, l.key) }));
-  const staffOnly = role === 'CASHIER' || role === 'KITCHEN';
+  const staffOnly = role === 'CASHIER' || role === 'KITCHEN' || role === 'COURIER';
   const accountLinks = [
     ...(staffOnly ? [] : [{ href: '/dashboard', label: t('owner.navRestaurants'), icon: 'restaurants' as const }]),
     ...(role === 'OWNER' || role === 'MANAGER' ? [{ href: slug ? `/m/${slug}` : '/dashboard', label: t('owner.navPreview'), icon: 'preview' as const }] : []),
@@ -243,7 +244,7 @@ export default function OwnerShell({
                 <div className="omenu" role="menu" onMouseDown={(e) => e.preventDefault()}>
                   {memberships.map((m) => (
                     <Link key={m.restaurant.id} role="menuitem" className="omenu-item"
-                      href={`/dashboard/restaurants/${m.restaurant.id}${m.role === 'CASHIER' ? '/orders' : m.role === 'KITCHEN' ? '/kitchen' : '/overview'}`}
+                      href={`/dashboard/restaurants/${m.restaurant.id}${m.role === 'CASHIER' ? '/orders' : m.role === 'KITCHEN' ? '/kitchen' : m.role === 'COURIER' ? '/courier' : '/overview'}`}
                       onClick={() => setMenuOpen('none')}>
                       {m.restaurant.name}
                     </Link>

@@ -134,7 +134,7 @@ export default {
   dashboard: {
     title: 'My restaurants', lead: 'Pick a restaurant to manage its menu, or create a new one.',
     newRestaurant: 'New restaurant name', createBtn: 'Create',
-    roleOwner: 'Owner', roleManager: 'Manager', roleCashier: 'Cashier', roleKitchen: 'Kitchen', roleStaff: 'Staff',
+    roleOwner: 'Owner', roleManager: 'Manager', roleCashier: 'Cashier', roleKitchen: 'Kitchen', roleCourier: 'Courier', roleStaff: 'Staff',
     empty: 'No restaurants yet. Create your first one below and start your menu.',
   },
   builder: {
@@ -289,6 +289,18 @@ export default {
     inactiveNote: 'These accounts are disabled while your plan does not include staff. Nothing is deleted: they work again when you upgrade.',
     expires: 'Expires',
     courierSeats: 'Courier accounts used', courierSeatsOf: 'of', courierSeatsNone: 'Your plan does not include courier accounts.',
+  },
+  courier: {
+    nav: 'Deliveries',
+    title: 'My deliveries', lead: 'Only the orders assigned to you.',
+    active: 'To work on', waiting: 'Waiting for the kitchen', done: 'Finished',
+    empty: 'Nothing assigned to you right now.',
+    emptyActive: 'No delivery to work on right now. New assignments appear here.',
+    order: 'Order', items: 'Items', address: 'Address', notes: 'Notes',
+    collect: 'Collect on delivery', paidOnline: 'Paid online, nothing to collect',
+    call: 'Call', startDelivery: 'Start delivery', delivered: 'Delivered',
+    working: 'On the road', ready: 'Ready for pickup', status: 'Status',
+    failed: 'Could not update the order. Try again.',
   },
   kitchen: {
     title: 'Kitchen', live: 'Live', offline: 'Reconnecting…',

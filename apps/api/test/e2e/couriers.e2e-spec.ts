@@ -150,6 +150,75 @@ describe('Courier role and assignment (e2e)', () => {
     });
   });
 
+  describe('the courier view', () => {
+    it('shows him only his own assigned orders, with no prices and no phone outside his working window', async () => {
+      const { rest } = await setup();
+      const cashier = await addStaff(t, rest.id, 'CASHIER', 'cash@shop.com');
+      const c1 = await addStaff(t, rest.id, 'COURIER', 'c1@shop.com');
+      const c2 = await addStaff(t, rest.id, 'COURIER', 'c2@shop.com');
+      const mine = await order(rest.id, 1, { courierUserId: c1.userId, customerName: 'Mona Adel' });
+      await t.prisma.orderItem.create({
+        data: { orderId: mine.id, productName: 'Koshari', unitPrice: 50, quantity: 2, lineTotal: 100 },
+      });
+      await order(rest.id, 2, { courierUserId: c2.userId });
+      await order(rest.id, 3);
+      await order(rest.id, 4, { type: 'PICKUP', customerAddress: null });
+      const done = await order(rest.id, 5, { courierUserId: c1.userId, status: 'COMPLETED' });
+      const cancelled = await order(rest.id, 6, { courierUserId: c1.userId, status: 'CANCELLED' });
+      const online = await order(rest.id, 7, { courierUserId: c1.userId, paymentMethod: 'ONLINE', paymentStatus: 'PAID' });
+
+      const board = await t.http.get(`/api/v1/restaurants/${rest.id}/courier/orders`).set('Authorization', bearer(c1)).expect(200);
+      const ids = board.body.map((o: { id: string }) => o.id).sort();
+      expect(ids).toEqual([mine.id, done.id, cancelled.id, online.id].sort());
+
+      const row = board.body.find((o: { id: string }) => o.id === mine.id);
+      expect(row.customerFirstName).toBe('Mona');
+      expect(row.customerPhone).toBe('01099887766');
+      expect(row.customerName).toBeUndefined();
+      expect(row.amountToCollect).toBe('100');
+      expect(JSON.stringify(row.items)).not.toMatch(/unitPrice|lineTotal|subtotal/);
+      expect(row.items[0]).toMatchObject({ productName: 'Koshari', quantity: 2 });
+
+      const finished = board.body.find((o: { id: string }) => o.id === done.id);
+      expect(finished.customerPhone).toBeNull();
+      const voided = board.body.find((o: { id: string }) => o.id === cancelled.id);
+      expect(voided.customerPhone).toBeNull();
+      const paid = board.body.find((o: { id: string }) => o.id === online.id);
+      expect(paid.amountToCollect).toBeNull();
+      expect(paid.paid).toBe(true);
+
+      await t.http.get(`/api/v1/restaurants/${rest.id}/courier/orders`).set('Authorization', bearer(cashier)).expect(403);
+      const kitchen = await addStaff(t, rest.id, 'KITCHEN', 'kit@shop.com');
+      await t.http.get(`/api/v1/restaurants/${rest.id}/courier/orders`).set('Authorization', bearer(kitchen)).expect(403);
+    });
+
+    it('moves only his own order from READY to OUT_FOR_DELIVERY to COMPLETED, and never cancels', async () => {
+      const { rest } = await setup();
+      const c1 = await addStaff(t, rest.id, 'COURIER', 'c1@shop.com');
+      const c2 = await addStaff(t, rest.id, 'COURIER', 'c2@shop.com');
+      const mine = await order(rest.id, 1, { courierUserId: c1.userId });
+      const theirs = await order(rest.id, 2, { courierUserId: c2.userId });
+      const early = await order(rest.id, 3, { courierUserId: c1.userId, status: 'PREPARING' });
+      const post = (id: string, status: string) =>
+        t.http.patch(`/api/v1/restaurants/${rest.id}/courier/orders/${id}/status`).set('Authorization', bearer(c1)).send({ status });
+
+      await post(mine.id, 'COMPLETED').expect(400);
+      await post(mine.id, 'CANCELLED').expect(400);
+      await post(theirs.id, 'OUT_FOR_DELIVERY').expect(404);
+      await post(early.id, 'OUT_FOR_DELIVERY').expect(400);
+      const out = await post(mine.id, 'OUT_FOR_DELIVERY').expect(200);
+      expect(out.body.status).toBe('OUT_FOR_DELIVERY');
+      const delivered = await post(mine.id, 'COMPLETED').expect(200);
+      expect(delivered.body.status).toBe('COMPLETED');
+      await post(mine.id, 'COMPLETED').expect(400);
+
+      const otherRest = await createRestaurant(t.http, (await registerAndLogin(t.http, 'o2@shop.com', 'O2')).accessToken, 'Other Bistro');
+      await upgradeToPro(t.prisma, otherRest.id);
+      const foreign = await order(otherRest.id, 1, { courierUserId: c1.userId });
+      await post(foreign.id, 'OUT_FOR_DELIVERY').expect(404);
+    });
+  });
+
   describe('super admin controls the plan limit', () => {
     it('only a platform admin changes maxCouriers, with an audit entry; couriers show per restaurant', async () => {
       const { owner, rest } = await setup();

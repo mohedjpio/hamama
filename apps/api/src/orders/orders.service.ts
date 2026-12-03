@@ -23,6 +23,18 @@ const TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
 export const KITCHEN_STATUSES: OrderStatus[] = ['CONFIRMED', 'PREPARING', 'READY'];
 export const KITCHEN_TARGETS: OrderStatus[] = ['PREPARING', 'READY'];
 
+/**
+ * The courier's own two moves. He never cancels and never touches an order
+ * before the kitchen hands it over, so this is narrower than TRANSITIONS.
+ */
+const COURIER_TRANSITIONS: Partial<Record<OrderStatus, OrderStatus[]>> = {
+  READY: ['OUT_FOR_DELIVERY'],
+  OUT_FOR_DELIVERY: ['COMPLETED'],
+};
+
+/** The courier sees the customer's phone only while he is working the order. */
+const COURIER_ACTIVE: OrderStatus[] = ['READY', 'OUT_FOR_DELIVERY'];
+
 /** Statuses an order can leave the kitchen screen for. */
 const KITCHEN_EXIT_STATUSES: string[] = ['OUT_FOR_DELIVERY', 'COMPLETED', 'CANCELLED'];
 
@@ -186,6 +198,37 @@ export class OrdersService {
     if (seat < 0 || seat >= max) throw errors.courierLimitReached();
   }
 
+  /**
+   * The courier's own board: only the orders assigned to him, and nothing else
+   * of the restaurant. Items carry names and quantities, never prices.
+   */
+  async courierBoard(restaurantId: string, courierUserId: string) {
+    const rows = await this.prisma.client.order.findMany({
+      where: { restaurantId, courierUserId },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+      include: { items: true },
+    });
+    const rank = (s: OrderStatus) => (COURIER_ACTIVE.includes(s) ? 0 : 1);
+    return rows
+      .sort((a, b) => rank(a.status) - rank(b.status) || b.createdAt.getTime() - a.createdAt.getTime())
+      .map(courierView);
+  }
+
+  /** READY -> OUT_FOR_DELIVERY -> COMPLETED, on his own assigned order only. */
+  async courierSetStatus(restaurantId: string, courierUserId: string, orderId: string, next: OrderStatus) {
+    // Filtered by courierUserId as well: someone else's order is simply not found.
+    const order = await this.prisma.client.order.findFirst({
+      where: { id: orderId, restaurantId, courierUserId },
+      select: { id: true, status: true },
+    });
+    if (!order) throw errors.orderNotFound();
+    if (!(COURIER_TRANSITIONS[order.status] ?? []).includes(next)) {
+      throw errors.badRequest('ORDER_STATUS_INVALID', `A courier cannot move an order from ${order.status} to ${next}`);
+    }
+    return this.updateStatus(restaurantId, orderId, next);
+  }
+
   async updateCourier(restaurantId: string, orderId: string, name: string | null, phone: string | null) {
     const order = await this.get(restaurantId, orderId);
     const digits = phone ? phone.replace(/[^0-9]/g, '') : null;
@@ -201,4 +244,34 @@ export class OrdersService {
       include: { items: true },
     });
   }
+}
+
+/**
+ * What a courier may see of an order. No prices on the items, the customer's
+ * first name only, and the phone only while the order is his to work.
+ */
+function courierView(order: {
+  id: string; orderNumber: number; status: OrderStatus; type: 'DELIVERY' | 'PICKUP';
+  customerName: string; customerPhone: string; customerAddress: string | null; customerNotes: string | null;
+  total: unknown; currency: string; paymentMethod: 'CASH' | 'ONLINE'; paymentStatus: string;
+  createdAt: Date; courierAssignedAt: Date | null;
+  items: { productName: string; variantName: string | null; quantity: number; modifiers: unknown }[];
+}) {
+  const active = COURIER_ACTIVE.includes(order.status);
+  return {
+    id: order.id,
+    orderNumber: order.orderNumber,
+    status: order.status,
+    createdAt: order.createdAt,
+    courierAssignedAt: order.courierAssignedAt,
+    customerFirstName: order.customerName.trim().split(/\s+/)[0],
+    customerPhone: active ? order.customerPhone : null,
+    customerAddress: order.customerAddress,
+    customerNotes: order.customerNotes,
+    items: order.items.map((i) => ({ productName: i.productName, variantName: i.variantName, quantity: i.quantity })),
+    // Cash is collected at the door; an online order is already paid and shows no amount.
+    amountToCollect: order.paymentMethod === 'CASH' ? order.total : null,
+    paid: order.paymentMethod === 'ONLINE' && order.paymentStatus === 'PAID',
+    currency: order.currency,
+  };
 }
