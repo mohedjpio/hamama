@@ -35,6 +35,10 @@ export const errors = {
     new ApiException(HttpStatus.FORBIDDEN, 'COURIER_LIMIT_REACHED', 'Your plan has no room for more courier accounts'),
   courierInvalid: () =>
     new ApiException(HttpStatus.BAD_REQUEST, 'COURIER_INVALID', 'This user is not a courier of this restaurant'),
+  collectedMethodRequired: () =>
+    new ApiException(HttpStatus.BAD_REQUEST, 'COLLECTED_METHOD_REQUIRED', 'Say how the cash was collected before marking the order delivered'),
+  collectedMethodNotAllowed: () =>
+    new ApiException(HttpStatus.BAD_REQUEST, 'COLLECTED_METHOD_NOT_ALLOWED', 'This order is already paid online; there is nothing to collect'),
   orderNotAssignable: () =>
     new ApiException(HttpStatus.CONFLICT, 'ORDER_NOT_ASSIGNABLE', 'Only open delivery orders can be assigned to a courier'),
   inviteInvalid: () =>

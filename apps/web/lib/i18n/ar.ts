@@ -244,6 +244,7 @@ export default {
     delivery: 'توصيل', pickup: 'استلام',
     confirm: 'تأكيد', prepare: 'بدء التحضير', ready: 'جاهز', outForDelivery: 'خرج للتوصيل', complete: 'تم التسليم', cancel: 'إلغاء',
     courier: 'المندوب', courierName: 'اسم المندوب (اختياري)', courierPhone: 'موبايل المندوب', courierSave: 'حفظ المندوب', courierSaved: 'اتحفظ المندوب.', courierPhoneInvalid: 'رقم المندوب مش صحيح',
+    collected: 'اتحصّل',
     courierNone: 'من غير حساب مندوب', courierAssign: 'حساب المندوب', courierAssigned: 'اتحدد المندوب.',
     notes: 'ملاحظات العميل', items: 'الطلبات', minutesAgo: 'دقيقة', hoursAgo: 'ساعة', now: 'دلوقتي',
     newBadge: 'جديد', call: 'اتصل', total: 'الإجمالي', deliveryFee: 'رسوم التوصيل',
@@ -290,6 +291,7 @@ export default {
     expires: 'تنتهي',
     courierSeats: 'حسابات المندوبين المستخدمة', courierSeatsOf: 'من', courierSeatsNone: 'خطتك مش بتشمل حسابات مندوبين.',
   },
+  method: { CASH: 'كاش', CARD: 'كارت', INSTAPAY: 'انستاباي', EWALLET: 'محفظة' },
   courier: {
     nav: 'التوصيلات',
     title: 'توصيلاتي', lead: 'الطلبات المسلّمة لك بس.',
@@ -301,6 +303,7 @@ export default {
     call: 'اتصل', startDelivery: 'ابدأ التوصيل', delivered: 'اتسلّم',
     working: 'في الطريق', ready: 'جاهز للاستلام', status: 'الحالة',
     failed: 'معرفناش نحدّث الطلب. جرّب تاني.',
+    collectAs: 'حصّلت الفلوس إزاي؟',
   },
   kitchen: {
     title: 'المطبخ', live: 'مباشر', offline: 'بنعيد الاتصال…',

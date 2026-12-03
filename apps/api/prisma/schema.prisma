@@ -20,6 +20,7 @@ model User {
   name          String
   courierOrders Order[]   @relation("OrderCourier")
   orderStatusLogs OrderStatusLog[]
+  collectedOrders Order[] @relation("OrderCollectedBy")
   locale        String    @default("ar") // UI + transactional email language: ar, en, fr
   emailVerifiedAt DateTime? @db.Timestamptz
   createdAt     DateTime  @default(now()) @db.Timestamptz
@@ -635,6 +636,15 @@ model DailyAnalytics {
 }
 
 
+/// How a cash order was actually collected at handover. Record only: the
+/// payment status and Paymob are never touched by it.
+enum CollectedMethod {
+  CASH
+  CARD
+  INSTAPAY
+  EWALLET
+}
+
 enum OrderStatus {
   NEW
   CONFIRMED
@@ -690,6 +700,11 @@ model Order {
   paymentStatus   OrderPaymentStatus @default(UNPAID)
   paymentIntentionId String?
   paidAt         DateTime? @db.Timestamptz
+  /// Recorded when the order is delivered and someone said how the cash came in.
+  collectedMethod   CollectedMethod?
+  collectedByUserId String?          @db.Uuid
+  collectedBy       User?            @relation("OrderCollectedBy", fields: [collectedByUserId], references: [id], onDelete: SetNull)
+  collectedAt       DateTime?        @db.Timestamptz
   createdAt    DateTime @default(now()) @db.Timestamptz
   updatedAt    DateTime @updatedAt @db.Timestamptz
 

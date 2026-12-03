@@ -244,6 +244,7 @@ export default {
     delivery: 'Livraison', pickup: 'À emporter',
     confirm: 'Confirmer', prepare: 'Commencer', ready: 'Prête', outForDelivery: 'En livraison', complete: 'Livrée', cancel: 'Annuler',
     courier: 'Livreur', courierName: 'Nom du livreur (optionnel)', courierPhone: 'Mobile du livreur', courierSave: 'Enregistrer', courierSaved: 'Livreur enregistré.', courierPhoneInvalid: 'Numéro du livreur invalide',
+    collected: 'Encaissé',
     courierNone: 'Aucun compte livreur', courierAssign: 'Compte livreur', courierAssigned: 'Livreur assigné.',
     notes: 'Remarques du client', items: 'Articles', minutesAgo: 'min', hoursAgo: 'h', now: "à l'instant",
     newBadge: 'nouvelle', call: 'Appeler', total: 'Total', deliveryFee: 'Frais de livraison',
@@ -290,6 +291,7 @@ export default {
     expires: 'Expire',
     courierSeats: 'Comptes livreurs utilisés', courierSeatsOf: 'sur', courierSeatsNone: "Votre offre n'inclut pas de comptes livreurs.",
   },
+  method: { CASH: 'Espèces', CARD: 'Carte', INSTAPAY: 'InstaPay', EWALLET: 'Portefeuille' },
   courier: {
     nav: 'Livraisons',
     title: 'Mes livraisons', lead: 'Uniquement les commandes qui vous sont assignées.',
@@ -301,6 +303,7 @@ export default {
     call: 'Appeler', startDelivery: 'Démarrer la livraison', delivered: 'Livrée',
     working: 'En route', ready: 'Prête pour le retrait', status: 'Statut',
     failed: 'Impossible de mettre à jour la commande. Réessayez.',
+    collectAs: "Comment avez-vous encaissé l'argent ?",
   },
   kitchen: {
     title: 'Cuisine', live: 'En direct', offline: 'Reconnexion…',

@@ -150,6 +150,53 @@ describe('Courier role and assignment (e2e)', () => {
     });
   });
 
+  describe('how the cash was collected', () => {
+    it('needs a method to deliver a cash order, records it with the courier, and refuses one on an online order', async () => {
+      const { rest } = await setup();
+      const cashier = await addStaff(t, rest.id, 'CASHIER', 'cash@shop.com');
+      const courier = await addStaff(t, rest.id, 'COURIER', 'c1@shop.com');
+      const cash = await order(rest.id, 1, { courierUserId: courier.userId, status: 'OUT_FOR_DELIVERY' });
+      const online = await order(rest.id, 2, { courierUserId: courier.userId, status: 'OUT_FOR_DELIVERY', paymentMethod: 'ONLINE', paymentStatus: 'PAID' });
+      const deliver = (id: string, body: Record<string, unknown>) =>
+        t.http.patch(`/api/v1/restaurants/${rest.id}/courier/orders/${id}/status`).set('Authorization', bearer(courier)).send(body);
+
+      // a cash delivery without a method is refused
+      const missing = await deliver(cash.id, { status: 'COMPLETED' }).expect(400);
+      expect(missing.body.code).toBe('COLLECTED_METHOD_REQUIRED');
+      // a method outside the four is refused by validation
+      await deliver(cash.id, { status: 'COMPLETED', collectedMethod: 'BITCOIN' }).expect(400);
+      // the real thing: recorded with him, and the payment state is untouched
+      const done = await deliver(cash.id, { status: 'COMPLETED', collectedMethod: 'INSTAPAY' }).expect(200);
+      expect(done.body.status).toBe('COMPLETED');
+      const stored = await t.prisma.order.findUniqueOrThrow({ where: { id: cash.id } });
+      expect(stored.collectedMethod).toBe('INSTAPAY');
+      expect(stored.collectedByUserId).toBe(courier.userId);
+      expect(stored.collectedAt).toBeTruthy();
+      expect(stored.paymentStatus).toBe('UNPAID');
+      expect(stored.paymentMethod).toBe('CASH');
+
+      // an online-paid order has nothing to collect: the method is refused, delivering without it is fine
+      const wrong = await deliver(online.id, { status: 'COMPLETED', collectedMethod: 'CASH' }).expect(400);
+      expect(wrong.body.code).toBe('COLLECTED_METHOD_NOT_ALLOWED');
+      await deliver(online.id, { status: 'COMPLETED' }).expect(200);
+      const paid = await t.prisma.order.findUniqueOrThrow({ where: { id: online.id } });
+      expect(paid.collectedMethod).toBeNull();
+      expect(paid.paymentStatus).toBe('PAID');
+
+      // staff may record it too, on the cash order they hand over themselves
+      const walkIn = await order(rest.id, 3, { status: 'OUT_FOR_DELIVERY' });
+      const byStaff = await t.http.patch(`/api/v1/restaurants/${rest.id}/orders/${walkIn.id}/status`)
+        .set('Authorization', bearer(cashier)).send({ status: 'COMPLETED', collectedMethod: 'CARD' }).expect(200);
+      expect(byStaff.body.collectedMethod).toBe('CARD');
+      const staffRow = await t.prisma.order.findUniqueOrThrow({ where: { id: walkIn.id } });
+      expect(staffRow.collectedByUserId).toBe(cashier.userId);
+      // and staff completing without a method is still allowed
+      const plain = await order(rest.id, 4, { status: 'OUT_FOR_DELIVERY' });
+      await t.http.patch(`/api/v1/restaurants/${rest.id}/orders/${plain.id}/status`)
+        .set('Authorization', bearer(cashier)).send({ status: 'COMPLETED' }).expect(200);
+    });
+  });
+
   describe('the courier view', () => {
     it('shows him only his own assigned orders, with no prices and no phone outside his working window', async () => {
       const { rest } = await setup();
@@ -199,8 +246,8 @@ describe('Courier role and assignment (e2e)', () => {
       const mine = await order(rest.id, 1, { courierUserId: c1.userId });
       const theirs = await order(rest.id, 2, { courierUserId: c2.userId });
       const early = await order(rest.id, 3, { courierUserId: c1.userId, status: 'PREPARING' });
-      const post = (id: string, status: string) =>
-        t.http.patch(`/api/v1/restaurants/${rest.id}/courier/orders/${id}/status`).set('Authorization', bearer(c1)).send({ status });
+      const post = (id: string, status: string, extra: Record<string, unknown> = {}) =>
+        t.http.patch(`/api/v1/restaurants/${rest.id}/courier/orders/${id}/status`).set('Authorization', bearer(c1)).send({ status, ...extra });
 
       await post(mine.id, 'COMPLETED').expect(400);
       await post(mine.id, 'CANCELLED').expect(400);
@@ -208,9 +255,10 @@ describe('Courier role and assignment (e2e)', () => {
       await post(early.id, 'OUT_FOR_DELIVERY').expect(400);
       const out = await post(mine.id, 'OUT_FOR_DELIVERY').expect(200);
       expect(out.body.status).toBe('OUT_FOR_DELIVERY');
-      const delivered = await post(mine.id, 'COMPLETED').expect(200);
+      // a cash order is delivered with the method the money came in by
+      const delivered = await post(mine.id, 'COMPLETED', { collectedMethod: 'CASH' }).expect(200);
       expect(delivered.body.status).toBe('COMPLETED');
-      await post(mine.id, 'COMPLETED').expect(400);
+      await post(mine.id, 'COMPLETED', { collectedMethod: 'CASH' }).expect(400);
 
       const otherRest = await createRestaurant(t.http, (await registerAndLogin(t.http, 'o2@shop.com', 'O2')).accessToken, 'Other Bistro');
       await upgradeToPro(t.prisma, otherRest.id);

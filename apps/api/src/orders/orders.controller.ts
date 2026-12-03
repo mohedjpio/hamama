@@ -80,7 +80,7 @@ export class OrdersController {
     @Body() dto: UpdateOrderStatusDto,
   ) {
     if (m.role === RestaurantRole.KITCHEN && !KITCHEN_TARGETS.includes(dto.status)) throw errors.forbiddenRole();
-    return this.orders.updateStatus(m.restaurantId, orderId, dto.status, m.userId);
+    return this.orders.updateStatus(m.restaurantId, orderId, dto.status, m.userId, dto.collectedMethod ?? null);
   }
 
   @Patch(':orderId/courier-assignment')
@@ -139,7 +139,7 @@ export class CourierSelfController {
     @Param('orderId', ParseUUIDPipe) orderId: string,
     @Body() dto: CourierStatusDto,
   ) {
-    return this.orders.courierSetStatus(m.restaurantId, m.userId, orderId, dto.status);
+    return this.orders.courierSetStatus(m.restaurantId, m.userId, orderId, dto.status, dto.collectedMethod ?? null);
   }
 }
 

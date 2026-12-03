@@ -30,6 +30,7 @@ interface Order {
   courierUserId?: string | null; courierAssignedAt?: string | null;
   total: string; currency: string; createdAt: string; items: OrderItem[];
   paymentMethod?: 'CASH' | 'ONLINE';
+  collectedMethod?: 'CASH' | 'CARD' | 'INSTAPAY' | 'EWALLET' | null;
   paymentStatus?: 'UNPAID' | 'PENDING' | 'PAID' | 'FAILED';
 }
 
@@ -361,6 +362,12 @@ export default function OrdersPage() {
                   </li>
                 ))}
               </ul>
+
+              {o.collectedMethod && (
+                <p style={{ margin: '0.5rem 0 0', fontSize: '0.82rem', fontWeight: 700, color: '#15803d' }}>
+                  ✓ {t('orders.collected')}: {t(`method.${o.collectedMethod}`)}
+                </p>
+              )}
 
               {o.type === 'DELIVERY' && o.status !== 'COMPLETED' && o.status !== 'CANCELLED' && (
                 <CourierEditor restaurantId={restaurantId} order={o} token={token} couriers={couriers} onSaved={load} />

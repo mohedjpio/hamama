@@ -13,11 +13,16 @@ interface COrder {
   customerFirstName: string; customerPhone: string | null;
   customerAddress: string | null; customerNotes: string | null;
   items: CItem[]; amountToCollect: string | null; paid: boolean; currency: string;
+  collectedMethod?: string | null;
 }
 
 /** The two statuses the courier works; everything else is either waiting or history. */
 const WORKABLE: CStatus[] = ['READY', 'OUT_FOR_DELIVERY'];
 const WAITING: CStatus[] = ['NEW', 'CONFIRMED', 'PREPARING'];
+
+/** The four ways cash reaches the courier; one of them is required to deliver a cash order. */
+const METHODS = ['CASH', 'CARD', 'INSTAPAY', 'EWALLET'] as const;
+type Method = (typeof METHODS)[number];
 
 const NEXT: Partial<Record<CStatus, { to: 'OUT_FOR_DELIVERY' | 'COMPLETED'; labelKey: string }>> = {
   READY: { to: 'OUT_FOR_DELIVERY', labelKey: 'courier.startDelivery' },
@@ -56,12 +61,12 @@ export default function CourierPage() {
     return () => { clearInterval(poll); document.removeEventListener('visibilitychange', onVisible); };
   }, [load]);
 
-  async function move(order: COrder, to: 'OUT_FOR_DELIVERY' | 'COMPLETED') {
+  async function move(order: COrder, to: 'OUT_FOR_DELIVERY' | 'COMPLETED', collectedMethod?: Method) {
     setBusy(order.id);
     setError('');
     try {
       await apiFetch(`/restaurants/${restaurantId}/courier/orders/${order.id}/status`, {
-        method: 'PATCH', token: token(), body: JSON.stringify({ status: to }),
+        method: 'PATCH', token: token(), body: JSON.stringify({ status: to, ...(collectedMethod ? { collectedMethod } : {}) }),
       });
       await load();
     } catch {
@@ -122,7 +127,21 @@ export default function CourierPage() {
           {o.courierAssignedAt && <span className="muted small">{clock(o.courierAssignedAt, locale)}</span>}
         </div>
 
-        {withActions && next && (
+        {withActions && next && next.to === 'COMPLETED' && o.amountToCollect && (
+          <>
+            <p className="muted small" style={{ margin: 0 }}>{t('courier.collectAs')}</p>
+            <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+              {METHODS.map((m) => (
+                <button key={m} type="button" className="btn btn-ghost" disabled={busy === o.id}
+                  onClick={() => void move(o, 'COMPLETED', m)}
+                  style={{ flex: '1 1 auto', padding: '0.45rem 0.7rem' }}>
+                  {t(`method.${m}`)}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+        {withActions && next && !(next.to === 'COMPLETED' && o.amountToCollect) && (
           <button type="button" className="btn btn-primary" disabled={busy === o.id}
             onClick={() => void move(o, next.to)} style={{ width: '100%' }}>
             {busy === o.id ? '…' : t(next.labelKey)}

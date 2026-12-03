@@ -244,6 +244,7 @@ export default {
     delivery: 'Delivery', pickup: 'Pickup',
     confirm: 'Confirm', prepare: 'Start preparing', ready: 'Ready', outForDelivery: 'Out for delivery', complete: 'Delivered', cancel: 'Cancel',
     courier: 'Courier', courierName: 'Courier name (optional)', courierPhone: 'Courier mobile', courierSave: 'Save courier', courierSaved: 'Courier saved.', courierPhoneInvalid: 'Courier phone is invalid',
+    collected: 'Collected',
     courierNone: 'No courier account', courierAssign: 'Courier account', courierAssigned: 'Courier assigned.',
     notes: 'Customer notes', items: 'Items', minutesAgo: 'min', hoursAgo: 'h', now: 'now',
     newBadge: 'new', call: 'Call', total: 'Total', deliveryFee: 'Delivery fee',
@@ -290,6 +291,7 @@ export default {
     expires: 'Expires',
     courierSeats: 'Courier accounts used', courierSeatsOf: 'of', courierSeatsNone: 'Your plan does not include courier accounts.',
   },
+  method: { CASH: 'Cash', CARD: 'Card', INSTAPAY: 'InstaPay', EWALLET: 'Wallet' },
   courier: {
     nav: 'Deliveries',
     title: 'My deliveries', lead: 'Only the orders assigned to you.',
@@ -301,6 +303,7 @@ export default {
     call: 'Call', startDelivery: 'Start delivery', delivered: 'Delivered',
     working: 'On the road', ready: 'Ready for pickup', status: 'Status',
     failed: 'Could not update the order. Try again.',
+    collectAs: 'How did you collect the money?',
   },
   kitchen: {
     title: 'Kitchen', live: 'Live', offline: 'Reconnecting…',

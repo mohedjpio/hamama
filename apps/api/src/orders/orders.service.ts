@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { OrderStatus, Prisma } from '@prisma/client';
+import { CollectedMethod, OrderStatus, Prisma } from '@prisma/client';
 import { ORDER_NOTIFIER } from '../notifications/notifications.module';
 import { OrderNotifier } from '../notifications/order-notifier';
 import { PrismaService } from '../prisma/prisma.service';
@@ -116,7 +116,13 @@ export class OrdersService {
     return order;
   }
 
-  async updateStatus(restaurantId: string, orderId: string, next: OrderStatus, actorUserId: string | null = null) {
+  async updateStatus(
+    restaurantId: string,
+    orderId: string,
+    next: OrderStatus,
+    actorUserId: string | null = null,
+    collectedMethod: CollectedMethod | null = null,
+  ) {
     const order = await this.get(restaurantId, orderId);
     if (!TRANSITIONS[order.status].includes(next)) {
       throw errors.badRequest(
@@ -124,11 +130,17 @@ export class OrdersService {
         `Cannot move an order from ${order.status} to ${next}`,
       );
     }
+    // How the cash came in is a record, not a payment: an online-paid order has
+    // nothing to collect, and paymentStatus / Paymob are never touched here.
+    if (collectedMethod && order.paymentMethod !== 'CASH') throw errors.collectedMethodNotAllowed();
+    const collected = collectedMethod && next === 'COMPLETED'
+      ? { collectedMethod, collectedByUserId: actorUserId, collectedAt: new Date() }
+      : {};
     // The status change and its log row land together: no status without a trail.
     const updated = await this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       const row = await tx.order.update({
         where: { id: order.id },
-        data: { status: next },
+        data: { status: next, ...collected },
         include: { items: true, restaurant: { select: { name: true } } },
       });
       await tx.orderStatusLog.create({ data: { orderId: order.id, status: next, actorUserId } });
@@ -221,17 +233,27 @@ export class OrdersService {
   }
 
   /** READY -> OUT_FOR_DELIVERY -> COMPLETED, on his own assigned order only. */
-  async courierSetStatus(restaurantId: string, courierUserId: string, orderId: string, next: OrderStatus) {
+  async courierSetStatus(
+    restaurantId: string,
+    courierUserId: string,
+    orderId: string,
+    next: OrderStatus,
+    collectedMethod: CollectedMethod | null = null,
+  ) {
     // Filtered by courierUserId as well: someone else's order is simply not found.
     const order = await this.prisma.client.order.findFirst({
       where: { id: orderId, restaurantId, courierUserId },
-      select: { id: true, status: true },
+      select: { id: true, status: true, paymentMethod: true },
     });
     if (!order) throw errors.orderNotFound();
     if (!(COURIER_TRANSITIONS[order.status] ?? []).includes(next)) {
       throw errors.badRequest('ORDER_STATUS_INVALID', `A courier cannot move an order from ${order.status} to ${next}`);
     }
-    return this.updateStatus(restaurantId, orderId, next, courierUserId);
+    // Delivering a cash order means saying how the money came in.
+    if (next === 'COMPLETED' && order.paymentMethod === 'CASH' && !collectedMethod) {
+      throw errors.collectedMethodRequired();
+    }
+    return this.updateStatus(restaurantId, orderId, next, courierUserId, collectedMethod);
   }
 
   async updateCourier(restaurantId: string, orderId: string, name: string | null, phone: string | null) {

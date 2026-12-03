@@ -73,6 +73,12 @@ const ORDER_STATUSES: OrderStatus[] = ['NEW', 'CONFIRMED', 'PREPARING', 'READY',
 export class UpdateOrderStatusDto {
   @IsIn(ORDER_STATUSES)
   status!: OrderStatus;
+
+  // Optional for staff: a COD order they complete may record how the cash came
+  // in. The courier's own endpoint requires it (see CourierStatusDto).
+  @IsOptional()
+  @IsIn(['CASH', 'CARD', 'INSTAPAY', 'EWALLET'])
+  collectedMethod?: 'CASH' | 'CARD' | 'INSTAPAY' | 'EWALLET';
 }
 
 export class AssignCourierDto {
@@ -112,4 +118,9 @@ export class ListOrdersQueryDto {
 export class CourierStatusDto {
   @IsIn(['OUT_FOR_DELIVERY', 'COMPLETED'])
   status!: 'OUT_FOR_DELIVERY' | 'COMPLETED';
+
+  // Required when he delivers a cash order, refused on an order paid online.
+  @IsOptional()
+  @IsIn(['CASH', 'CARD', 'INSTAPAY', 'EWALLET'])
+  collectedMethod?: 'CASH' | 'CARD' | 'INSTAPAY' | 'EWALLET';
 }

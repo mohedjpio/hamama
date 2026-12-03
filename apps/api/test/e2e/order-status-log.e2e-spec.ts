@@ -43,10 +43,11 @@ describe('Order status log (e2e)', () => {
     const kept = afterKitchen.body.statusLogs.map((r: { id: string; at: string }) => ({ id: r.id, at: r.at }));
 
     // the courier finishes it: his moves are logged with him as the actor
-    const courierMove = (status: string) =>
-      t.http.patch(`/api/v1/restaurants/${rest.id}/courier/orders/${order.id}/status`).set('Authorization', bearer(courier)).send({ status });
+    const courierMove = (status: string, extra: Record<string, unknown> = {}) =>
+      t.http.patch(`/api/v1/restaurants/${rest.id}/courier/orders/${order.id}/status`).set('Authorization', bearer(courier)).send({ status, ...extra });
     await courierMove('OUT_FOR_DELIVERY').expect(200);
-    await courierMove('COMPLETED').expect(200);
+    // a cash delivery carries the collected method (stage 4 rule)
+    await courierMove('COMPLETED', { collectedMethod: 'CASH' }).expect(200);
 
     const done = await t.http.get(`/api/v1/restaurants/${rest.id}/orders/${order.id}`)
       .set('Authorization', bearer(cashier)).expect(200);
