@@ -227,6 +227,7 @@ export function CartDrawer({ slug, cart, setCart, lang, currency, isRtl, colors,
         let code = '';
         try { code = (await res.json())?.code ?? ''; } catch { /* ignore */ }
         if (code === 'MIN_ORDER_NOT_MET') setSubmitError(t(lang, 'order.minOrder'));
+        else if (code === 'RESTAURANT_CLOSED') setSubmitError(t(lang, 'order.closed'));
         else if (code === 'DELIVERY_ZONE_REQUIRED' || code === 'DELIVERY_ZONE_INVALID') setSubmitError(t(lang, 'order.errZone'));
         else setSubmitError(t(lang, 'order.failed'));
         return;
