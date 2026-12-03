@@ -318,6 +318,7 @@ export default {
     min: 'دقيقة', notMeasured: 'مش متقاس', failed: 'معرفناش نحمّل تقرير المندوبين.',
   },
   courier: {
+    refresh: 'تحديث', stepReady: 'جاهز من المطبخ', stepPickedUp: 'استلمت الطلب', stepOnTheRoad: 'في الطريق للعميل', stepDelivered: 'اتسلّم',
     hello: 'أهلاً', deliveredToday: 'اتسلّم النهاردة', cashWithYou: 'كاش معاك',
     tabOrders: 'طلباتي', tabHistory: 'السجل', tabProfile: 'بياناتي', noHistory: 'مفيش طلبات خلصت لسه.',
     myPhone: 'رقمي', myPhoneHint: 'العميل يشوف رقمك في المحادثة بس لو فعّلت الخيار. مقفول افتراضيًا.', phonePlaceholder: '01xxxxxxxxx', sharePhone: 'أظهر رقمي للعميل', savePhone: 'حفظ', phoneSaved: 'اتحفظ. لو الخيار مفعّل، العميل هيشوف رقمك في المحادثة.', phoneInvalid: 'الرقم مش صحيح.',

@@ -318,6 +318,7 @@ export default {
     min: 'min', notMeasured: 'non mesuré', failed: 'Impossible de charger le rapport des livreurs.',
   },
   courier: {
+    refresh: 'Actualiser', stepReady: 'Prête en cuisine', stepPickedUp: 'Récupérée', stepOnTheRoad: 'En route', stepDelivered: 'Livrée',
     hello: 'Bon retour', deliveredToday: 'Livrées aujourd’hui', cashWithYou: 'Espèces en main',
     tabOrders: 'Commandes', tabHistory: 'Historique', tabProfile: 'Mon profil', noHistory: 'Aucune commande terminée pour le moment.',
     myPhone: 'Mon numéro', myPhoneHint: 'Le client voit votre numéro dans la discussion seulement si vous activez cette option. Désactivée par défaut.', phonePlaceholder: '01xxxxxxxxx', sharePhone: 'Montrer mon numéro au client', savePhone: 'Enregistrer', phoneSaved: 'Enregistré. Avec l’option active, le client voit votre numéro dans la discussion.', phoneInvalid: 'Ce numéro ne semble pas valide.',

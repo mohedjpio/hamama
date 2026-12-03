@@ -228,10 +228,25 @@ export class OrdersService {
       take: 100,
       include: { items: true },
     });
+    // The four moments of each order he is carrying, so his screen can draw the
+    // progress line instead of just a status word.
+    const logs = rows.length
+      ? await this.prisma.client.orderStatusLog.findMany({
+        where: { orderId: { in: rows.map((r) => r.id) } },
+        select: { orderId: true, status: true, at: true },
+        orderBy: { at: 'asc' },
+      })
+      : [];
+    const times = new Map<string, Partial<Record<string, string>>>();
+    for (const l of logs) {
+      const cur = times.get(l.orderId) ?? {};
+      if (!cur[l.status]) cur[l.status] = l.at.toISOString();
+      times.set(l.orderId, cur);
+    }
     const rank = (s: OrderStatus) => (COURIER_ACTIVE.includes(s) ? 0 : 1);
     return rows
       .sort((a, b) => rank(a.status) - rank(b.status) || b.createdAt.getTime() - a.createdAt.getTime())
-      .map(courierView);
+      .map((o) => courierView(o, times.get(o.id) ?? {}));
   }
 
   /**
@@ -342,7 +357,7 @@ function courierView(order: {
   total: unknown; currency: string; paymentMethod: 'CASH' | 'ONLINE'; paymentStatus: string;
   createdAt: Date; courierAssignedAt: Date | null;
   items: { productName: string; variantName: string | null; quantity: number; modifiers: unknown }[];
-}) {
+}, times: Partial<Record<string, string>> = {}) {
   const active = COURIER_ACTIVE.includes(order.status);
   return {
     id: order.id,
@@ -359,5 +374,11 @@ function courierView(order: {
     amountToCollect: order.paymentMethod === 'CASH' ? order.total : null,
     paid: order.paymentMethod === 'ONLINE' && order.paymentStatus === 'PAID',
     currency: order.currency,
+    timeline: {
+      assignedAt: order.courierAssignedAt?.toISOString() ?? null,
+      readyAt: times.READY ?? null,
+      pickedUpAt: times.OUT_FOR_DELIVERY ?? null,
+      deliveredAt: times.COMPLETED ?? null,
+    },
   };
 }

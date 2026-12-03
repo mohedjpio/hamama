@@ -318,6 +318,7 @@ export default {
     min: 'min', notMeasured: 'not measured', failed: 'Could not load the courier report.',
   },
   courier: {
+    refresh: 'Refresh', stepReady: 'Ready at the kitchen', stepPickedUp: 'Picked up', stepOnTheRoad: 'On the way', stepDelivered: 'Delivered',
     hello: 'Welcome back', deliveredToday: 'Delivered today', cashWithYou: 'Cash with you',
     tabOrders: 'Orders', tabHistory: 'History', tabProfile: 'My profile', noHistory: 'No finished orders yet.',
     myPhone: 'My phone', myPhoneHint: 'The customer sees your number in the chat only if you turn this on. Off by default.', phonePlaceholder: '01xxxxxxxxx', sharePhone: 'Show my number to the customer', savePhone: 'Save', phoneSaved: 'Saved. With the switch on, the customer sees your number in the chat.', phoneInvalid: 'That number does not look right.',

@@ -8,6 +8,7 @@ import { OrderChat } from '../../../../../components/OrderChat';
 
 type CStatus = 'NEW' | 'CONFIRMED' | 'PREPARING' | 'READY' | 'OUT_FOR_DELIVERY' | 'COMPLETED' | 'CANCELLED';
 interface CItem { productName: string; variantName: string | null; quantity: number }
+interface Timeline { assignedAt: string | null; readyAt: string | null; pickedUpAt: string | null; deliveredAt: string | null }
 interface COrder {
   id: string; orderNumber: number; status: CStatus;
   createdAt: string; courierAssignedAt: string | null;
@@ -15,20 +16,19 @@ interface COrder {
   customerAddress: string | null; customerNotes: string | null;
   items: CItem[]; amountToCollect: string | null; paid: boolean; currency: string;
   collectedMethod?: string | null;
+  timeline?: Timeline;
 }
 interface Profile {
   name: string | null; phone: string | null; sharePhone: boolean;
   today: { delivered: number; cashCollected: number };
 }
 
-/** The two statuses the courier works; everything else is either waiting or history. */
 const WORKABLE: CStatus[] = ['READY', 'OUT_FOR_DELIVERY'];
 const WAITING: CStatus[] = ['NEW', 'CONFIRMED', 'PREPARING'];
 
-/** The four ways cash reaches the courier; one of them is required to deliver a cash order. */
 const METHODS = [
-  { key: 'CASH', icon: '💵' }, { key: 'CARD', icon: '💳' },
-  { key: 'INSTAPAY', icon: '📱' }, { key: 'EWALLET', icon: '👛' },
+  { key: 'CASH', icon: 'cash' }, { key: 'CARD', icon: 'card' },
+  { key: 'INSTAPAY', icon: 'transfer' }, { key: 'EWALLET', icon: 'wallet' },
 ] as const;
 type Method = (typeof METHODS)[number]['key'];
 
@@ -37,13 +37,38 @@ const NEXT: Partial<Record<CStatus, { to: 'OUT_FOR_DELIVERY' | 'COMPLETED'; labe
   OUT_FOR_DELIVERY: { to: 'COMPLETED', labelKey: 'courier.delivered' },
 };
 
-/** Each status gets its own colour, so the card tells him where he stands at a glance. */
 const STATUS_COLOR: Record<CStatus, string> = {
   NEW: '#a16207', CONFIRMED: '#a16207', PREPARING: '#b45309',
-  READY: '#15803d', OUT_FOR_DELIVERY: '#6d28d9', COMPLETED: '#4b5563', CANCELLED: '#b91c1c',
+  READY: '#15803d', OUT_FOR_DELIVERY: '#c14e1d', COMPLETED: '#4b5563', CANCELLED: '#b91c1c',
 };
 
 type Tab = 'orders' | 'history' | 'profile';
+
+/** One icon set, drawn here rather than borrowed, so it renders everywhere. */
+function Icon({ name, size = 20 }: { name: string; size?: number }) {
+  const p: Record<string, string> = {
+    phone: 'M6.6 3.5 9 3.9l1 3.2-1.9 1.5a12 12 0 0 0 5.3 5.3l1.5-1.9 3.2 1 .4 2.4c.1.9-.6 1.7-1.5 1.8C10.6 18 6 13.4 4.8 5c-.1-.9.7-1.6 1.8-1.5Z',
+    pin: 'M12 21s7-6.1 7-11a7 7 0 1 0-14 0c0 4.9 7 11 7 11Zm0-8.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5Z',
+    note: 'M6 3h9l4 4v14H6Zm8 1.5V8h3.5M9 12h7M9 16h5',
+    chat: 'M4 5h16v11H9l-5 4Z',
+    cash: 'M3 7h18v10H3Zm9 2.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5ZM6 10v4M18 10v4',
+    card: 'M3 6h18v12H3Zm0 4h18M6.5 15h3',
+    transfer: 'M7 4v12m0 0-3-3m3 3 3-3M17 20V8m0 0-3 3m3-3 3 3',
+    wallet: 'M4 7h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4Zm0 0V6a2 2 0 0 1 2-2h9M16 13h2',
+    scooter: 'M5 18a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm12 0a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM7 16h6l3-7h3M9 9h4',
+    receipt: 'M6 3h12v18l-3-2-3 2-3-2-3 2Zm3 5h6M9 12h6',
+    user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 9c0-3.3 3.1-6 7-6s7 2.7 7 6',
+    refresh: 'M20 12a8 8 0 1 1-2.3-5.7M20 4v4h-4',
+    chevron: 'm9 6 6 6-6 6',
+    home: 'M4 11 12 4l8 7v9h-5v-6H9v6H4Z',
+  };
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden focusable="false">
+      <path d={p[name] ?? ''} />
+    </svg>
+  );
+}
 
 function clock(iso: string, locale: string) {
   return new Date(iso).toLocaleTimeString(locale === 'fr' ? 'fr-FR' : locale === 'en' ? 'en-US' : 'ar-EG', { hour: 'numeric', minute: '2-digit' });
@@ -58,7 +83,6 @@ export default function CourierPage() {
   const [chatFor, setChatFor] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [tab, setTab] = useState<Tab>('orders');
-  const [navHidden, setNavHidden] = useState(false);
   const [profile, setProfile] = useState<Profile>({ name: null, phone: null, sharePhone: false, today: { delivered: 0, cashCollected: 0 } });
   const [phoneDraft, setPhoneDraft] = useState('');
   const [profileMsg, setProfileMsg] = useState('');
@@ -84,27 +108,12 @@ export default function CourierPage() {
 
   useEffect(() => { void load(); void loadProfile(); }, [load, loadProfile]);
 
-  // A courier keeps this page open on his phone: a slow poll is enough, and it
-  // stops while the tab is in the background.
   useEffect(() => {
     const poll = setInterval(() => { if (!document.hidden) void load(); }, 20000);
     const onVisible = () => { if (!document.hidden) void load(); };
     document.addEventListener('visibilitychange', onVisible);
     return () => { clearInterval(poll); document.removeEventListener('visibilitychange', onVisible); };
   }, [load]);
-
-  // The bar steps out of the way while he reads down the list, and comes back
-  // the moment he scrolls up, so it never sits on top of a card.
-  useEffect(() => {
-    let last = window.scrollY;
-    const onScroll = () => {
-      const y = window.scrollY;
-      setNavHidden(y > last && y > 90);
-      last = y;
-    };
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
 
   async function move(order: COrder, to: 'OUT_FOR_DELIVERY' | 'COMPLETED', collectedMethod?: Method) {
     setBusy(order.id);
@@ -151,6 +160,49 @@ export default function CourierPage() {
     </span>
   );
 
+  /** Ready, picked up, on the road, delivered: the line he reads at a glance. */
+  const timeline = (o: COrder) => {
+    const tl = o.timeline;
+    const steps: { key: string; labelKey: string; at: string | null }[] = [
+      { key: 'ready', labelKey: 'courier.stepReady', at: tl?.readyAt ?? null },
+      { key: 'picked', labelKey: 'courier.stepPickedUp', at: tl?.pickedUpAt ?? null },
+      // Being on the road is a state, not a moment: it turns current once he has
+      // picked the order up, and only the delivery itself carries a time.
+      { key: 'road', labelKey: 'courier.stepOnTheRoad', at: null },
+      { key: 'delivered', labelKey: 'courier.stepDelivered', at: tl?.deliveredAt ?? null },
+    ];
+    const currentIndex = steps.findIndex((s) => !s.at);
+    return (
+      <ol className="c-timeline">
+        {steps.map((s, i) => {
+          const state = s.at ? 'done' : i === currentIndex ? 'now' : 'todo';
+          return (
+            <li key={s.key} className={`c-step ${state}`}>
+              <span className="c-step-mark" aria-hidden>{state === 'done' ? '✓' : ''}</span>
+              <span className="c-step-body">
+                <span className="c-step-label">{t(s.labelKey)}</span>
+                {s.at && <span className="c-step-time">{clock(s.at, locale)}</span>}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+    );
+  };
+
+  const route = (o: COrder) => {
+    const picked = !!o.timeline?.pickedUpAt;
+    return (
+      <div className="c-route" aria-hidden>
+        <span className="c-route-pin"><Icon name="pin" size={16} /></span>
+        <span className="c-route-line">
+          <span className={'c-route-scooter' + (picked ? ' moving' : '')}><Icon name="scooter" size={18} /></span>
+        </span>
+        <span className="c-route-pin"><Icon name="home" size={16} /></span>
+      </div>
+    );
+  };
+
   const card = (o: COrder, withActions: boolean) => {
     const next = NEXT[o.status];
     return (
@@ -163,16 +215,16 @@ export default function CourierPage() {
           {chip(o.status)}
         </header>
 
+        {o.customerAddress && route(o)}
+
         <div className="c-meta">
           {o.customerPhone && (
             <a href={`tel:${o.customerPhone}`} dir="ltr" className="c-call">
-              <span aria-hidden>📞</span> {o.customerPhone}
+              <Icon name="phone" size={17} /> {o.customerPhone}
             </a>
           )}
-          {o.customerAddress && (
-            <p className="c-addr"><span aria-hidden>📍</span> {o.customerAddress}</p>
-          )}
-          {o.customerNotes && <p className="c-note"><span aria-hidden>📝</span> {o.customerNotes}</p>}
+          {o.customerAddress && <p className="c-addr"><Icon name="pin" size={16} /> {o.customerAddress}</p>}
+          {o.customerNotes && <p className="c-note"><Icon name="note" size={16} /> {o.customerNotes}</p>}
         </div>
 
         <ul className="c-items">
@@ -181,16 +233,17 @@ export default function CourierPage() {
           ))}
         </ul>
 
+        {withActions && timeline(o)}
+
         <div className={'c-money' + (o.amountToCollect ? ' due' : ' paid')}>
           {o.amountToCollect
             ? <><span className="c-money-label">{t('courier.collect')}</span><strong>{money(o.amountToCollect)}</strong></>
-            : <><span className="c-money-label">{t('courier.paidOnline')}</span><strong aria-hidden>✓</strong></>}
+            : <><span className="c-money-label">{t('courier.paidOnline')}</span><strong>✓</strong></>}
         </div>
 
         <div className="c-actions">
-          <button type="button" className="c-btn ghost"
-            onClick={() => setChatFor((cur) => (cur === o.id ? null : o.id))}>
-            <span aria-hidden>💬</span> {t('chat.title')}
+          <button type="button" className="c-btn ghost" onClick={() => setChatFor((cur) => (cur === o.id ? null : o.id))}>
+            <Icon name="chat" size={17} /> {t('chat.title')}
           </button>
           {o.courierAssignedAt && <span className="c-time">{clock(o.courierAssignedAt, locale)}</span>}
         </div>
@@ -206,7 +259,7 @@ export default function CourierPage() {
               {METHODS.map((m) => (
                 <button key={m.key} type="button" className="c-method" disabled={busy === o.id}
                   onClick={() => void move(o, 'COMPLETED', m.key)}>
-                  <span aria-hidden className="c-method-icon">{m.icon}</span>
+                  <Icon name={m.icon} size={22} />
                   {t(`method.${m.key}`)}
                 </button>
               ))}
@@ -224,25 +277,47 @@ export default function CourierPage() {
 
   return (
     <main className="team courier-main">
-      <header className="c-hero">
-        <div className="c-hero-top">
-          <span className="c-avatar" aria-hidden>{(profile.name ?? '؟').trim().charAt(0)}</span>
-          <div>
-            <p className="c-hello">{t('courier.hello')}</p>
-            <h1 className="c-hero-name">{profile.name ?? t('courier.title')}</h1>
-          </div>
+      <header className="c-top">
+        <span className="c-avatar" aria-hidden>{(profile.name ?? '؟').trim().charAt(0)}</span>
+        <div className="c-top-text">
+          <p className="c-hello">{t('courier.hello')}</p>
+          <h1 className="c-hero-name">{profile.name ?? t('courier.title')}</h1>
         </div>
-        <div className="c-stats">
-          <div className="c-stat">
-            <span className="c-stat-label">{t('courier.deliveredToday')}</span>
-            <strong>{profile.today.delivered}</strong>
-          </div>
-          <div className="c-stat">
-            <span className="c-stat-label">{t('courier.cashWithYou')}</span>
-            <strong>{money(profile.today.cashCollected)}</strong>
-          </div>
-        </div>
+        <button type="button" className="c-icon-btn" aria-label={t('courier.refresh')}
+          onClick={() => { void load(); void loadProfile(); }}>
+          <Icon name="refresh" size={19} />
+        </button>
       </header>
+
+      <nav className="courier-tabs" role="tablist" aria-label={t('courier.title')}>
+        {([
+          ['orders', 'courier.tabOrders', 'scooter', active.length],
+          ['history', 'courier.tabHistory', 'receipt', done.length],
+          ['profile', 'courier.tabProfile', 'user', null],
+        ] as [Tab, string, string, number | null][]).map(([key, labelKey, icon, count]) => (
+          <button key={key} role="tab" aria-selected={tab === key} type="button"
+            onClick={() => { setTab(key); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>
+            <Icon name={icon} size={21} />
+            <span>{t(labelKey)}{count ? ` (${count})` : ''}</span>
+          </button>
+        ))}
+      </nav>
+
+      <section className="c-hero">
+        <div className="c-hero-copy">
+          <span className="c-hero-label">{t('courier.deliveredToday')}</span>
+          <strong className="c-hero-value">{profile.today.delivered}</strong>
+          <span className="c-hero-sub">{t('courier.cashWithYou')}: {money(profile.today.cashCollected)}</span>
+        </div>
+        <svg className="c-hero-art" viewBox="0 0 120 90" aria-hidden>
+          <rect x="6" y="58" width="108" height="3" rx="1.5" fill="#ffffff33" />
+          <circle cx="30" cy="68" r="8" fill="#ffffff26" stroke="#ffffff55" strokeWidth="2" />
+          <circle cx="90" cy="68" r="8" fill="#ffffff26" stroke="#ffffff55" strokeWidth="2" />
+          <path d="M30 68h22l10-26h20l8 26h0" fill="none" stroke="#fff" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
+          <rect x="58" y="22" width="26" height="18" rx="4" fill="#fff" opacity="0.92" />
+          <path d="M62 30h18M62 35h12" stroke="#c14e1d" strokeWidth="2" strokeLinecap="round" />
+        </svg>
+      </section>
 
       {error && <p className="alert-error" role="alert">{error}</p>}
 
@@ -275,7 +350,10 @@ export default function CourierPage() {
                   <strong>#{o.orderNumber}</strong> <span className="c-name">{o.customerFirstName}</span>
                   {o.customerAddress && <span className="c-history-addr">{o.customerAddress}</span>}
                 </div>
-                {chip(o.status)}
+                <span className="c-history-end">
+                  {chip(o.status)}
+                  <Icon name="chevron" size={16} />
+                </span>
               </div>
             ))}
           </div>
@@ -302,18 +380,6 @@ export default function CourierPage() {
         </section>
       )}
 
-      <nav className={'courier-tabs' + (navHidden ? ' hidden' : '')} role="tablist" aria-label={t('courier.title')}>
-        {([
-          ['orders', 'courier.tabOrders', '🛵', active.length],
-          ['history', 'courier.tabHistory', '🧾', done.length],
-          ['profile', 'courier.tabProfile', '👤', null],
-        ] as [Tab, string, string, number | null][]).map(([key, labelKey, icon, count]) => (
-          <button key={key} role="tab" aria-selected={tab === key} type="button" onClick={() => { setTab(key); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>
-            <span aria-hidden className="c-tab-icon">{icon}</span>
-            <span>{t(labelKey)}{count ? ` (${count})` : ''}</span>
-          </button>
-        ))}
-      </nav>
     </main>
   );
 }
