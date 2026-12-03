@@ -154,7 +154,7 @@ export default {
     zoneEmpty: 'No zones yet. If you add zones, customers must pick one and its fee is added to the order.',
     zoneFreeHint: 'A fee of 0 means free delivery to that zone.',
     fieldAr: 'Arabic', fieldEn: 'English', fieldFr: 'French',
-    info: 'Restaurant info', restaurantName: 'Restaurant name', saveInfo: 'Save info',
+    info: 'Restaurant info', restaurantName: 'Restaurant name', saveInfo: 'Save info', timezone: 'Timezone',
     infoSaved: 'Info saved.', menuName: 'Menu name',
     menuNameTranslations: 'Translate current menu name', menuNamesSaved: 'Translation saved.',
     description: 'Description', translations: 'Translations',

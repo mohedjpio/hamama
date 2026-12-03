@@ -2,6 +2,12 @@ import { TestApp, cleanAll, createRestaurant, createTestApp, registerAndLogin } 
 import { AnalyticsService } from '../../src/analytics/analytics.service';
 
 describe('Analytics: event ingestion + daily aggregates (e2e)', () => {
+  /** Calendar date (YYYY-MM-DD) of an instant in an IANA zone. */
+  function localDateStr(instant: Date, tz: string): string {
+    const parts = new Intl.DateTimeFormat('en-US', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(instant);
+    const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
+    return `${get('year')}-${get('month')}-${get('day')}`;
+  }
   let t: TestApp;
   let analytics: AnalyticsService;
   beforeAll(async () => {
@@ -48,13 +54,39 @@ describe('Analytics: event ingestion + daily aggregates (e2e)', () => {
     expect(stats.body.statusBreakdown).toMatchObject({ NEW: 3, CANCELLED: 1 });
     expect(stats.body.typeBreakdown).toEqual({ PICKUP: 4 });
     expect(stats.body.series).toHaveLength(7);
-    const today = new Date().toISOString().slice(0, 10);
+    // Default zone is Africa/Cairo: "today" is the Cairo calendar date.
+    const today = localDateStr(new Date(), 'Africa/Cairo');
     expect(stats.body.series.find((r: { date: string }) => r.date === today)).toMatchObject({ orders: 3, revenue: 180 });
     expect(stats.body.topProducts).toEqual([{ name: 'Koshari', quantity: 4, revenue: 180 }]);
-    expect(stats.body.peakHoursUtc).toHaveLength(24);
-    expect(stats.body.peakHoursUtc.reduce((a: number, h: { count: number }) => a + h.count, 0)).toBe(4);
+    expect(stats.body.peakHours).toHaveLength(24);
+    expect(stats.body.peakHours.reduce((a: number, h: { count: number }) => a + h.count, 0)).toBe(4);
 
     await t.http.get(`/api/v1/restaurants/${rest.id}/analytics/orders`).expect(401);
+  });
+
+  it('buckets peak hours and the day series in the restaurant timezone', async () => {
+    const { accessToken, rest, productId } = await publishedMenu();
+    const auth = { Authorization: `Bearer ${accessToken}` };
+
+    // Invalid zones are rejected; a valid one persists.
+    await t.http.patch(`/api/v1/restaurants/${rest.id}`).set(auth).send({ timezone: 'Mars/Olympus_Mons' }).expect(400);
+    await t.http.patch(`/api/v1/restaurants/${rest.id}`).set(auth).send({ timezone: 'America/New_York' }).expect(200);
+    const got = await t.http.get(`/api/v1/restaurants/${rest.id}`).set(auth).expect(200);
+    expect(got.body.timezone).toBe('America/New_York');
+
+    await t.http.post(`/api/v1/public/menus/${rest.slug}/orders`).send({
+      type: 'PICKUP', customerName: 'Cu', customerPhone: '01011110009', items: [{ productId, quantity: 1 }],
+    }).expect(201);
+    // Pin the order to a fixed recent instant so the expected bucket is stable.
+    const pinned = new Date(Date.now() - 2 * 3600 * 1000);
+    await t.prisma.order.updateMany({ where: { restaurantId: rest.id }, data: { createdAt: pinned } });
+
+    const stats = await t.http.get(`/api/v1/restaurants/${rest.id}/analytics/orders?days=2`).set(auth).expect(200);
+    const localDate = localDateStr(pinned, 'America/New_York');
+    const localHour = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: '2-digit', hourCycle: 'h23' }).format(pinned));
+    expect(stats.body.series.find((r: { date: string }) => r.date === localDate)).toMatchObject({ orders: 1 });
+    expect(stats.body.peakHours[localHour].count).toBe(1);
+    expect(stats.body.peakHours.reduce((a: number, h: { count: number }) => a + h.count, 0)).toBe(1);
   });
 
   it('ingests events publicly and rolls them up into daily aggregates', async () => {

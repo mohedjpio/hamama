@@ -154,7 +154,7 @@ export default {
     zoneEmpty: 'لسه مفيش مناطق. لو ضفت مناطق، العميل هيكون مطلوب منه يختار منطقة وتتضاف رسومها على الطلب.',
     zoneFreeHint: 'رسوم ٠ معناها توصيل مجاني للمنطقة دي.',
     fieldAr: 'العربية', fieldEn: 'الإنجليزية', fieldFr: 'الفرنسية',
-    info: 'بيانات المطعم', restaurantName: 'اسم المطعم', saveInfo: 'حفظ البيانات',
+    info: 'بيانات المطعم', restaurantName: 'اسم المطعم', saveInfo: 'حفظ البيانات', timezone: 'المنطقة الزمنية',
     infoSaved: 'اتحفظت البيانات.', menuName: 'اسم المنيو',
     menuNameTranslations: 'ترجمة اسم المنيو الحالي', menuNamesSaved: 'اتحفظت الترجمة.',
     description: 'الوصف', translations: 'الترجمات',

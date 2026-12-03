@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
+import { IsIn, IsInt, IsOptional, IsString, IsTimeZone, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
 
 export class CreateRestaurantDto {
   @IsString()
@@ -47,6 +47,10 @@ export class CreateRestaurantDto {
   @IsOptional()
   @IsIn(['ar', 'en', 'fr'])
   locale?: string;
+
+  @IsOptional()
+  @IsTimeZone()
+  timezone?: string;
 }
 
 export class UpdateRestaurantDto {
@@ -89,6 +93,10 @@ export class UpdateRestaurantDto {
   @IsOptional()
   @IsIn(['ar', 'en', 'fr'])
   locale?: string;
+
+  @IsOptional()
+  @IsTimeZone()
+  timezone?: string;
 }
 
 export class UpdateSettingsDto {

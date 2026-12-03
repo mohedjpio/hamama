@@ -20,9 +20,14 @@ interface Product { id: string; name: string; nameEn?: string | null; nameFr?: s
 interface Restaurant {
   id: string; name: string; nameEn?: string | null; nameFr?: string | null;
   description?: string | null; descriptionEn?: string | null; descriptionFr?: string | null;
-  slug: string; currency?: string; settings: { logoUrl: string | null; prepMinutes: number | null } | null;
+  slug: string; currency?: string; timezone?: string; settings: { logoUrl: string | null; prepMinutes: number | null } | null;
 }
 interface Usage { usedBytes: number; quotaBytes: number | null; }
+
+/** IANA zones for the info-form picker; short fallback for very old browsers. */
+const TIMEZONES: string[] =
+  (Intl as unknown as { supportedValuesOf?: (key: 'timeZone') => string[] }).supportedValuesOf?.('timeZone')
+  ?? ['Africa/Cairo', 'Europe/Paris', 'UTC'];
 
 export default function MenuBuilderPage() {
   const params = useParams<{ id: string }>();
@@ -39,7 +44,7 @@ export default function MenuBuilderPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [optionsFor, setOptionsFor] = useState<string | null>(null);
   const [newMenu, setNewMenu] = useState('');
-  const [info, setInfo] = useState({ name: '', nameEn: '', nameFr: '', description: '', descriptionEn: '', descriptionFr: '' });
+  const [info, setInfo] = useState({ name: '', nameEn: '', nameFr: '', description: '', descriptionEn: '', descriptionFr: '', timezone: 'Africa/Cairo' });
   const [infoMsg, setInfoMsg] = useState('');
   const [menuNames, setMenuNames] = useState({ nameEn: '', nameFr: '' });
   const [menuNamesMsg, setMenuNamesMsg] = useState('');
@@ -59,6 +64,7 @@ export default function MenuBuilderPage() {
     setInfo({
       name: r.name ?? '', nameEn: r.nameEn ?? '', nameFr: r.nameFr ?? '',
       description: r.description ?? '', descriptionEn: r.descriptionEn ?? '', descriptionFr: r.descriptionFr ?? '',
+      timezone: r.timezone ?? 'Africa/Cairo',
     });
   }, [restaurantId]);
 
@@ -255,6 +261,7 @@ export default function MenuBuilderPage() {
           description: info.description || undefined,
           descriptionEn: info.descriptionEn || undefined,
           descriptionFr: info.descriptionFr || undefined,
+          timezone: info.timezone || undefined,
         }),
       });
       setInfoMsg(t('builder.infoSaved'));
@@ -341,6 +348,10 @@ export default function MenuBuilderPage() {
               placeholder={`${t('builder.description')} · EN`} dir="ltr" />
             <input value={info.descriptionFr} onChange={(e) => setInfo({ ...info, descriptionFr: e.target.value })}
               placeholder={`${t('builder.description')} · FR`} dir="ltr" />
+            <select value={info.timezone} onChange={(e) => setInfo({ ...info, timezone: e.target.value })}
+              dir="ltr" title={t('builder.timezone')} aria-label={t('builder.timezone')}>
+              {TIMEZONES.map((tz) => <option key={tz} value={tz}>{tz}</option>)}
+            </select>
             <button className="btn btn-primary" style={{ padding: '0.45rem 0.9rem', justifySelf: 'start' }}>{t('builder.saveInfo')}</button>
           </form>
           {infoMsg && <p className="small" style={{ marginTop: '0.6rem', color: 'var(--accent, #c14e1d)' }}>{infoMsg}</p>}

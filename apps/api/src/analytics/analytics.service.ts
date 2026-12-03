@@ -19,7 +19,7 @@ export interface OrdersStats {
   totals: { orders: number; cancelled: number; revenue: number; avgOrderValue: number };
   statusBreakdown: Record<string, number>;
   typeBreakdown: Record<string, number>;
-  peakHoursUtc: { hour: number; count: number }[];
+  peakHours: { hour: number; count: number }[];
   series: { date: string; orders: number; revenue: number }[];
   topProducts: { name: string; quantity: number; revenue: number }[];
   customers: { unique: number; returning: number };
@@ -28,6 +28,14 @@ export interface OrdersStats {
 interface TopEntry {
   id: string;
   views: number;
+}
+
+/** Calendar date (YYYY-MM-DD) of an instant in an IANA zone, via formatToParts
+ *  so the result does not depend on any locale's date pattern. */
+function localDateStr(instant: Date, tz: string): string {
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(instant);
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
+  return `${get('year')}-${get('month')}-${get('day')}`;
 }
 
 @Injectable()
@@ -178,8 +186,8 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
   /**
    * Order + revenue analytics for the owner dashboard. Revenue counts every
    * non-cancelled order at its final total (all server-side priced). Peak
-   * hours are UTC (restaurants carry no timezone yet). Item names are the
-   * order-time snapshots, so deleted products still read correctly.
+   * hours and day series bucket in the restaurant's IANA timezone. Item names
+   * are the order-time snapshots, so deleted products still read correctly.
    */
   async ordersStats(restaurantId: string, days: number): Promise<OrdersStats> {
     const key = ORDERS_STATS_KEY(restaurantId, days);
@@ -193,8 +201,8 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
   /**
    * Order + revenue analytics for the owner dashboard. Revenue counts every
    * non-cancelled order at its final total (all server-side priced). Peak
-   * hours are UTC (restaurants carry no timezone yet). Item names are the
-   * order-time snapshots, so deleted products still read correctly.
+   * hours and day series bucket in the restaurant's IANA timezone. Item names
+   * are the order-time snapshots, so deleted products still read correctly.
    *
    * Aggregation happens in Postgres (GROUP BY), not in Node: the earlier
    * implementation loaded every order in the window with its items and summed
@@ -207,18 +215,19 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
     const where = { restaurantId, createdAt: { gte: since } };
     const round = (n: number) => Math.round(n * 100) / 100;
 
-    const [restaurant, statusRows, typeRows, hourRows, dayRows, customerRows, productRows] = await Promise.all([
-      db.restaurant.findUnique({ where: { id: restaurantId }, select: { currency: true } }),
+    const restaurant = await db.restaurant.findUnique({ where: { id: restaurantId }, select: { currency: true, timezone: true } });
+    const tz = restaurant?.timezone ?? 'Africa/Cairo';
+    const [statusRows, typeRows, hourRows, dayRows, customerRows, productRows] = await Promise.all([
       db.order.groupBy({ by: ['status'], where, _count: { _all: true }, _sum: { total: true } }),
       db.order.groupBy({ by: ['type'], where, _count: { _all: true } }),
       db.$queryRaw<{ hour: number; count: number }[]>`
-        SELECT EXTRACT(HOUR FROM ("createdAt" AT TIME ZONE 'UTC'))::int AS hour,
+        SELECT EXTRACT(HOUR FROM ("createdAt" AT TIME ZONE ${tz}))::int AS hour,
                COUNT(*)::int AS count
         FROM "Order"
         WHERE "restaurantId" = ${restaurantId}::uuid AND "createdAt" >= ${since}
         GROUP BY 1`,
       db.$queryRaw<{ date: string; orders: number; revenue: string }[]>`
-        SELECT to_char("createdAt" AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS date,
+        SELECT to_char("createdAt" AT TIME ZONE ${tz}, 'YYYY-MM-DD') AS date,
                COUNT(*) FILTER (WHERE status <> 'CANCELLED')::int AS orders,
                COALESCE(SUM(total) FILTER (WHERE status <> 'CANCELLED'), 0)::text AS revenue
         FROM "Order"
@@ -271,10 +280,10 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
     const byDay = new Map<string, { orders: number; revenue: number }>();
     for (const row of dayRows) byDay.set(row.date, { orders: row.orders, revenue: Number(row.revenue) });
     const series: { date: string; orders: number; revenue: number }[] = [];
-    const today = new Date();
-    today.setUTCHours(0, 0, 0, 0);
+    // "Today" and the series dates are calendar days in the restaurant's zone.
+    const todayUtcMidnight = Date.parse(`${localDateStr(new Date(), tz)}T00:00:00Z`);
     for (let i = days - 1; i >= 0; i--) {
-      const d = new Date(today.getTime() - i * 86400000).toISOString().slice(0, 10);
+      const d = new Date(todayUtcMidnight - i * 86400000).toISOString().slice(0, 10);
       const cur = byDay.get(d) ?? { orders: 0, revenue: 0 };
       series.push({ date: d, orders: cur.orders, revenue: round(cur.revenue) });
     }
@@ -290,7 +299,7 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
       },
       statusBreakdown,
       typeBreakdown,
-      peakHoursUtc: peak.map((count, hour) => ({ hour, count })),
+      peakHours: peak.map((count, hour) => ({ hour, count })),
       series,
       topProducts: productRows.map((p) => ({ name: p.name, quantity: p.quantity, revenue: round(Number(p.revenue)) })),
       customers: { unique: customerRows[0]?.unique ?? 0, returning: customerRows[0]?.returning ?? 0 },

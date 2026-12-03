@@ -19,7 +19,7 @@ interface OrderStats {
   totals: { orders: number; cancelled: number; revenue: number; avgOrderValue: number };
   statusBreakdown: Record<string, number>;
   typeBreakdown: Record<string, number>;
-  peakHoursUtc: { hour: number; count: number }[];
+  peakHours: { hour: number; count: number }[];
   series: { date: string; orders: number; revenue: number }[];
   topProducts: { name: string; quantity: number; revenue: number }[];
 }
@@ -64,7 +64,7 @@ export default function AnalyticsPage() {
     && (orderStats === null || (orderStats.totals.orders === 0 && orderStats.totals.cancelled === 0));
   const maxOrders = Math.max(1, ...(orderStats?.series.map((r) => r.orders) ?? [1]));
   const maxRevenue = Math.max(1, ...(orderStats?.series.map((r) => r.revenue) ?? [1]));
-  const maxPeak = Math.max(1, ...(orderStats?.peakHoursUtc.map((h) => h.count) ?? [1]));
+  const maxPeak = Math.max(1, ...(orderStats?.peakHours.map((h) => h.count) ?? [1]));
   const nf = locale === 'ar' ? 'ar-EG' : locale === 'fr' ? 'fr-FR' : 'en-US';
   const cnt = (n: number) => <CountTo value={n} format={(x) => Math.round(x).toLocaleString(nf)} delayMs={150} />;
   const money = (n: number) => <CountTo value={n} format={(x) => fmtMoney(x)} delayMs={150} />;
@@ -170,8 +170,8 @@ export default function AnalyticsPage() {
                   <section className="card a-card" style={{ '--i': 7 } as React.CSSProperties}>
                     <h2 style={{ fontSize: '1rem', marginBottom: '0.5rem' }}>{t('analytics.peakHours')}</h2>
                     <div style={{ display: 'flex', alignItems: 'flex-end', gap: 2, height: 56, direction: 'ltr' }}>
-                      {orderStats.peakHoursUtc.map((h) => (
-                        <div key={h.hour} title={`${h.hour}:00 UTC · ${h.count}`} className="o-bar"
+                      {orderStats.peakHours.map((h) => (
+                        <div key={h.hour} title={`${h.hour}:00 · ${h.count}`} className="o-bar"
                           style={{ '--bi': h.hour, flex: 1, minWidth: 2, borderRadius: 2, background: 'var(--accent, #c14e1d)', height: `${Math.max(h.count ? 8 : 2, (h.count / maxPeak) * 100)}%`, opacity: 0.8 } as React.CSSProperties} />
                       ))}
                     </div>

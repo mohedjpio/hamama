@@ -44,6 +44,7 @@ export class RestaurantsService {
         slug,
         currency: dto.currency ?? 'EGP',
         locale: dto.locale ?? 'ar',
+        timezone: dto.timezone ?? 'Africa/Cairo',
         createdById: ownerId,
       },
     });
@@ -118,6 +119,7 @@ export class RestaurantsService {
         ...(dto.descriptionFr !== undefined ? { descriptionFr: dto.descriptionFr } : {}),
         ...(dto.currency !== undefined ? { currency: dto.currency } : {}),
         ...(dto.locale !== undefined ? { locale: dto.locale } : {}),
+        ...(dto.timezone !== undefined ? { timezone: dto.timezone } : {}),
       },
     });
     await this.cache.invalidate(PUBLIC_MENU_KEY(existing.slug));
