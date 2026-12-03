@@ -304,6 +304,7 @@ export default {
   },
   couriers: {
     collectedByMethod: 'Collected by method', noCollections: 'Nothing collected on this day',
+    chartDeliveredBy: 'Deliveries per courier', chartCollectedBy: 'Collected per courier',
     title: 'Couriers', lead: 'One day at a time: what each courier delivered, what he collected, and how long it took.',
     day: 'Day', delivered: 'Delivered', collectedTotal: 'Collected', unassigned: 'Delivery orders with no courier',
     noCouriers: 'No courier accounts yet. Invite one from the team page.',

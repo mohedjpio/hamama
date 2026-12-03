@@ -304,6 +304,7 @@ export default {
   },
   couriers: {
     collectedByMethod: 'Encaissé par méthode', noCollections: 'Rien encaissé ce jour-là',
+    chartDeliveredBy: 'Livraisons par livreur', chartCollectedBy: 'Encaissé par livreur',
     title: 'Livreurs', lead: 'Jour par jour : ce que chaque livreur a livré, encaissé, et en combien de temps.',
     day: 'Jour', delivered: 'Livrées', collectedTotal: 'Encaissé', unassigned: 'Commandes livraison sans livreur',
     noCouriers: "Aucun compte livreur pour l'instant. Invitez-en depuis la page équipe.",

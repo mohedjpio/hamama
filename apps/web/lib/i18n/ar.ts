@@ -304,6 +304,7 @@ export default {
   },
   couriers: {
     collectedByMethod: 'المحصّل حسب طريقة الدفع', noCollections: 'لا يوجد تحصيل في هذا اليوم',
+    chartDeliveredBy: 'عدد التسليمات لكل مندوب', chartCollectedBy: 'المبلغ المحصّل لكل مندوب',
     title: 'المندوبين', lead: 'يوم بيوم: كل مندوب سلّم كام، حصّل كام، وخد وقت قد إيه.',
     day: 'اليوم', delivered: 'اتسلّم', collectedTotal: 'اتحصّل', unassigned: 'طلبات توصيل من غير مندوب',
     noCouriers: 'مفيش حسابات مندوبين لسه. اعمل دعوة من صفحة الفريق.',

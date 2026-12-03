@@ -4,6 +4,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { apiFetch } from '../../../../../lib/api';
 import { formatPrice } from '../../../../../lib/format';
 import { useI18n } from '../../../../../components/I18n';
+import { MethodSplit, MiniBars, RankedBars } from '../../../../../components/CourierCharts';
 
 interface Row {
   id: string; orderNumber: number; status: string; address: string | null;
@@ -95,20 +96,37 @@ export default function CouriersPage() {
             <div className="card"><span className="muted small">{t('couriers.unassigned')}</span><h3 style={{ margin: '0.2rem 0 0' }}>{data.totals.unassignedToday}</h3></div>
           </div>
 
-          {report && (
-            <section className="card" style={{ marginTop: '0.7rem' }}>
-              <span className="muted small">{t('couriers.collectedByMethod')}</span>
-              <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', marginTop: '0.3rem', alignItems: 'baseline' }}>
-                <strong>{money(report.totalCollected)}</strong>
-                {report.methods.length === 0 && <span className="muted small">{t('couriers.noCollections')}</span>}
-                {report.methods.map((m) => (
-                  <span key={m.method} className="small">
-                    {t(`method.${m.method}`)}: {m.count} · {money(m.amount)}
-                  </span>
-                ))}
-                <span className="muted small">{t('couriers.paidOnline')}: {report.paidOnline.count} · {money(report.paidOnline.amount)}</span>
-              </div>
-            </section>
+          {data.couriers.length > 0 && (
+            <div style={{ display: 'grid', gap: '0.7rem', gridTemplateColumns: 'repeat(auto-fit, minmax(255px, 1fr))', marginTop: '0.7rem' }}>
+              <section className="card">
+                <span className="muted small">{t('couriers.collectedByMethod')}</span>
+                <h3 style={{ margin: '0.15rem 0 0.7rem' }}>{money(report ? report.totalCollected : data.totals.collected)}</h3>
+                {(report ? report.methods.length : 0) === 0 && (report?.paidOnline.amount ?? 0) === 0
+                  ? <p className="muted small" style={{ margin: 0 }}>{t('couriers.noCollections')}</p>
+                  : (
+                    <MethodSplit
+                      total={report ? report.totalCollected : data.totals.collected}
+                      format={money}
+                      segments={[
+                        ...(report?.methods ?? []).map((m) => ({ label: t(`method.${m.method}`), value: m.amount })),
+                        ...(report && report.paidOnline.amount > 0 ? [{ label: t('couriers.paidOnline'), value: report.paidOnline.amount }] : []),
+                      ]}
+                    />
+                  )}
+              </section>
+              <section className="card">
+                <span className="muted small">{t('couriers.chartDeliveredBy')}</span>
+                <div style={{ marginTop: '0.7rem' }}>
+                  <RankedBars format={(n) => String(n)} items={data.couriers.map((c) => ({ label: c.name, value: c.delivered }))} />
+                </div>
+              </section>
+              <section className="card">
+                <span className="muted small">{t('couriers.chartCollectedBy')}</span>
+                <div style={{ marginTop: '0.7rem' }}>
+                  <RankedBars format={money} items={data.couriers.map((c) => ({ label: c.name, value: c.collected.total }))} />
+                </div>
+              </section>
+            </div>
           )}
 
           {data.couriers.length === 0 && <p className="muted" style={{ marginTop: '1rem' }}>{t('couriers.noCouriers')}</p>}
@@ -122,6 +140,17 @@ export default function CouriersPage() {
                     {c.delivered} {t('couriers.delivered')} · {c.collected.cashToHandIn > 0 ? `${t('couriers.cashToHandIn')}: ${money(c.collected.cashToHandIn)}` : t('couriers.noCash')}
                   </span>
                 </header>
+
+                <div style={{ marginTop: '0.75rem' }}>
+                  <MiniBars
+                    format={mins}
+                    items={[
+                      { label: t('couriers.assignToPickup'), value: c.timings.assignToPickup.average },
+                      { label: t('couriers.onTheRoad'), value: c.timings.onTheRoad.average },
+                      { label: t('couriers.readyToDelivered'), value: c.timings.readyToDelivered.average },
+                    ]}
+                  />
+                </div>
 
                 <div style={{ display: 'grid', gap: '0.6rem', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', marginTop: '0.7rem' }}>
                   <div>
