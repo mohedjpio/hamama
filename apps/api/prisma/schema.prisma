@@ -20,6 +20,7 @@ model User {
   name          String
   courierOrders Order[]   @relation("OrderCourier")
   orderStatusLogs OrderStatusLog[]
+  chatMessages    OrderChatMessage[]
   collectedOrders Order[] @relation("OrderCollectedBy")
   locale        String    @default("ar") // UI + transactional email language: ar, en, fr
   emailVerifiedAt DateTime? @db.Timestamptz
@@ -167,6 +168,8 @@ model RestaurantMember {
   restaurantId String   @db.Uuid
   userId       String   @db.Uuid
   role         RestaurantRole
+  /// A courier may let the customer see his phone in the order chat. Off by default.
+  sharePhone   Boolean  @default(false)
   createdAt    DateTime @default(now()) @db.Timestamptz
 
   restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
@@ -645,6 +648,14 @@ enum CollectedMethod {
   EWALLET
 }
 
+/// Who wrote a chat message on an order. The customer has no account, only
+/// the order's chat token.
+enum ChatSide {
+  CUSTOMER
+  COURIER
+  STAFF
+}
+
 enum OrderStatus {
   NEW
   CONFIRMED
@@ -694,6 +705,11 @@ model Order {
   courierAssignedAt DateTime? @db.Timestamptz
   /// Append-only: one row per status change, written with the status it moved to.
   statusLogs        OrderStatusLog[]
+  /// Random per-order token the customer's browser keeps with their last order.
+  chatToken         String?          @unique @db.VarChar(64)
+  chatCustomerMuted Boolean          @default(false)
+  chatCourierMuted  Boolean          @default(false)
+  chatMessages      OrderChatMessage[]
   total        Decimal  @db.Decimal(12, 2)
   currency     String   @db.Char(3)
   paymentMethod   OrderPaymentMethod @default(CASH)
@@ -713,6 +729,23 @@ model Order {
   @@unique([restaurantId, orderNumber])
   @@index([restaurantId, status, createdAt])
   @@index([restaurantId, courierUserId])
+}
+
+/// One message on an order's chat. Never edited or deleted by its sender; a
+/// staff member can hide it, which keeps the row and drops it from the thread.
+model OrderChatMessage {
+  id             String   @id @default(uuid()) @db.Uuid
+  orderId        String   @db.Uuid
+  order          Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  side           ChatSide
+  authorUserId   String?  @db.Uuid
+  author         User?    @relation(fields: [authorUserId], references: [id], onDelete: SetNull)
+  body           String   @db.VarChar(500)
+  at             DateTime @default(now()) @db.Timestamptz
+  hiddenAt       DateTime? @db.Timestamptz
+  hiddenByUserId String?  @db.Uuid
+
+  @@index([orderId, at])
 }
 
 /// Append-only status trail. Old orders have no rows here, so timings that

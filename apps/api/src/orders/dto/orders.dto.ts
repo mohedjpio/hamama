@@ -1,7 +1,7 @@
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize, ArrayMinSize, IsArray, IsEnum, IsIn, IsInt, IsOptional,
-  IsString, IsUUID, Length, Matches, Max, Min, ValidateNested,
+  IsBoolean, IsString, IsUUID, Length, Matches, Max, Min, ValidateNested,
 } from 'class-validator';
 import { OrderStatus, OrderType } from '@prisma/client';
 
@@ -123,4 +123,19 @@ export class CourierStatusDto {
   @IsOptional()
   @IsIn(['CASH', 'CARD', 'INSTAPAY', 'EWALLET'])
   collectedMethod?: 'CASH' | 'CARD' | 'INSTAPAY' | 'EWALLET';
+}
+
+/** One chat message. Text only, 500 characters; links are stripped to text. */
+export class ChatMessageDto {
+  @IsString()
+  @Length(1, 500)
+  text!: string;
+}
+
+export class ChatMuteDto {
+  @IsIn(['CUSTOMER', 'COURIER'])
+  side!: 'CUSTOMER' | 'COURIER';
+
+  @IsBoolean()
+  muted!: boolean;
 }

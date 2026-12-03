@@ -1,4 +1,5 @@
 import { isUsable } from '../billing/subscriptions.service';
+import { randomBytes } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { OrderStatus, Prisma } from '@prisma/client';
 import { PaymobService } from '../billing/paymob.service';
@@ -208,8 +209,14 @@ export class PublicOrdersService {
           currency: restaurant.currency,
           items: { create: itemCreates },
           statusLogs: { create: { status: 'NEW' } },
+          // The customer's browser keeps this with their last order; it is the
+          // only credential for the order's chat.
+          chatToken: randomBytes(24).toString('base64url'),
         },
-        select: { id: true, orderNumber: true, subtotal: true, deliveryFee: true, deliveryZone: true, total: true, currency: true, paymentMethod: true, paymentStatus: true, createdAt: true },
+        select: {
+          id: true, orderNumber: true, subtotal: true, deliveryFee: true, deliveryZone: true, total: true,
+          currency: true, paymentMethod: true, paymentStatus: true, createdAt: true, chatToken: true,
+        },
       });
     });
 
@@ -284,6 +291,7 @@ export class PublicOrdersService {
       select: {
         orderNumber: true, status: true, type: true, total: true, currency: true, paymentMethod: true, paymentStatus: true, createdAt: true,
         subtotal: true, deliveryFee: true, deliveryZone: true, courierName: true, courierPhone: true,
+        chatToken: true, courierUserId: true,
         items: {
           select: { productName: true, variantName: true, quantity: true, lineTotal: true, modifiers: true },
         },
@@ -291,12 +299,16 @@ export class PublicOrdersService {
     });
     // Same response whether the number is wrong or the phone is: no oracle.
     if (!order) throw errors.orderNotFound();
+    // The chat token only travels while the thread is open: a courier is
+    // assigned and the order is not finished.
+    const chatOpen = !!order.courierUserId && order.status !== 'COMPLETED' && order.status !== 'CANCELLED';
+    const withChat = { ...order, chatToken: chatOpen ? order.chatToken : null, courierUserId: undefined };
     // Courier contact is exposed only while the order is out for delivery;
     // before and after that the customer has no reason to see it.
     if (order.status !== 'OUT_FOR_DELIVERY') {
-      return { ...order, courierName: null, courierPhone: null };
+      return { ...withChat, courierName: null, courierPhone: null };
     }
-    return order;
+    return withChat;
   
     });
   }

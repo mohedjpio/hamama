@@ -1,14 +1,15 @@
 import { Module } from '@nestjs/common';
-import { CourierSelfController, CouriersController, OrdersController, PublicOrdersController } from './orders.controller';
+import { CourierSelfController, CouriersController, OrdersController, PublicOrderChatController, PublicOrdersController } from './orders.controller';
 import { OrdersService } from './orders.service';
 import { PublicOrdersService } from './public-orders.service';
 import { OrderEventsService } from './order-events.service';
+import { OrderChatService } from './order-chat.service';
 import { PrismaModule } from '../prisma/prisma.module';
 import { RateLimitModule } from '../common/rate-limit/rate-limit.module';
 
 @Module({
   imports: [PrismaModule, RateLimitModule],
-  controllers: [OrdersController, CouriersController, CourierSelfController, PublicOrdersController],
-  providers: [OrdersService, PublicOrdersService, OrderEventsService],
+  controllers: [OrdersController, CouriersController, CourierSelfController, PublicOrderChatController, PublicOrdersController],
+  providers: [OrdersService, PublicOrdersService, OrderEventsService, OrderChatService],
 })
 export class OrdersModule {}

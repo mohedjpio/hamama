@@ -8,10 +8,12 @@ import { KITCHEN_TARGETS, kitchenStatusEvent } from './orders.service';
 import { OrdersService } from './orders.service';
 import { PublicOrdersService } from './public-orders.service';
 import {
-  AssignCourierDto, CourierStatusDto, CreateOrderDto, ListOrdersQueryDto, UpdateCourierDto, UpdateOrderStatusDto,
+  AssignCourierDto, ChatMessageDto, ChatMuteDto, CourierStatusDto, CreateOrderDto, ListOrdersQueryDto,
+  UpdateCourierDto, UpdateOrderStatusDto,
 } from './dto/orders.dto';
 import { RestaurantGuard } from '../common/guards/restaurant.guard';
 import { OrderEventsService } from './order-events.service';
+import { OrderChatService } from './order-chat.service';
 import { CurrentMembership, MembershipInfo, Public, RestaurantRoles } from '../common/decorators';
 import { Ip } from '@nestjs/common';
 
@@ -21,6 +23,7 @@ export class OrdersController {
   constructor(
     private readonly orders: OrdersService,
     private readonly orderEvents: OrderEventsService,
+    private readonly chatService: OrderChatService,
   ) {}
 
   /**
@@ -83,6 +86,45 @@ export class OrdersController {
     return this.orders.updateStatus(m.restaurantId, orderId, dto.status, m.userId, dto.collectedMethod ?? null);
   }
 
+  /** The order's chat with the customer and the courier. Cashier and up. */
+  @Get(':orderId/chat')
+  @RestaurantRoles(RestaurantRole.CASHIER)
+  chat(@CurrentMembership() m: MembershipInfo, @Param('orderId', ParseUUIDPipe) orderId: string) {
+    return this.chatService.staffThread(m.restaurantId, orderId);
+  }
+
+  @Post(':orderId/chat')
+  @RestaurantRoles(RestaurantRole.CASHIER)
+  chatPost(
+    @CurrentMembership() m: MembershipInfo,
+    @Param('orderId', ParseUUIDPipe) orderId: string,
+    @Body() dto: ChatMessageDto,
+  ) {
+    return this.chatService.staffPost(m.restaurantId, orderId, m.userId, dto.text);
+  }
+
+  /** Staff can hide a message from the thread. The row stays. */
+  @Patch(':orderId/chat/:messageId/hide')
+  @RestaurantRoles(RestaurantRole.CASHIER)
+  hideMessage(
+    @CurrentMembership() m: MembershipInfo,
+    @Param('orderId', ParseUUIDPipe) orderId: string,
+    @Param('messageId', ParseUUIDPipe) messageId: string,
+  ) {
+    return this.chatService.hide(m.restaurantId, orderId, messageId, m.userId);
+  }
+
+  /** Owner or manager silences one side of this order's chat. */
+  @Patch(':orderId/chat/mute')
+  @RestaurantRoles(RestaurantRole.MANAGER)
+  muteChat(
+    @CurrentMembership() m: MembershipInfo,
+    @Param('orderId', ParseUUIDPipe) orderId: string,
+    @Body() dto: ChatMuteDto,
+  ) {
+    return this.chatService.mute(m.restaurantId, orderId, dto.side, dto.muted);
+  }
+
   @Patch(':orderId/courier-assignment')
   @RestaurantRoles(RestaurantRole.CASHIER)
   assignCourier(
@@ -124,12 +166,32 @@ export class CouriersController {
 @Controller('restaurants/:restaurantId/courier')
 @UseGuards(RestaurantGuard)
 export class CourierSelfController {
-  constructor(private readonly orders: OrdersService) {}
+  constructor(
+    private readonly orders: OrdersService,
+    private readonly chatService: OrderChatService,
+  ) {}
 
   @Get('orders')
   @RestaurantRoles(RestaurantRole.COURIER)
   board(@CurrentMembership() m: MembershipInfo) {
     return this.orders.courierBoard(m.restaurantId, m.userId);
+  }
+
+  /** The same order thread, from the courier's side. */
+  @Get('orders/:orderId/chat')
+  @RestaurantRoles(RestaurantRole.COURIER)
+  chat(@CurrentMembership() m: MembershipInfo, @Param('orderId', ParseUUIDPipe) orderId: string) {
+    return this.chatService.courierThread(m.restaurantId, orderId, m.userId);
+  }
+
+  @Post('orders/:orderId/chat')
+  @RestaurantRoles(RestaurantRole.COURIER)
+  chatPost(
+    @CurrentMembership() m: MembershipInfo,
+    @Param('orderId', ParseUUIDPipe) orderId: string,
+    @Body() dto: ChatMessageDto,
+  ) {
+    return this.chatService.courierPost(m.restaurantId, orderId, m.userId, dto.text);
   }
 
   @Patch('orders/:orderId/status')
@@ -140,6 +202,27 @@ export class CourierSelfController {
     @Body() dto: CourierStatusDto,
   ) {
     return this.orders.courierSetStatus(m.restaurantId, m.userId, orderId, dto.status, dto.collectedMethod ?? null);
+  }
+}
+
+/**
+ * The customer's side of an order chat. The order's own random token is the
+ * whole credential, so there is no slug and no phone here. A closed order's
+ * thread is not there at all.
+ */
+@Public()
+@Controller('public/order-chat')
+export class PublicOrderChatController {
+  constructor(private readonly chat: OrderChatService) {}
+
+  @Get(':token')
+  thread(@Param('token') token: string) {
+    return this.chat.customerThread(token);
+  }
+
+  @Post(':token')
+  post(@Param('token') token: string, @Body() dto: ChatMessageDto, @Ip() ip: string) {
+    return this.chat.customerPost(token, dto.text, ip);
   }
 }
 
