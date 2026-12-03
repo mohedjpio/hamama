@@ -30,14 +30,30 @@ export function isValidOpeningHours(value: unknown): boolean {
 
 const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
 
-function localParts(instant: Date, tz: string): { weekday: number; minutes: number } {
+function localParts(instant: Date, tz: string): { weekday: number; minutes: number; date: string } {
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit',
     hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
   }).formatToParts(instant);
   const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
-  const localMidnightUtc = Date.parse(`${get('year')}-${get('month')}-${get('day')}T00:00:00Z`);
-  return { weekday: new Date(localMidnightUtc).getUTCDay(), minutes: Number(get('hour')) * 60 + Number(get('minute')) };
+  const date = `${get('year')}-${get('month')}-${get('day')}`;
+  const localMidnightUtc = Date.parse(`${date}T00:00:00Z`);
+  return { weekday: new Date(localMidnightUtc).getUTCDay(), minutes: Number(get('hour')) * 60 + Number(get('minute')), date };
+}
+
+/** Civil local date+time in `tz` -> UTC instant. Iterates the zone offset;
+ *  a time inside a DST gap lands on the first valid instant after it. */
+function localToUtc(date: string, time: string, tz: string): Date {
+  const want = Date.parse(`${date}T${time}:00Z`);
+  let utc = want;
+  for (let i = 0; i < 4; i++) {
+    const { date: d2, minutes } = localParts(new Date(utc), tz);
+    const actual = Date.parse(`${d2}T00:00:00Z`) + minutes * 60_000;
+    const diff = want - actual;
+    if (diff === 0) return new Date(utc);
+    utc += diff;
+  }
+  return new Date(utc);
 }
 
 /** Whether the restaurant is open at `instant`. Unset hours = always open. */
@@ -56,4 +72,35 @@ export function isOpenAt(hours: OpeningHours | null | undefined, instant: Date, 
   });
   const openFromYesterday = yesterday.some(([o, c]) => toMin(c) <= toMin(o) && minutes < toMin(c));
   return openToday || openFromYesterday;
+}
+
+export interface NextOpening {
+  /** Restaurant-local civil date/time of the next opening, for display. */
+  localDate: string; // YYYY-MM-DD
+  localTime: string; // HH:MM
+  /** Restaurant-local civil date of `instant`, so the client can say today/tomorrow/weekday. */
+  today: string;
+}
+
+/**
+ * The next moment the restaurant opens after `instant`, as restaurant-local
+ * civil time. Returns null when the restaurant is open now, when hours are
+ * unset (always open), or when no day in the coming week opens at all.
+ * Overnight and split shifts fall out of the day scan naturally.
+ */
+export function nextOpening(hours: OpeningHours | null | undefined, instant: Date, tz: string): NextOpening | null {
+  if (!hours) return null;
+  if (isOpenAt(hours, instant, tz)) return null;
+  const { date: today } = localParts(instant, tz);
+  let best: { at: number; localDate: string; localTime: string } | null = null;
+  for (let add = 0; add <= 7; add++) {
+    const date = new Date(Date.parse(`${today}T00:00:00Z`) + add * 86_400_000).toISOString().slice(0, 10);
+    const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
+    for (const [open] of hours[String(weekday)] ?? []) {
+      const at = localToUtc(date, open, tz).getTime();
+      if (at <= instant.getTime()) continue;
+      if (!best || at < best.at) best = { at, localDate: date, localTime: open };
+    }
+  }
+  return best ? { localDate: best.localDate, localTime: best.localTime, today } : null;
 }

@@ -43,6 +43,10 @@ export interface Props {
   onlinePayment?: boolean;
   /** Live menu products, used to rebuild a stored "order again" snapshot with current names/prices/availability. */
   products: Product[];
+  /** Outside opening hours: browsing stays on, cart/checkout/reorder stop. */
+  closed?: boolean;
+  /** Prebuilt "opens ..." line for the closed state, already localized. */
+  closedLabel?: string;
 }
 
 export interface OrderingCtx {
@@ -60,16 +64,19 @@ export function t(lang: string, key: string): string {
 }
 
 /** Small "+" affordance rendered inside each template's item layout. */
-export function AddButton({ p, ctx, onAdd }: { p: Product; ctx: { colors: Props['colors'] }; onAdd: (p: Product) => void }) {
+export function AddButton({ p, ctx, onAdd }: { p: Product; ctx: { colors: Props['colors']; closed?: boolean }; onAdd: (p: Product) => void }) {
   const needsConfig = p.variants.length > 0 || p.modifierGroups.length > 0;
   const [added, setAdded] = useState(false);
+  const closed = ctx.closed === true;
   return (
     <button
       type="button"
       aria-label={needsConfig ? 'customize and add' : 'add to cart'}
+      aria-disabled={closed}
       className={`ob-btn${added ? ' ob-added' : ''}`}
       onClick={(e) => {
         e.stopPropagation();
+        if (closed) return; // browsing stays on; ordering waits for opening hours
         setAdded(true);
         flyToCart(e.currentTarget, ctx.colors.accent);
         onAdd(p);
@@ -77,9 +84,9 @@ export function AddButton({ p, ctx, onAdd }: { p: Product; ctx: { colors: Props[
       }}
       style={{
         background: ctx.colors.accent, color: ctx.colors.bg, border: 'none', borderRadius: 999,
-        minWidth: 34, height: 34, fontSize: '1.15rem', fontWeight: 800, cursor: 'pointer',
+        minWidth: 34, height: 34, fontSize: '1.15rem', fontWeight: 800, cursor: closed ? 'not-allowed' : 'pointer',
         display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: '0 0.6rem',
-        flexShrink: 0,
+        flexShrink: 0, opacity: closed ? 0.35 : 1,
       }}
     >
       <span className="ob-content">{needsConfig ? '＋・' : '＋'}</span>
@@ -130,7 +137,7 @@ export function PriceChip({ value, currency, lang }: { value: number | string; c
   );
 }
 
-export function OrderingLayer({ slug, lang, currency, isRtl, colors, delivery, onlinePayment, products, children }: Props & { children: (openFor: (p: Product) => void, cartCtl: { count: number; openCart: () => void }) => React.ReactNode }) {
+export function OrderingLayer({ slug, lang, currency, isRtl, colors, delivery, onlinePayment, products, closed, closedLabel, children }: Props & { children: (openFor: (p: Product) => void, cartCtl: { count: number; openCart: () => void }) => React.ReactNode }) {
   const [cart, setCart] = useState<CartLine[]>([]);
   const [configuring, setConfiguring] = useState<Product | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -150,6 +157,7 @@ export function OrderingLayer({ slug, lang, currency, isRtl, colors, delivery, o
   }, [cart, hydrated, slug]);
 
   const openFor = (p: Product) => {
+    if (closed) return; // backstop: the buttons are disabled, but never add while closed
     if (p.variants.length > 0 || p.modifierGroups.length > 0) {
       setConfiguring(p);
       return;
@@ -253,10 +261,11 @@ export function OrderingLayer({ slug, lang, currency, isRtl, colors, delivery, o
         <CartDrawer
           slug={slug} cart={cart} setCart={setCart} lang={lang} currency={currency}
           isRtl={isRtl} colors={colors} delivery={delivery} onlinePayment={onlinePayment}
+          closed={closed} closedLabel={closedLabel}
           onClose={() => setDrawerOpen(false)}
         />
       )}
-      <LastOrderChip slug={slug} lang={lang} colors={colors} onReorder={reorder} openCart={() => setDrawerOpen(true)} />
+      <LastOrderChip slug={slug} lang={lang} colors={colors} closed={closed} onReorder={reorder} openCart={() => setDrawerOpen(true)} />
     </>
   );
 }
@@ -455,8 +464,8 @@ export function OrderStatus({ slug, orderNumber, phone, lang, colors, onPaymentS
 }
 
 /** Small persistent chip so a returning customer can follow their last order. */
-function LastOrderChip({ slug, lang, colors, onReorder, openCart }: {
-  slug: string; lang: string; colors: Props['colors'];
+function LastOrderChip({ slug, lang, colors, closed, onReorder, openCart }: {
+  slug: string; lang: string; colors: Props['colors']; closed?: boolean;
   onReorder: (items: ReorderItem[]) => { added: number; skipped: number };
   openCart: () => void;
 }) {
@@ -495,7 +504,7 @@ function LastOrderChip({ slug, lang, colors, onReorder, openCart }: {
           padding: '0.8rem', boxShadow: '0 6px 24px rgba(0,0,0,0.2)', minWidth: 190, textAlign: 'center',
         }}>
           <OrderStatus slug={slug} orderNumber={last.orderNumber} phone={last.phone} lang={lang} colors={colors} />
-          {last.items && last.items.length > 0 && (
+          {last.items && last.items.length > 0 && !closed && (
             <button type="button" onClick={() => {
               const { added, skipped } = onReorder(last.items!);
               if (added === 0) { setNote(t(lang, 'order.reorderNone')); return; }

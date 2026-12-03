@@ -222,5 +222,36 @@ describe('Public menu, cache, QR, themes, uploads (e2e, real PostgreSQL)', () =>
       expect((await menu().expect(200)).body.openNow).toBe(true);
       await order().expect(201);
     });
+
+    it('nextOpen carries restaurant-local civil times for the banner', async () => {
+      const { rest, auth } = await publishMenuWithContent();
+      const menu = () => t.http.get(`/api/v1/public/menus/${rest.slug}`);
+
+      // Local now in the restaurant zone (Africa/Cairo default).
+      const parts = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+      }).formatToParts(new Date());
+      const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
+      const today = `${get('year')}-${get('month')}-${get('day')}`;
+      const hour = Number(get('hour'));
+      const openHour = (hour + 2) % 24;
+      const openTime = `${String(openHour).padStart(2, '0')}:00`;
+      const expectedDate = hour + 2 <= 23
+        ? today
+        : new Date(Date.parse(`${today}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+
+      const hours = Object.fromEntries(['0', '1', '2', '3', '4', '5', '6'].map((d) => [d, [[openTime, '23:59']]]));
+      await setHours(rest.id, auth, hours).expect(200);
+      const body = (await menu().expect(200)).body;
+      expect(body.openNow).toBe(false);
+      expect(body.nextOpen).toEqual({ localDate: expectedDate, localTime: openTime, today });
+
+      // A week with no open days: closed, and nothing to point at.
+      await setHours(rest.id, auth, {}).expect(200);
+      const empty = (await menu().expect(200)).body;
+      expect(empty.openNow).toBe(false);
+      expect(empty.nextOpen).toBeNull();
+    });
   });
 });

@@ -366,6 +366,8 @@ export default {
   },
   menu: {
     poweredBy: 'Powered by MenuSaaS', menuOf: 'المنيو',
+    closedBanner: 'المطعم مقفول دلوقتي', closedBrowse: 'تقدر تتفرج على المنيو — الطلب يرجع لما نفتح',
+    opens: 'يفتح', todayWord: 'النهاردة', tomorrowWord: 'بكرة', onDay: 'يوم', atTime: 'الساعة',
     langAr: 'عربي', langEn: 'EN', langFr: 'FR', searchDishes: 'دوّر على أكلة…',
   },
 };

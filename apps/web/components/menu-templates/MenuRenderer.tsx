@@ -10,6 +10,9 @@ import { AddButton, OrderingLayer } from './ordering';
 import ZoomableImage from './ZoomableImage';
 
 export interface PublicMenuData {
+  openNow: boolean;
+  /** Restaurant-local civil time of the next opening; null when open, always-open, or no open day this week. */
+  nextOpen: { localDate: string; localTime: string; today: string } | null;
   restaurant: {
     name: string; nameEn?: string | null; nameFr?: string | null;
     description?: string | null; descriptionEn?: string | null; descriptionFr?: string | null;
@@ -50,6 +53,24 @@ interface Ctx {
   currency: string;
   locale: string;
   colors: { bg: string; fg: string; card: string; accent: string };
+  /** Outside the owner's opening hours: browsing stays on, adding does not. */
+  closed?: boolean;
+}
+
+/** "opens today at 6 PM" style line from the restaurant-local civil times. */
+export function formatNextOpen(nextOpen: NonNullable<PublicMenuData['nextOpen']>, lang: string): string {
+  const locale = lang === 'fr' ? 'fr-FR' : lang === 'en' ? 'en-US' : 'ar-EG';
+  const dayDiff = Math.round((Date.parse(`${nextOpen.localDate}T00:00:00Z`) - Date.parse(`${nextOpen.today}T00:00:00Z`)) / 86_400_000);
+  const weekday = new Intl.DateTimeFormat(locale, { weekday: 'long', timeZone: 'UTC' })
+    .format(new Date(`${nextOpen.localDate}T00:00:00Z`));
+  const dayWord = dayDiff === 0 ? translate(lang, 'menu.todayWord')
+    : dayDiff === 1 ? translate(lang, 'menu.tomorrowWord')
+    : `${translate(lang, 'menu.onDay')} ${weekday}`.trim();
+  const [hh, mm] = nextOpen.localTime.split(':').map(Number);
+  const time = new Intl.DateTimeFormat(locale, {
+    hour: 'numeric', minute: '2-digit', timeZone: 'UTC', hour12: lang !== 'fr',
+  }).format(new Date(Date.UTC(2020, 0, 1, hh, mm)));
+  return `${translate(lang, 'menu.opens')} ${dayWord} ${translate(lang, 'menu.atTime')} ${time}`;
 }
 
 // Names must render (they are how the customer orders), so a missing
@@ -940,7 +961,11 @@ export function MenuRenderer({ data, tpl, colors, lang, preview, strings }: {
   if (strings) registerMenuStrings(strings.lang, strings.dict);
   const effectiveLang = lang === 'en' || lang === 'fr' ? lang : lang === 'ar' ? 'ar' : restaurant.locale;
   const isRtl = effectiveLang === 'ar';
-  const baseCtx: Ctx = { tpl, isRtl, lang: effectiveLang, currency: restaurant.currency, locale: effectiveLang, colors, preview };
+  const closed = data.openNow === false;
+  const closedLabel = closed
+    ? data.nextOpen ? formatNextOpen(data.nextOpen, effectiveLang) : null
+    : null;
+  const baseCtx: Ctx = { tpl, isRtl, lang: effectiveLang, currency: restaurant.currency, locale: effectiveLang, colors, preview, closed };
   const logo = mediaUrl(restaurant.logoUrl);
   const ornate = tpl.header === 'ornate';
 
@@ -1002,6 +1027,7 @@ export function MenuRenderer({ data, tpl, colors, lang, preview, strings }: {
     <OrderingLayer slug={restaurant.slug} lang={effectiveLang} currency={restaurant.currency} isRtl={isRtl} colors={colors}
       onlinePayment={restaurant.onlinePayment === true}
       products={menu.categories.flatMap((c) => c.products)}
+      closed={closed} closedLabel={closedLabel ?? undefined}
       delivery={{ prepMinutes: restaurant.prepMinutes ?? null, zones: restaurant.deliveryZones ?? [] }}>
       {(openFor, cartCtl) => {
         const ctx: Ctx = { ...baseCtx, onAdd: (p) => { if (!preview) reportRef.current('product_view', { productId: p.id }); openFor(p); } };
@@ -1031,6 +1057,26 @@ export function MenuRenderer({ data, tpl, colors, lang, preview, strings }: {
         <div ref={sentinelRef} aria-hidden style={{ height: 1 }} />
         <MenuHeroHeader ctx={baseCtx} restaurant={restaurant} menu={menu} logo={logo}
           ornate={ornate} search={search} setSearch={setSearch} />
+
+        {closed && (
+          <div role="status" style={{
+            margin: '0 0 1.2rem', padding: '0.85rem 1.1rem', borderRadius: 14,
+            background: colors.card, border: `1.5px solid ${colors.accent}55`,
+            boxShadow: '0 4px 18px rgba(0,0,0,0.12)', textAlign: 'center',
+          }}>
+            <p style={{ margin: 0, fontWeight: 800, fontSize: '0.98rem', color: colors.fg }}>
+              {translate(effectiveLang, 'menu.closedBanner')}
+            </p>
+            {closedLabel && (
+              <p style={{ margin: '0.3rem 0 0', fontWeight: 800, fontSize: '0.92rem', color: colors.accent }}>
+                {closedLabel}
+              </p>
+            )}
+            <p style={{ margin: '0.3rem 0 0', fontSize: '0.82rem', opacity: 0.72 }}>
+              {translate(effectiveLang, 'menu.closedBrowse')}
+            </p>
+          </div>
+        )}
 
         {tpl.layout === 'blendy' && !q && (
           <BlendyHero ctx={ctx} restaurantName={pickName(restaurant.name, restaurant.nameEn, restaurant.nameFr, effectiveLang)}

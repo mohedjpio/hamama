@@ -1,4 +1,4 @@
-import { isOpenAt, isValidOpeningHours } from '../../src/common/opening-hours';
+import { isOpenAt, isValidOpeningHours, nextOpening } from '../../src/common/opening-hours';
 import type { OpeningHours } from '../../src/common/opening-hours';
 
 describe('opening hours', () => {
@@ -56,6 +56,78 @@ describe('opening hours', () => {
       const hours: OpeningHours = { '0': [['22:00', '02:00']] }; // Sunday night
       expect(isOpenAt(hours, new Date('2026-05-31T22:30:00Z'), tz)).toBe(true); // Mon 01:30 local
       expect(isOpenAt(hours, new Date('2026-05-31T19:30:00Z'), tz)).toBe(true); // Sun 22:30 local
+    });
+  });
+
+  describe('nextOpening', () => {
+    // 2026-06-01 is a Monday; June local = UTC+3 (Egypt DST).
+    it('is null when hours are unset or the restaurant is open now', () => {
+      expect(nextOpening(null, new Date('2026-06-01T06:00:00Z'), tz)).toBeNull();
+      const hours: OpeningHours = { '1': [['10:00', '23:00']] };
+      expect(nextOpening(hours, new Date('2026-06-01T10:00:00Z'), tz)).toBeNull(); // 13:00 local, inside
+    });
+
+    it('closed earlier the same day: opens today at the first range', () => {
+      const hours: OpeningHours = { '1': [['10:00', '23:00']] };
+      // 09:00 local
+      expect(nextOpening(hours, new Date('2026-06-01T06:00:00Z'), tz)).toEqual({
+        localDate: '2026-06-01', localTime: '10:00', today: '2026-06-01',
+      });
+    });
+
+    it('an instant seconds before opening still resolves to that opening (offset math is exact)', () => {
+      const hours: OpeningHours = { '1': [['10:00', '23:00']] };
+      // 09:59:30 local; a one-hour offset slip would push the answer a week out
+      expect(nextOpening(hours, new Date('2026-06-01T06:59:30Z'), tz)?.localDate).toBe('2026-06-01');
+    });
+
+    it('after the last range: tomorrow when the next day opens', () => {
+      const hours: OpeningHours = { '1': [['10:00', '12:00']], '2': [['09:00', '22:00']] };
+      // Monday 13:00 local
+      expect(nextOpening(hours, new Date('2026-06-01T10:00:00Z'), tz)).toEqual({
+        localDate: '2026-06-02', localTime: '09:00', today: '2026-06-01',
+      });
+    });
+
+    it('after the last range with no other open day: same day next week', () => {
+      const hours: OpeningHours = { '1': [['10:00', '12:00']] };
+      // Monday 13:00 local
+      expect(nextOpening(hours, new Date('2026-06-01T10:00:00Z'), tz)).toEqual({
+        localDate: '2026-06-08', localTime: '10:00', today: '2026-06-01',
+      });
+    });
+
+    it('overnight shift: closed at midday opens this evening, closed after the 02:00 tail waits a week', () => {
+      const hours: OpeningHours = { '1': [['18:00', '02:00']] };
+      // Monday 13:00 local -> opens tonight
+      expect(nextOpening(hours, new Date('2026-06-01T10:00:00Z'), tz)).toEqual({
+        localDate: '2026-06-01', localTime: '18:00', today: '2026-06-01',
+      });
+      // Tuesday 03:00 local: Monday's overnight range ended at 02:00, so next Monday 18:00
+      expect(nextOpening(hours, new Date('2026-06-02T00:00:00Z'), tz)).toEqual({
+        localDate: '2026-06-08', localTime: '18:00', today: '2026-06-02',
+      });
+    });
+
+    it('split shift: closed in the gap opens at the second range today', () => {
+      const hours: OpeningHours = { '1': [['10:00', '12:00'], ['17:00', '23:00']] };
+      // Monday 13:30 local
+      expect(nextOpening(hours, new Date('2026-06-01T10:30:00Z'), tz)).toEqual({
+        localDate: '2026-06-01', localTime: '17:00', today: '2026-06-01',
+      });
+    });
+
+    it('a week with no open days has no next opening', () => {
+      expect(nextOpening({}, new Date('2026-06-01T06:00:00Z'), tz)).toBeNull();
+    });
+
+    it('winter time (no DST, UTC+2) still resolves local civil times', () => {
+      // 2026-01-07 is a Wednesday; January local = UTC+2.
+      const hours: OpeningHours = { '3': [['12:00', '22:00']] };
+      // 10:00 local
+      expect(nextOpening(hours, new Date('2026-01-07T08:00:00Z'), tz)).toEqual({
+        localDate: '2026-01-07', localTime: '12:00', today: '2026-01-07',
+      });
     });
   });
 });

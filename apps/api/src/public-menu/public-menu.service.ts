@@ -5,8 +5,8 @@ import { PaymobService } from '../billing/paymob.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CacheService, PUBLIC_MENU_KEY, PUBLIC_MENU_TTL_MS } from '../cache/cache.service';
 import { errors } from '../common/errors';
-import { isOpenAt } from '../common/opening-hours';
-import type { OpeningHours } from '../common/opening-hours';
+import { isOpenAt, nextOpening } from '../common/opening-hours';
+import type { NextOpening, OpeningHours } from '../common/opening-hours';
 
 /** Same rule as billing: only these statuses keep a restaurant online. */
 
@@ -150,11 +150,13 @@ export class PublicMenuService {
   /** openNow changes with the clock, so it is computed on every read from
    *  the cached payload's hours+zone, never cached. The zone itself is an
    *  internal detail and is stripped from the response. */
-  private withOpenNow<T extends object>(payload: T): T & { openNow: boolean } {
+  private withOpenNow<T extends object>(payload: T): T & { openNow: boolean; nextOpen: NextOpening | null } {
     const restaurant = (payload as { restaurant?: { openingHours?: OpeningHours | null; timezone?: string } }).restaurant;
     const hours = restaurant?.openingHours ?? null;
     const tz = restaurant?.timezone ?? 'Africa/Cairo';
     if (restaurant) delete restaurant.timezone;
-    return { ...payload, openNow: isOpenAt(hours, new Date(), tz) };
+    const now = new Date();
+    const openNow = isOpenAt(hours, now, tz);
+    return { ...payload, openNow, nextOpen: openNow ? null : nextOpening(hours, now, tz) };
   }
 }

@@ -366,6 +366,8 @@ export default {
   },
   menu: {
     poweredBy: 'Powered by MenuSaaS', menuOf: 'Menu',
+    closedBanner: 'Fermé pour le moment', closedBrowse: 'Vous pouvez parcourir le menu — les commandes reprennent à l\'ouverture',
+    opens: 'Ouvre', todayWord: "aujourd'hui", tomorrowWord: 'demain', onDay: '', atTime: 'à',
     langAr: 'عربي', langEn: 'EN', langFr: 'FR', searchDishes: 'Rechercher un plat…',
   },
 };

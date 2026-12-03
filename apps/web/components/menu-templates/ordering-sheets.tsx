@@ -166,10 +166,11 @@ const stepBtn: React.CSSProperties = { background: 'none', border: 'none', fontS
 
 /* ---------------- Cart drawer + checkout ---------------- */
 
-export function CartDrawer({ slug, cart, setCart, lang, currency, isRtl, colors, delivery, onlinePayment, onClose }: {
+export function CartDrawer({ slug, cart, setCart, lang, currency, isRtl, colors, delivery, onlinePayment, closed, closedLabel, onClose }: {
   slug: string; cart: CartLine[]; setCart: (c: CartLine[]) => void;
   lang: string; currency: string; isRtl: boolean; colors: Props['colors'];
   delivery?: Props['delivery']; onlinePayment?: boolean; onClose: () => void;
+  closed?: boolean; closedLabel?: string;
 }) {
   const zones = delivery?.zones ?? [];
   const [zoneId, setZoneId] = useState('');
@@ -317,9 +318,15 @@ export function CartDrawer({ slug, cart, setCart, lang, currency, isRtl, colors,
                   <span>{t(lang, 'order.total')}</span>
                   <span style={{ color: colors.accent }}>{formatPrice(total, currency, lang)}</span>
                 </div>
-                <button type="button" onClick={() => setStep('checkout')} style={primaryBtn(colors)}>
+                <button type="button" onClick={() => setStep('checkout')} disabled={closed}
+                  style={{ ...primaryBtn(colors), opacity: closed ? 0.45 : 1, cursor: closed ? 'not-allowed' : 'pointer' }}>
                   {t(lang, 'order.checkout')}
                 </button>
+                {closed && (
+                  <p style={{ margin: '0.4rem 0 0', fontSize: '0.8rem', fontWeight: 700, color: colors.accent, textAlign: 'center' }}>
+                    {t(lang, 'menu.closedBanner')}{closedLabel ? ` · ${closedLabel}` : ''}
+                  </p>
+                )}
               </>
             )}
           </>

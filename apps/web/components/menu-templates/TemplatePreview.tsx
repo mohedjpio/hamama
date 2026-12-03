@@ -32,6 +32,8 @@ function prod(id: string, name: string, nameEn: string, price: number, desc?: st
 }
 
 const SAMPLE: PublicMenuData = {
+  openNow: true,
+  nextOpen: null,
   restaurant: {
     name: 'مطعم النيل', nameEn: 'Nile House', nameFr: null,
     description: 'مشويات وأسماك طازة', descriptionEn: 'Grills and fresh fish', descriptionFr: null,
