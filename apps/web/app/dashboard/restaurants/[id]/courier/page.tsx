@@ -4,6 +4,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { apiFetch } from '../../../../../lib/api';
 import { formatPrice } from '../../../../../lib/format';
 import { useI18n } from '../../../../../components/I18n';
+import { OrderChat } from '../../../../../components/OrderChat';
 
 type CStatus = 'NEW' | 'CONFIRMED' | 'PREPARING' | 'READY' | 'OUT_FOR_DELIVERY' | 'COMPLETED' | 'CANCELLED';
 interface CItem { productName: string; variantName: string | null; quantity: number }
@@ -39,6 +40,7 @@ export default function CourierPage() {
   const { t, locale } = useI18n();
   const [orders, setOrders] = useState<COrder[] | null>(null);
   const [busy, setBusy] = useState('');
+  const [chatFor, setChatFor] = useState<string | null>(null);
   const [error, setError] = useState('');
   const token = () => localStorage.getItem('accessToken') ?? '';
 
@@ -126,6 +128,14 @@ export default function CourierPage() {
           </span>
           {o.courierAssignedAt && <span className="muted small">{clock(o.courierAssignedAt, locale)}</span>}
         </div>
+
+        <button type="button" className="btn btn-ghost" style={{ padding: '0.25rem 0.6rem', fontSize: '0.85rem', justifySelf: 'start' }}
+          onClick={() => setChatFor((cur) => (cur === o.id ? null : o.id))}>
+          💬 {t('chat.title')}
+        </button>
+        {chatFor === o.id && (
+          <OrderChat path={`/restaurants/${restaurantId}/courier/orders/${o.id}/chat`} authToken={token} onClose={() => setChatFor(null)} />
+        )}
 
         {withActions && next && next.to === 'COMPLETED' && o.amountToCollect && (
           <>

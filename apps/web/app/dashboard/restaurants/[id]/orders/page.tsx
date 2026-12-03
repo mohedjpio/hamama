@@ -4,6 +4,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { API_URL, apiFetch } from '../../../../../lib/api';
 import { formatPrice } from '../../../../../lib/format';
 import { useI18n } from '../../../../../components/I18n';
+import { OrderChat } from '../../../../../components/OrderChat';
 
 type Status = 'NEW' | 'CONFIRMED' | 'PREPARING' | 'READY' | 'OUT_FOR_DELIVERY' | 'COMPLETED' | 'CANCELLED';
 const STATUSES: Status[] = ['NEW', 'CONFIRMED', 'PREPARING', 'READY', 'COMPLETED', 'CANCELLED'];
@@ -125,6 +126,7 @@ export default function OrdersPage() {
 
   const [orders, setOrders] = useState<Order[] | null>(null);
   const [couriers, setCouriers] = useState<CourierAccount[]>([]);
+  const [chatFor, setChatFor] = useState<string | null>(null);
   const [filter, setFilter] = useState<Status | 'ALL'>('ALL');
   const [error, setError] = useState('');
   const [busyId, setBusyId] = useState('');
@@ -371,6 +373,18 @@ export default function OrdersPage() {
 
               {o.type === 'DELIVERY' && o.status !== 'COMPLETED' && o.status !== 'CANCELLED' && (
                 <CourierEditor restaurantId={restaurantId} order={o} token={token} couriers={couriers} onSaved={load} />
+              )}
+
+              {o.courierUserId && (
+                <>
+                  <button type="button" className="btn btn-ghost" style={{ marginTop: '0.5rem', padding: '0.25rem 0.6rem', fontSize: '0.85rem' }}
+                    onClick={() => setChatFor((cur) => (cur === o.id ? null : o.id))}>
+                    💬 {t('chat.title')}
+                  </button>
+                  {chatFor === o.id && (
+                    <OrderChat path={`/restaurants/${restaurantId}/orders/${o.id}/chat`} authToken={token} onClose={() => setChatFor(null)} />
+                  )}
+                </>
               )}
 
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.7rem', gap: '0.6rem', flexWrap: 'wrap' }}>

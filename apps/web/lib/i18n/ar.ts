@@ -292,6 +292,15 @@ export default {
     courierSeats: 'حسابات المندوبين المستخدمة', courierSeatsOf: 'من', courierSeatsNone: 'خطتك مش بتشمل حسابات مندوبين.',
   },
   method: { CASH: 'كاش', CARD: 'كارت', INSTAPAY: 'انستاباي', EWALLET: 'محفظة' },
+  chat: {
+    title: 'محادثة', close: 'إغلاق', placeholder: 'اكتب رسالة', send: 'إرسال',
+    empty: 'مفيش رسائل لسه.', closed: 'المحادثة دي مقفولة.',
+    failed: 'معرفناش نحمّل المحادثة.',
+    CHAT_TOO_FAST: 'رسالة كل كام ثانية بس.', CHAT_TOO_LONG: 'الرسالة أقصاها 500 حرف.',
+    CHAT_EMPTY: 'الرسالة مش فاضية.', CHAT_MUTED: 'الإرسال متوقف في المحادثة دي.',
+    CHAT_CLOSED: 'المحادثة دي مقفولة.', CHAT_ORDER_LIMIT: 'المحادثة دي وصلت حدها.',
+    CHAT_SENDER_LIMIT: 'رسائل كتير على الطلب ده. جرّب بعدين.',
+  },
   courier: {
     nav: 'التوصيلات',
     title: 'توصيلاتي', lead: 'الطلبات المسلّمة لك بس.',

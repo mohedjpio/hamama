@@ -5,6 +5,7 @@ import { API_URL } from '../../lib/api';
 import { formatPriceParts } from '../../lib/format';
 import { menuT } from '../../lib/i18n/menu-strings';
 import type { PublicMenuData } from './MenuRenderer';
+import { OrderChat } from '../OrderChat';
 
 export type Product = PublicMenuData['menu']['categories'][number]['products'][number];
 
@@ -292,6 +293,7 @@ export function OrderStatus({ slug, orderNumber, phone, lang, colors, onPaymentS
   const [confirmingCancel, setConfirmingCancel] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [cancelError, setCancelError] = useState('');
+  const [chatToken, setChatToken] = useState<string | null>(null);
 
   const refresh = async () => {
     setLoading(true);
@@ -300,6 +302,9 @@ export function OrderStatus({ slug, orderNumber, phone, lang, colors, onPaymentS
       if (res.ok) {
         const data = await res.json();
         setOrder(data);
+        // The token only comes back while the thread is open; keep the last one
+        // so a finished order does not lose its transcript mid-view.
+        if (data.chatToken) setChatToken(data.chatToken);
         onPaymentState?.({ paymentMethod: data.paymentMethod, paymentStatus: data.paymentStatus });
       }
     } finally {
@@ -423,6 +428,11 @@ export function OrderStatus({ slug, orderNumber, phone, lang, colors, onPaymentS
               {t(lang, 'order.whatsappCourier')}
             </a>
           </div>
+        </div>
+      )}
+      {chatToken && !done && (
+        <div style={{ marginTop: '0.7rem' }}>
+          <OrderChat path={`/public/order-chat/${chatToken}`} />
         </div>
       )}
       {status === 'NEW' && order?.paymentStatus !== 'PAID' && order?.paymentStatus !== 'PENDING' && !confirmingCancel && (

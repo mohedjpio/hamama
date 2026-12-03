@@ -292,6 +292,15 @@ export default {
     courierSeats: 'Comptes livreurs utilisés', courierSeatsOf: 'sur', courierSeatsNone: "Votre offre n'inclut pas de comptes livreurs.",
   },
   method: { CASH: 'Espèces', CARD: 'Carte', INSTAPAY: 'InstaPay', EWALLET: 'Portefeuille' },
+  chat: {
+    title: 'Discussion', close: 'Fermer', placeholder: 'Écrire un message', send: 'Envoyer',
+    empty: 'Aucun message pour le moment.', closed: 'Cette discussion est fermée.',
+    failed: 'Impossible de charger la discussion.',
+    CHAT_TOO_FAST: 'Un message toutes les deux secondes.', CHAT_TOO_LONG: 'Un message fait 500 caractères au plus.',
+    CHAT_EMPTY: 'Un message ne peut pas être vide.', CHAT_MUTED: "L'envoi est en pause sur cette discussion.",
+    CHAT_CLOSED: 'Cette discussion est fermée.', CHAT_ORDER_LIMIT: 'Cette discussion a atteint sa limite.',
+    CHAT_SENDER_LIMIT: 'Trop de messages sur cette commande. Réessayez plus tard.',
+  },
   courier: {
     nav: 'Livraisons',
     title: 'Mes livraisons', lead: 'Uniquement les commandes qui vous sont assignées.',

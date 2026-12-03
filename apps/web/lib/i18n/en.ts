@@ -292,6 +292,15 @@ export default {
     courierSeats: 'Courier accounts used', courierSeatsOf: 'of', courierSeatsNone: 'Your plan does not include courier accounts.',
   },
   method: { CASH: 'Cash', CARD: 'Card', INSTAPAY: 'InstaPay', EWALLET: 'Wallet' },
+  chat: {
+    title: 'Chat', close: 'Close', placeholder: 'Write a message', send: 'Send',
+    empty: 'No messages yet.', closed: 'This conversation is closed.',
+    failed: 'Could not load the chat.',
+    CHAT_TOO_FAST: 'One message every couple of seconds.', CHAT_TOO_LONG: 'A message can be at most 500 characters.',
+    CHAT_EMPTY: 'A message cannot be empty.', CHAT_MUTED: 'Sending is paused on this conversation.',
+    CHAT_CLOSED: 'This conversation is closed.', CHAT_ORDER_LIMIT: 'This conversation has reached its limit.',
+    CHAT_SENDER_LIMIT: 'Too many messages on this order. Try again later.',
+  },
   courier: {
     nav: 'Deliveries',
     title: 'My deliveries', lead: 'Only the orders assigned to you.',
