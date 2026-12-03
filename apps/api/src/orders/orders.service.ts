@@ -22,6 +22,26 @@ const TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
 export const KITCHEN_STATUSES: OrderStatus[] = ['CONFIRMED', 'PREPARING', 'READY'];
 export const KITCHEN_TARGETS: OrderStatus[] = ['PREPARING', 'READY'];
 
+/** Statuses an order can leave the kitchen screen for. */
+const KITCHEN_EXIT_STATUSES: string[] = ['OUT_FOR_DELIVERY', 'COMPLETED', 'CANCELLED'];
+
+/**
+ * What the kitchen stream may carry for a status event. In-scope statuses
+ * pass through unchanged. When an order leaves the kitchen's scope the kitchen
+ * only gets a redacted "gone" signal (no status value, no type), so its screen
+ * can drop the ticket at once instead of waiting for the 20s poll. Anything
+ * else (e.g. NEW) is not sent. Never carries customer data or money.
+ */
+export function kitchenStatusEvent<E extends { restaurantId: string; orderId: string; orderNumber: number; status: string; type: 'DELIVERY' | 'PICKUP' }>(
+  event: E,
+): E | { restaurantId: string; orderId: string; orderNumber: number; status: 'GONE' } | null {
+  if (KITCHEN_STATUSES.includes(event.status as OrderStatus)) return event;
+  if (KITCHEN_EXIT_STATUSES.includes(event.status)) {
+    return { restaurantId: event.restaurantId, orderId: event.orderId, orderNumber: event.orderNumber, status: 'GONE' };
+  }
+  return null;
+}
+
 /** PII-free view for the kitchen: no customer name/phone/address and no money. */
 function kitchenView(o: {
   id: string; orderNumber: number; status: OrderStatus; type: string; customerNotes: string | null; createdAt: Date;

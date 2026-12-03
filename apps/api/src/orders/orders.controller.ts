@@ -4,7 +4,7 @@ import {
 import { Observable } from 'rxjs';
 import { OrderStatus, RestaurantRole } from '@prisma/client';
 import { errors } from '../common/errors';
-import { KITCHEN_STATUSES, KITCHEN_TARGETS } from './orders.service';
+import { KITCHEN_TARGETS, kitchenStatusEvent } from './orders.service';
 import { OrdersService } from './orders.service';
 import { PublicOrdersService } from './public-orders.service';
 import {
@@ -42,8 +42,9 @@ export class OrdersController {
             subscriber.next({ type: 'new-order', data: event } as MessageEvent);
           });
       const unsubscribeStatus = this.orderEvents.subscribeStatus(m.restaurantId, (event) => {
-        if (kitchen && !KITCHEN_STATUSES.includes(event.status as OrderStatus)) return;
-        subscriber.next({ type: 'order-status', data: event } as MessageEvent);
+        const out = kitchen ? kitchenStatusEvent(event) : event;
+        if (!out) return;
+        subscriber.next({ type: 'order-status', data: out } as MessageEvent);
       });
       const unsubscribe = () => { unsubscribeNew(); unsubscribeStatus(); };
       const heartbeat = setInterval(() => {
