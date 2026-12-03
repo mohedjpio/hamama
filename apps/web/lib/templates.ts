@@ -6,7 +6,7 @@
  */
 
 export type TemplateLayout =
-  | 'list' | 'grid' | 'compact' | 'hero' | 'elegant' | 'board' | 'magazine' | 'bistro' | 'minimal' | 'orbit' | 'slider' | 'blendy';
+  | 'list' | 'grid' | 'compact' | 'hero' | 'elegant' | 'board' | 'magazine' | 'bistro' | 'minimal' | 'orbit' | 'slider' | 'blendy' | 'flavio';
 
 export interface MenuTemplate {
   id: string;
@@ -98,6 +98,9 @@ export const MENU_TEMPLATES: MenuTemplate[] = [
   { id: 'blendy', nameAr: 'عرض بطل', nameEn: 'Blendy Hero', nameFr: 'Héro Blendy', layout: 'blendy',
     bg: '#fdf4e7', fg: '#33261c', card: '#ffffff', accent: '#d9552c',
     radius: '24px', header: 'minimal', surface: 'flat', nameWeight: 800 },
+  { id: 'flavio', nameAr: 'بطاقات صور', nameEn: 'Photo Cards', nameFr: 'Cartes photo', layout: 'flavio',
+    bg: '#fff8f1', fg: '#241a12', card: '#ffffff', accent: '#c14e1d',
+    radius: '22px', header: 'minimal', surface: 'shadow', nameWeight: 800 },
   { id: 'ramadan', nameAr: 'رمضاني', nameEn: 'Ramadan', nameFr: 'Ramadan', layout: 'elegant',
     bg: '#0f2b1d', fg: '#e8dfc8', card: '#0f2b1d', accent: '#d4af37',
     radius: '6px', header: 'ornate', surface: 'none', nameWeight: 600 },

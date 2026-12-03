@@ -1549,3 +1549,18 @@ body::after {
   .c-btn, .c-method, .c-icon-btn { transition: none; }
   .c-btn:active, .c-method:active, .c-icon-btn:active { transform: none; }
 }
+
+/* ---- Photo Cards (flavio) template: a gentle lift, nothing under reduced motion ---- */
+.flavio-card { transition: transform 200ms ease, box-shadow 200ms ease; }
+@media (hover: hover) {
+  .flavio-card:hover { transform: translateY(-3px); box-shadow: 0 18px 32px -20px rgba(0,0,0,0.5); }
+}
+.flavio-card:active { transform: scale(0.99); }
+.flavio-row, .flavio-pills { scrollbar-width: none; -ms-overflow-style: none; scroll-snap-type: x proximity; }
+.flavio-row::-webkit-scrollbar, .flavio-pills::-webkit-scrollbar { display: none; }
+.flavio-row > *, .flavio-pills > * { scroll-snap-align: start; }
+main.menu-motif section[id^="cat-"] { scroll-margin-top: 84px; }
+@media (prefers-reduced-motion: reduce) {
+  .flavio-card, .flavio-card:hover, .flavio-card:active { transform: none; transition: none; }
+  .flavio-row, .flavio-pills { scroll-snap-type: none; }
+}

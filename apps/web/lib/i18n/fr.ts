@@ -421,5 +421,7 @@ export default {
     closedBanner: 'Fermé pour le moment', closedBrowse: 'Vous pouvez parcourir le menu — les commandes reprennent à l\'ouverture',
     opens: 'Ouvre', todayWord: "aujourd'hui", tomorrowWord: 'demain', onDay: 'le', atTime: 'à',
     langAr: 'عربي', langEn: 'EN', langFr: 'FR', searchDishes: 'Rechercher un plat…',
+    featured: 'Sélection', popular: 'Les plus commandés',
+    browse: 'Voir le menu',
   },
 };

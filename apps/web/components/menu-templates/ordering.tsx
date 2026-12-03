@@ -510,7 +510,9 @@ function LastOrderChip({ slug, lang, colors, closed, onReorder, openCart }: {
       </button>
       {open && (
         <div style={{
-          marginTop: '0.4rem', background: colors.card, color: colors.fg, borderRadius: 12,
+          // the theme's card colour can carry alpha; layering it over the page colour
+          // keeps the popup solid, so the menu never shows through the status list
+          marginTop: '0.4rem', background: `linear-gradient(${colors.card}, ${colors.card}), ${colors.bg}`, color: colors.fg, borderRadius: 12,
           padding: '0.8rem', boxShadow: '0 6px 24px rgba(0,0,0,0.2)', minWidth: 190, textAlign: 'center',
         }}>
           <OrderStatus slug={slug} orderNumber={last.orderNumber} phone={last.phone} lang={lang} colors={colors} />

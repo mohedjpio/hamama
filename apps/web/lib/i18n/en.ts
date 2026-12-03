@@ -421,5 +421,7 @@ export default {
     closedBanner: "We're closed right now", closedBrowse: 'You can browse the menu — ordering is back when we open',
     opens: 'Opens', todayWord: 'today', tomorrowWord: 'tomorrow', onDay: 'on', atTime: 'at',
     langAr: 'عربي', langEn: 'EN', langFr: 'FR', searchDishes: 'Search dishes…',
+    featured: 'Featured for you', popular: 'Most ordered',
+    browse: 'Browse the menu',
   },
 };
