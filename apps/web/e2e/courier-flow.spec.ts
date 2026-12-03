@@ -93,11 +93,13 @@ test('the whole courier flow: assign, deliver, collect, chat, report', async ({ 
   await expect(card).toBeVisible({ timeout: 15000 });
   await expect(card.locator('text=01099887766')).toBeVisible();
   await expect(card.locator('text=المطلوب تحصيله')).toBeVisible();
-  // he fills in his own number and turns sharing on for the customer
+  // his number lives on the profile tab, so open it first
+  await cp.getByRole('tab', { name: 'بياناتي' }).click();
   await cp.locator('input[aria-label="رقمي"]').fill('01005556677');
   await cp.locator('input[type="checkbox"]').check();
   await cp.locator('button:has-text("حفظ")').click();
   await expect(cp.locator('text=اتحفظ')).toBeVisible({ timeout: 10000 });
+  await cp.getByRole('tab', { name: 'طلباتي' }).click();
   await cp.waitForTimeout(800);
   await cp.waitForTimeout(800);
   await card.locator('button:has-text("ابدأ التوصيل")').click();
