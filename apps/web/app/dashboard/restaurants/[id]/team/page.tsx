@@ -5,11 +5,13 @@ import Link from 'next/link';
 import { apiFetch } from '../../../../../lib/api';
 import { useI18n } from '../../../../../components/I18n';
 
-type StaffRole = 'MANAGER' | 'CASHIER' | 'KITCHEN';
-const ROLES: StaffRole[] = ['MANAGER', 'CASHIER', 'KITCHEN'];
+type StaffRole = 'MANAGER' | 'CASHIER' | 'KITCHEN' | 'COURIER';
+const ROLES: StaffRole[] = ['MANAGER', 'CASHIER', 'KITCHEN', 'COURIER'];
+/** Couriers are many per restaurant: the plan caps their count instead of one-per-role. */
+const MANY: StaffRole[] = ['COURIER'];
 interface Member { userId: string; role: string; email: string; name: string; active: boolean }
 interface Invite { id: string; email: string; role: StaffRole; expiresAt: string }
-interface Overview { staffAllowed: boolean; members: Member[]; invites: Invite[] }
+interface Overview { staffAllowed: boolean; members: Member[]; invites: Invite[]; courierSeats: { used: number; max: number } }
 
 export default function TeamPage() {
   const { id: restaurantId } = useParams<{ id: string }>();
@@ -25,12 +27,13 @@ export default function TeamPage() {
   const load = useCallback(async () => {
     const d = await apiFetch<Overview>(`/restaurants/${restaurantId}/staff`, { token: token() });
     setData(d);
-    const taken = new Set([...d.members.map((m) => m.role), ...d.invites.map((i) => i.role)]);
+    const taken = new Set([...d.members.map((m) => m.role), ...d.invites.map((i) => i.role)].filter((r) => !MANY.includes(r as StaffRole)));
     setRole((cur) => (cur && !taken.has(cur) ? cur : (ROLES.find((r) => !taken.has(r)) ?? '')));
   }, [restaurantId]);
   useEffect(() => { void load().catch(() => {}); }, [load]);
 
-  const taken = new Set([...(data?.members ?? []).map((m) => m.role), ...(data?.invites ?? []).map((i) => i.role)]);
+  const taken = new Set([...(data?.members ?? []).map((m) => m.role), ...(data?.invites ?? []).map((i) => i.role)]
+    .filter((r) => !MANY.includes(r as StaffRole)));
   const free = ROLES.filter((r) => !taken.has(r));
   const errMsg = (e: unknown) => t(`errors.${(e as { code?: string }).code ?? 'GENERIC'}`);
 
@@ -113,7 +116,15 @@ export default function TeamPage() {
             {ROLES.map((r) => (
               <label key={r} className={'team-roleopt' + (role === r ? ' sel' : '') + (taken.has(r) ? ' taken' : '')}>
                 <input type="radio" name="role" value={r} disabled={taken.has(r)} checked={role === r} onChange={() => setRole(r)} />
-                <span><b>{t(`staff.role.${r}`)}</b>{taken.has(r) && <em>{t('staff.roleTaken')}</em>}<small>{t(`staff.roleDesc.${r}`)}</small></span>
+                <span><b>{t(`staff.role.${r}`)}</b>{taken.has(r) && <em>{t('staff.roleTaken')}</em>}<small>{t(`staff.roleDesc.${r}`)}</small>
+                  {r === 'COURIER' && data && (
+                    <small className="muted">
+                      {data.courierSeats.max === 0
+                        ? t('staff.courierSeatsNone')
+                        : `${t('staff.courierSeats')}: ${data.courierSeats.used} ${t('staff.courierSeatsOf')} ${data.courierSeats.max}`}
+                    </small>
+                  )}
+                </span>
               </label>
             ))}
           </fieldset>

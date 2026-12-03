@@ -1,6 +1,6 @@
 import { IsEmail, IsIn, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 
-export const STAFF_ROLES = ['MANAGER', 'CASHIER', 'KITCHEN'] as const;
+export const STAFF_ROLES = ['MANAGER', 'CASHIER', 'KITCHEN', 'COURIER'] as const;
 export type StaffRole = (typeof STAFF_ROLES)[number];
 
 export class InviteStaffDto {

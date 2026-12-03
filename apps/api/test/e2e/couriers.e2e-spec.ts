@@ -1,0 +1,174 @@
+import { TestApp, addStaff, cleanAll, createRestaurant, createTestApp, makePlatformAdmin, registerAndLogin, upgradeToPro } from './app.helper';
+
+/**
+ * Courier role, stage 1: seats and plan limit, assignment, and the guard rule
+ * that a courier is never let in by an endpoint that names no role.
+ * Real PostgreSQL, real HTTP.
+ */
+describe('Courier role and assignment (e2e)', () => {
+  let t: TestApp;
+  beforeAll(async () => { t = await createTestApp(); await t.app.listen(0); });
+  afterAll(async () => { await t.app.close(); });
+  beforeEach(async () => { await cleanAll(t); });
+
+  const bearer = (u: { accessToken: string }) => `Bearer ${u.accessToken}`;
+
+  async function setup() {
+    const owner = await registerAndLogin(t.http, 'owner@shop.com', 'Owner');
+    const rest = await createRestaurant(t.http, owner.accessToken, 'Courier Bistro');
+    await upgradeToPro(t.prisma, rest.id);
+    return { owner, rest };
+  }
+  const order = (restaurantId: string, n: number, over: Record<string, unknown> = {}) =>
+    t.prisma.order.create({
+      data: {
+        restaurantId, orderNumber: n, type: 'DELIVERY', status: 'READY', customerName: 'Mona', customerPhone: '01099887766',
+        customerAddress: '12 Nasr St', subtotal: 100, total: 100, currency: 'EGP', ...over,
+      } as never,
+    });
+
+  describe('seats and plan limit', () => {
+    it('allows several couriers up to the plan limit, counting accounts and open invitations', async () => {
+      const { owner, rest } = await setup(); // test pro plan: maxCouriers = 2
+      const invite = (email: string, role = 'COURIER') =>
+        t.http.post(`/api/v1/restaurants/${rest.id}/staff/invites`).set('Authorization', bearer(owner)).send({ email, role });
+      await invite('c1@shop.com').expect(201);
+      await invite('c2@shop.com').expect(201);
+      const third = await invite('c3@shop.com').expect(403);
+      expect(third.body.code).toBe('COURIER_LIMIT_REACHED');
+      // an accepted courier (account) counts the same as a pending invite
+      await t.prisma.staffInvite.deleteMany({ where: { restaurantId: rest.id } });
+      await addStaff(t, rest.id, 'COURIER', 'k1@shop.com');
+      await addStaff(t, rest.id, 'COURIER', 'k2@shop.com');
+      await invite('c4@shop.com').expect(403);
+      // the one-account-per-role rule still holds for the other staff roles
+      await invite('m1@shop.com', 'MANAGER').expect(201);
+      expect((await invite('m2@shop.com', 'MANAGER').expect(409)).body.code).toBe('STAFF_ROLE_TAKEN');
+    });
+
+    it('a plan with no courier room refuses invitations', async () => {
+      const { owner, rest } = await setup();
+      await t.prisma.plan.update({ where: { code: 'pro' }, data: { maxCouriers: 0 } });
+      const res = await t.http.post(`/api/v1/restaurants/${rest.id}/staff/invites`)
+        .set('Authorization', bearer(owner)).send({ email: 'c@shop.com', role: 'COURIER' }).expect(403);
+      expect(res.body.code).toBe('COURIER_LIMIT_REACHED');
+    });
+  });
+
+  describe('assignment', () => {
+    it('cashier lists couriers and assigns, reassigns and unassigns on open delivery orders', async () => {
+      const { rest } = await setup();
+      const cashier = await addStaff(t, rest.id, 'CASHIER', 'cash@shop.com');
+      const c1 = await addStaff(t, rest.id, 'COURIER', 'c1@shop.com');
+      const c2 = await addStaff(t, rest.id, 'COURIER', 'c2@shop.com');
+      const o = await order(rest.id, 1);
+
+      const list = await t.http.get(`/api/v1/restaurants/${rest.id}/couriers`).set('Authorization', bearer(cashier)).expect(200);
+      expect(list.body.map((c: { userId: string }) => c.userId).sort()).toEqual([c1.userId, c2.userId].sort());
+
+      const url = `/api/v1/restaurants/${rest.id}/orders/${o.id}/courier-assignment`;
+      const a = await t.http.patch(url).set('Authorization', bearer(cashier)).send({ courierUserId: c1.userId }).expect(200);
+      expect(a.body.courierUserId).toBe(c1.userId);
+      expect(a.body.courierAssignedAt).toBeTruthy();
+      const b = await t.http.patch(url).set('Authorization', bearer(cashier)).send({ courierUserId: c2.userId }).expect(200);
+      expect(b.body.courierUserId).toBe(c2.userId);
+      const c = await t.http.patch(url).set('Authorization', bearer(cashier)).send({ courierUserId: null }).expect(200);
+      expect(c.body.courierUserId).toBeNull();
+      expect(c.body.courierAssignedAt).toBeNull();
+    });
+
+    it('enforces the plan cap on assignment too, not only on the invitation', async () => {
+      const { rest } = await setup(); // test pro plan: maxCouriers = 2
+      const cashier = await addStaff(t, rest.id, 'CASHIER', 'cash@shop.com');
+      const c1 = await addStaff(t, rest.id, 'COURIER', 'c1@shop.com');
+      const c2 = await addStaff(t, rest.id, 'COURIER', 'c2@shop.com');
+      const c3 = await addStaff(t, rest.id, 'COURIER', 'c3@shop.com'); // over the cap, e.g. after a downgrade
+      const url = `/api/v1/restaurants/${rest.id}/orders/${(await order(rest.id, 1)).id}/courier-assignment`;
+
+      await t.http.patch(url).set('Authorization', bearer(cashier)).send({ courierUserId: c1.userId }).expect(200);
+      await t.http.patch(url).set('Authorization', bearer(cashier)).send({ courierUserId: c2.userId }).expect(200);
+      const over = await t.http.patch(url).set('Authorization', bearer(cashier)).send({ courierUserId: c3.userId }).expect(403);
+      expect(over.body.code).toBe('COURIER_LIMIT_REACHED');
+
+      // a plan with no courier room cannot put anyone to work either
+      await t.prisma.plan.update({ where: { code: 'pro' }, data: { maxCouriers: 0 } });
+      const none = await t.http.patch(url).set('Authorization', bearer(cashier)).send({ courierUserId: c1.userId }).expect(403);
+      expect(none.body.code).toBe('COURIER_LIMIT_REACHED');
+      // unassigning is never blocked by the cap
+      await t.http.patch(url).set('Authorization', bearer(cashier)).send({ courierUserId: null }).expect(200);
+    });
+
+    it('rejects non-couriers, other restaurants, pickup orders and closed orders', async () => {
+      const { owner, rest } = await setup();
+      const cashier = await addStaff(t, rest.id, 'CASHIER', 'cash@shop.com');
+      const kitchen = await addStaff(t, rest.id, 'KITCHEN', 'kit@shop.com');
+      const mine = await addStaff(t, rest.id, 'COURIER', 'mine@shop.com');
+      const otherRest = await createRestaurant(t.http, (await registerAndLogin(t.http, 'o2@shop.com', 'O2')).accessToken, 'Other Bistro');
+      await upgradeToPro(t.prisma, otherRest.id);
+      const theirs = await addStaff(t, otherRest.id, 'COURIER', 'theirs@shop.com');
+      const base = `/api/v1/restaurants/${rest.id}/orders`;
+      const assign = (id: string, courierUserId: string | null, who = cashier) =>
+        t.http.patch(`${base}/${id}/courier-assignment`).set('Authorization', bearer(who)).send({ courierUserId });
+
+      const o = await order(rest.id, 1);
+      expect((await assign(o.id, kitchen.userId).expect(400)).body.code).toBe('COURIER_INVALID');
+      expect((await assign(o.id, owner.userId).expect(400)).body.code).toBe('COURIER_INVALID');
+      expect((await assign(o.id, theirs.userId).expect(400)).body.code).toBe('COURIER_INVALID');
+      const pickup = await order(rest.id, 2, { type: 'PICKUP' });
+      expect((await assign(pickup.id, mine.userId).expect(409)).body.code).toBe('ORDER_NOT_ASSIGNABLE');
+      for (const [n, status] of [[3, 'COMPLETED'], [4, 'CANCELLED']] as const) {
+        const done = await order(rest.id, n, { status });
+        expect((await assign(done.id, mine.userId).expect(409)).body.code).toBe('ORDER_NOT_ASSIGNABLE');
+      }
+      // kitchen and the courier himself cannot assign
+      await assign(o.id, mine.userId, kitchen).expect(403);
+      await assign(o.id, mine.userId, mine as never).expect(403);
+      // an order of another restaurant is not reachable through this one
+      const foreign = await order(otherRest.id, 1);
+      await assign(foreign.id, mine.userId).expect(404);
+    });
+  });
+
+  describe('a courier is only let in where an endpoint names COURIER', () => {
+    it('gets 403 on staff, builder and order endpoints, including ones that name no role', async () => {
+      const { rest } = await setup();
+      const courier = await addStaff(t, rest.id, 'COURIER', 'c1@shop.com');
+      const o = await order(rest.id, 1, { courierUserId: courier.userId });
+      const h = { Authorization: bearer(courier) };
+      const r = `/api/v1/restaurants/${rest.id}`;
+      const gets = [`${r}/orders`, `${r}/orders/${o.id}`, `${r}/couriers`, `${r}/staff`, `${r}/menus`, `${r}/qr`, `${r}/orders/stream`];
+      for (const path of gets) {
+        const res = await t.http.get(path).set(h);
+        expect([path, res.status]).toEqual([path, 403]);
+      }
+      expect((await t.http.patch(`${r}/orders/${o.id}/status`).set(h).send({ status: 'COMPLETED' })).status).toBe(403);
+      expect((await t.http.patch(`${r}/orders/${o.id}/courier`).set(h).send({ name: 'X' })).status).toBe(403);
+      expect((await t.http.post(`${r}/staff/invites`).set(h).send({ email: 'x@x.com', role: 'COURIER' })).status).toBe(403);
+      // control: the same restaurant's cashier can read orders
+      const cashier = await addStaff(t, rest.id, 'CASHIER', 'cash@shop.com');
+      await t.http.get(`${r}/orders`).set('Authorization', bearer(cashier)).expect(200);
+    });
+  });
+
+  describe('super admin controls the plan limit', () => {
+    it('only a platform admin changes maxCouriers, with an audit entry; couriers show per restaurant', async () => {
+      const { owner, rest } = await setup();
+      await addStaff(t, rest.id, 'COURIER', 'c1@shop.com');
+      const admin = await registerAndLogin(t.http, 'root@platform.com', 'Root');
+      await makePlatformAdmin(t.prisma, admin.userId);
+      const pro = await t.prisma.plan.findUniqueOrThrow({ where: { code: 'pro' } });
+
+      await t.http.patch(`/api/v1/admin/plans/${pro.id}`).set('Authorization', bearer(owner)).send({ maxCouriers: 9 }).expect(403);
+      await t.http.patch(`/api/v1/admin/plans/${pro.id}`).send({ maxCouriers: 9 }).expect(401);
+      await t.http.patch(`/api/v1/admin/plans/${pro.id}`).set('Authorization', bearer(admin)).send({ maxCouriers: -1 }).expect(400);
+      const ok = await t.http.patch(`/api/v1/admin/plans/${pro.id}`).set('Authorization', bearer(admin)).send({ maxCouriers: 9 }).expect(200);
+      expect(ok.body.maxCouriers).toBe(9);
+      const audit = await t.prisma.adminAuditLog.findFirst({ where: { action: 'plans.update' } });
+      expect(audit).toMatchObject({ adminId: admin.userId, targetId: pro.id });
+      expect(JSON.stringify(audit?.metadata ?? audit)).toContain('maxCouriers');
+
+      const list = await t.http.get('/api/v1/admin/restaurants').set('Authorization', bearer(admin)).expect(200);
+      expect(list.body.find((x: { id: string }) => x.id === rest.id).couriers).toBe(1);
+    });
+  });
+});

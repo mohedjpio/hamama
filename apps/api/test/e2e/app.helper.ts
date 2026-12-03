@@ -77,7 +77,7 @@ export async function seedTestPlans(prisma: PrismaService): Promise<void> {
     create: {
       code: 'pro', name: 'Pro',
       monthlyPrice: 499, annualPrice: 4990, currency: 'EGP',
-      maxProducts: null, maxMenus: null, maxTeamMembers: 3, staffAccounts: true, maxStorageMb: 2048,
+      maxProducts: null, maxMenus: null, maxTeamMembers: 3, staffAccounts: true, maxCouriers: 2, maxStorageMb: 2048,
       analyticsEnabled: true, advancedCustomization: true,
     },
   });
@@ -176,7 +176,7 @@ export async function upgradeToPro(prisma: PrismaService, restaurantId: string):
 export async function addStaff(
   t: { http: ReturnType<typeof request>; prisma: PrismaService },
   restaurantId: string,
-  role: 'MANAGER' | 'CASHIER' | 'KITCHEN',
+  role: 'MANAGER' | 'CASHIER' | 'KITCHEN' | 'COURIER',
   email = `${role.toLowerCase()}-${Date.now()}@staff.test`,
 ): Promise<{ accessToken: string; refreshToken: string; userId: string }> {
   await upgradeToPro(t.prisma, restaurantId);

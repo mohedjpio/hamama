@@ -49,6 +49,9 @@ export default {
     LAST_OWNER: 'The last owner cannot be removed.',
     FORBIDDEN_ROLE: 'Your role does not allow this action.',
     GENERIC: 'Something went wrong. Please try again',
+    COURIER_LIMIT_REACHED: 'Your plan does not have a free courier account. Upgrade or free a seat first.',
+    COURIER_INVALID: 'That account is not a courier in this restaurant.',
+    ORDER_NOT_ASSIGNABLE: 'A courier can only be assigned to an open delivery order.',
   },
   home: {
     eyebrow: 'For restaurants and cafés in Egypt',
@@ -181,6 +184,7 @@ export default {
   admin: {
     notAdmin: 'This account is not a platform admin.', loadFailed: 'Could not load admin data.',
     title: 'Platform dashboard', restaurants: 'Restaurants', users: 'Users',
+    couriers: 'Couriers',
     restaurantsList: 'Restaurants', searchPlaceholder: 'Search by name or link',
     name: 'Name', owner: 'Owner', plan: 'Plan', status: 'Status',
     suspend: 'Suspend', unsuspend: 'Unsuspend', coupons: 'Coupons',
@@ -240,6 +244,7 @@ export default {
     delivery: 'Delivery', pickup: 'Pickup',
     confirm: 'Confirm', prepare: 'Start preparing', ready: 'Ready', outForDelivery: 'Out for delivery', complete: 'Delivered', cancel: 'Cancel',
     courier: 'Courier', courierName: 'Courier name (optional)', courierPhone: 'Courier mobile', courierSave: 'Save courier', courierSaved: 'Courier saved.', courierPhoneInvalid: 'Courier phone is invalid',
+    courierNone: 'No courier account', courierAssign: 'Courier account', courierAssigned: 'Courier assigned.',
     notes: 'Customer notes', items: 'Items', minutesAgo: 'min', hoursAgo: 'h', now: 'now',
     newBadge: 'new', call: 'Call', total: 'Total', deliveryFee: 'Delivery fee',
     newOrder: 'New order', live: 'Live', newOrderFrom: 'New order from', orderReady: 'Order ready',
@@ -266,11 +271,12 @@ export default {
   },
   staff: {
     navTeam: 'Team', navKitchen: 'Kitchen',
-    role: { OWNER: 'Owner', MANAGER: 'Manager', CASHIER: 'Cashier', KITCHEN: 'Kitchen' },
+    role: { OWNER: 'Owner', MANAGER: 'Manager', CASHIER: 'Cashier', KITCHEN: 'Kitchen', COURIER: 'Courier' },
     roleDesc: {
       MANAGER: 'Everything except billing and the team.',
       CASHIER: 'Orders only: confirms orders and hands them over. No revenue.',
       KITCHEN: 'The kitchen screen only: sees the dishes, not the customers.',
+      COURIER: 'Delivery only: sees the orders assigned to him, nothing else.',
     },
     title: 'Team', lead: 'One account per role. Invitations are sent by email.',
     members: 'Accounts', pending: 'Pending invitations', noPending: 'No pending invitations.',
@@ -282,6 +288,7 @@ export default {
     upgrade: 'See plans', allTaken: 'Every role already has an account or an invitation.',
     inactiveNote: 'These accounts are disabled while your plan does not include staff. Nothing is deleted: they work again when you upgrade.',
     expires: 'Expires',
+    courierSeats: 'Courier accounts used', courierSeatsOf: 'of', courierSeatsNone: 'Your plan does not include courier accounts.',
   },
   kitchen: {
     title: 'Kitchen', live: 'Live', offline: 'Reconnecting…',
@@ -357,6 +364,7 @@ export default {
     maxTeamMembers: "Staff account limit",
     maxStorageMb: "Image storage (MB)",
     unlimited: "Unlimited",
+    maxCouriers: "Courier account limit",
     staffAccounts: "Staff accounts",
     analytics: "Analytics",
     customization: "Colors and logo customization",
@@ -367,7 +375,7 @@ export default {
   menu: {
     poweredBy: 'Powered by MenuSaaS', menuOf: 'Menu',
     closedBanner: "We're closed right now", closedBrowse: 'You can browse the menu — ordering is back when we open',
-    opens: 'Opens', todayWord: 'today', tomorrowWord: 'tomorrow', onDay: '', atTime: 'at',
+    opens: 'Opens', todayWord: 'today', tomorrowWord: 'tomorrow', onDay: 'on', atTime: 'at',
     langAr: 'عربي', langEn: 'EN', langFr: 'FR', searchDishes: 'Search dishes…',
   },
 };

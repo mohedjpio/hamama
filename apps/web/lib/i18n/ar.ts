@@ -49,6 +49,9 @@ export default {
     LAST_OWNER: 'مينفعش نشيل آخر مالك.',
     FORBIDDEN_ROLE: 'دورك مش بيسمح بالإجراء ده.',
     GENERIC: 'حدث خطأ غير متوقع. حاول مرة أخرى',
+    COURIER_LIMIT_REACHED: 'خطتك مفيهاش حساب مندوب فاضي. ارقّي الخطة أو فرّغ مكان الأول.',
+    COURIER_INVALID: 'الحساب ده مش مندوب في المطعم ده.',
+    ORDER_NOT_ASSIGNABLE: 'المندوب بيتحدد لطلب توصيل لسه مفتوح بس.',
   },
   home: {
     eyebrow: 'للمطاعم والكافيهات في مصر',
@@ -181,6 +184,7 @@ export default {
   admin: {
     notAdmin: 'هذا الحساب ليس مدير منصة.', loadFailed: 'تعذر تحميل بيانات الإدارة.',
     title: 'لوحة تحكم المنصة', restaurants: 'مطاعم', users: 'مستخدمون',
+    couriers: 'المندوبين',
     restaurantsList: 'المطاعم', searchPlaceholder: 'بحث بالاسم أو الرابط',
     name: 'الاسم', owner: 'المالك', plan: 'الخطة', status: 'الحالة',
     suspend: 'إيقاف', unsuspend: 'رفع الإيقاف', coupons: 'الكوبونات',
@@ -240,6 +244,7 @@ export default {
     delivery: 'توصيل', pickup: 'استلام',
     confirm: 'تأكيد', prepare: 'بدء التحضير', ready: 'جاهز', outForDelivery: 'خرج للتوصيل', complete: 'تم التسليم', cancel: 'إلغاء',
     courier: 'المندوب', courierName: 'اسم المندوب (اختياري)', courierPhone: 'موبايل المندوب', courierSave: 'حفظ المندوب', courierSaved: 'اتحفظ المندوب.', courierPhoneInvalid: 'رقم المندوب مش صحيح',
+    courierNone: 'من غير حساب مندوب', courierAssign: 'حساب المندوب', courierAssigned: 'اتحدد المندوب.',
     notes: 'ملاحظات العميل', items: 'الطلبات', minutesAgo: 'دقيقة', hoursAgo: 'ساعة', now: 'دلوقتي',
     newBadge: 'جديد', call: 'اتصل', total: 'الإجمالي', deliveryFee: 'رسوم التوصيل',
     newOrder: 'طلب جديد', live: 'مباشر', newOrderFrom: 'طلب جديد من', orderReady: 'طلب جاهز',
@@ -266,11 +271,12 @@ export default {
   },
   staff: {
     navTeam: 'الفريق', navKitchen: 'المطبخ',
-    role: { OWNER: 'مالك', MANAGER: 'مدير', CASHIER: 'كاشير', KITCHEN: 'مطبخ' },
+    role: { OWNER: 'مالك', MANAGER: 'مدير', CASHIER: 'كاشير', KITCHEN: 'مطبخ', COURIER: 'مندوب' },
     roleDesc: {
       MANAGER: 'كل حاجة ما عدا الاشتراك والفريق.',
       CASHIER: 'الطلبات بس: يأكّد الطلب ويسلّمه. من غير الإيراد.',
       KITCHEN: 'شاشة المطبخ بس: يشوف الأطباق من غير بيانات العملاء.',
+      COURIER: 'التوصيل بس: يشوف الطلبات المسلّمة له، ومش أي حاجة تانية.',
     },
     title: 'الفريق', lead: 'حساب واحد لكل دور. الدعوات بتتبعت على البريد.',
     members: 'الحسابات', pending: 'دعوات معلّقة', noPending: 'مفيش دعوات معلّقة.',
@@ -282,6 +288,7 @@ export default {
     upgrade: 'شوف الخطط', allTaken: 'كل الأدوار ليها حساب أو دعوة بالفعل.',
     inactiveNote: 'الحسابات دي متوقفة طول ما خطتك مش فيها فريق. مفيش حاجة اتمسحت: هترجع تشتغل أول ما ترقّي.',
     expires: 'تنتهي',
+    courierSeats: 'حسابات المندوبين المستخدمة', courierSeatsOf: 'من', courierSeatsNone: 'خطتك مش بتشمل حسابات مندوبين.',
   },
   kitchen: {
     title: 'المطبخ', live: 'مباشر', offline: 'بنعيد الاتصال…',
@@ -357,6 +364,7 @@ export default {
     maxTeamMembers: "حد حسابات الفريق",
     maxStorageMb: "حد الصور (ميجا)",
     unlimited: "بلا حد",
+    maxCouriers: "حد حسابات المندوبين",
     staffAccounts: "حسابات الفريق",
     analytics: "التحليلات",
     customization: "تخصيص الألوان والشعار",

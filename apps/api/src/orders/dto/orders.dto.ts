@@ -75,6 +75,13 @@ export class UpdateOrderStatusDto {
   status!: OrderStatus;
 }
 
+export class AssignCourierDto {
+  // null unassigns.
+  @IsOptional()
+  @IsUUID()
+  courierUserId?: string | null;
+}
+
 export class UpdateCourierDto {
   @IsOptional()
   @IsString()

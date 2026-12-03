@@ -143,11 +143,17 @@ export class AdminService {
         subscriptions: { orderBy: { createdAt: 'desc' }, take: 1, include: { plan: { select: { name: true, code: true } } } },
       },
     });
+    const courierCounts = new Map(
+      (await this.prisma.client.restaurantMember.groupBy({
+        by: ['restaurantId'], where: { role: 'COURIER', restaurantId: { in: rows.map((r) => r.id) } }, _count: { _all: true },
+      })).map((g) => [g.restaurantId, g._count._all]),
+    );
     return rows.map((r) => ({
       id: r.id,
       name: r.name,
       slug: r.slug,
       createdAt: r.createdAt,
+      couriers: courierCounts.get(r.id) ?? 0,
       owner: r.members[0] ? { email: r.members[0].user.email, name: r.members[0].user.name } : null,
       subscription: r.subscriptions[0]
         ? { status: r.subscriptions[0].status, plan: r.subscriptions[0].plan.name, interval: r.subscriptions[0].interval }
@@ -359,7 +365,7 @@ export class AdminService {
         currency: dto.currency ?? 'EGP',
         maxProducts: dto.maxProducts ?? null, maxMenus: dto.maxMenus ?? null,
         maxTeamMembers: dto.maxTeamMembers ?? null, maxStorageMb: dto.maxStorageMb ?? null,
-        staffAccounts: dto.staffAccounts ?? false, analyticsEnabled: dto.analyticsEnabled ?? false,
+        staffAccounts: dto.staffAccounts ?? false, maxCouriers: dto.maxCouriers ?? 0, analyticsEnabled: dto.analyticsEnabled ?? false,
         advancedCustomization: dto.advancedCustomization ?? false,
       },
     });

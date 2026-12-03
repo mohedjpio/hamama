@@ -46,9 +46,17 @@ export class RestaurantGuard implements CanActivate {
       [ctx.getHandler(), ctx.getClass()],
     );
     if (required && required.length > 0) {
-      const rank: Record<RestaurantRole, number> = { OWNER: 4, MANAGER: 3, CASHIER: 2, KITCHEN: 1 };
-      const ok = required.some((r) => rank[membership.role] >= rank[r]);
+      const rank: Record<RestaurantRole, number> = { OWNER: 4, MANAGER: 3, CASHIER: 2, KITCHEN: 1, COURIER: 0 };
+      // COURIER sits outside the staff ladder: it matches only an endpoint that names it,
+      // and no staff role passes an endpoint that requires COURIER only.
+      const ladder = required.filter((r) => r !== RestaurantRole.COURIER);
+      const ok = membership.role === RestaurantRole.COURIER
+        ? required.includes(RestaurantRole.COURIER)
+        : ladder.some((r) => rank[membership.role] >= rank[r]);
       if (!ok) throw errors.forbiddenRole();
+    } else if (membership.role === RestaurantRole.COURIER) {
+      // An endpoint that names no role is open to staff; a courier never gets in by omission.
+      throw errors.forbiddenRole();
     }
 
     req.membership = membership;

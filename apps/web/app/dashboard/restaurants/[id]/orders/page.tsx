@@ -27,6 +27,7 @@ interface Order {
   customerName: string; customerPhone: string; customerAddress: string | null; customerNotes: string | null;
   subtotal: string; deliveryFee: string; deliveryZone: string | null;
   courierName: string | null; courierPhone: string | null;
+  courierUserId?: string | null; courierAssignedAt?: string | null;
   total: string; currency: string; createdAt: string; items: OrderItem[];
   paymentMethod?: 'CASH' | 'ONLINE';
   paymentStatus?: 'UNPAID' | 'PENDING' | 'PAID' | 'FAILED';
@@ -37,14 +38,33 @@ const STATUS_COLORS: Record<Status, string> = {
   READY: '#15803d', OUT_FOR_DELIVERY: '#7c3aed', COMPLETED: '#4b5563', CANCELLED: '#9ca3af',
 };
 
-function CourierEditor({ restaurantId, order, token, onSaved }: {
-  restaurantId: string; order: Order; token: () => string; onSaved: () => Promise<void>;
+interface CourierAccount { userId: string; name: string; email: string }
+
+function CourierEditor({ restaurantId, order, token, couriers, onSaved }: {
+  restaurantId: string; order: Order; token: () => string; couriers: CourierAccount[]; onSaved: () => Promise<void>;
 }) {
   const { t } = useI18n();
   const [name, setName] = useState(order.courierName ?? '');
   const [phone, setPhone] = useState(order.courierPhone ?? '');
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
+
+  /** Assigning (or clearing) the courier account, separate from the free-text fallback. */
+  const assign = async (courierUserId: string | null) => {
+    setBusy(true);
+    setMsg('');
+    try {
+      await apiFetch(`/restaurants/${restaurantId}/orders/${order.id}/courier-assignment`, {
+        method: 'PATCH', token: token(), body: JSON.stringify({ courierUserId }),
+      });
+      setMsg(t('orders.courierAssigned'));
+      await onSaved();
+    } catch (e) {
+      setMsg(t(`errors.${(e as { code?: string }).code ?? 'GENERIC'}`));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const save = async () => {
     const digits = phone.replace(/[^0-9]/g, '');
@@ -66,6 +86,18 @@ function CourierEditor({ restaurantId, order, token, onSaved }: {
   return (
     <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center', flexWrap: 'wrap', marginTop: '0.6rem', padding: '0.5rem 0.6rem', background: '#7c3aed10', borderRadius: 10 }}>
       <span style={{ fontSize: '0.82rem', fontWeight: 700 }}>🛵 {t('orders.courier')}</span>
+      {couriers.length > 0 && (
+        <select
+          aria-label={t('orders.courierAssign')}
+          value={order.courierUserId ?? ''}
+          disabled={busy}
+          onChange={(e) => void assign(e.target.value || null)}
+          className="input" style={{ maxWidth: 170, padding: '0.3rem 0.5rem', fontSize: '0.85rem' }}
+        >
+          <option value="">{t('orders.courierNone')}</option>
+          {couriers.map((c) => <option key={c.userId} value={c.userId}>{c.name}</option>)}
+        </select>
+      )}
       <input value={name} onChange={(e) => setName(e.target.value)} placeholder={t('orders.courierName')} className="input" style={{ maxWidth: 150, padding: '0.3rem 0.55rem', fontSize: '0.85rem' }} />
       <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder={t('orders.courierPhone')} dir="ltr" inputMode="tel" className="input" style={{ maxWidth: 150, padding: '0.3rem 0.55rem', fontSize: '0.85rem' }} />
       <button type="button" disabled={busy} onClick={() => void save()} className="btn btn-ghost" style={{ padding: '0.3rem 0.75rem', fontSize: '0.82rem' }}>
@@ -91,6 +123,7 @@ export default function OrdersPage() {
   const token = () => localStorage.getItem('accessToken')!;
 
   const [orders, setOrders] = useState<Order[] | null>(null);
+  const [couriers, setCouriers] = useState<CourierAccount[]>([]);
   const [filter, setFilter] = useState<Status | 'ALL'>('ALL');
   const [error, setError] = useState('');
   const [busyId, setBusyId] = useState('');
@@ -122,6 +155,13 @@ export default function OrdersPage() {
   }, [filter, restaurantId, router]);
 
   useEffect(() => { void load(); }, [load]);
+  // Courier accounts for the assignment picker; a restaurant without any just keeps the free-text fields.
+  useEffect(() => {
+    apiFetch<CourierAccount[]>(`/restaurants/${restaurantId}/couriers`, { token: token() })
+      .then((list) => setCouriers(list))
+      .catch(() => setCouriers([]));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [restaurantId]);
   // Live order push: SSE stream (fetch reader, since EventSource cannot send
   // the Authorization header). On a new order: chime, toast, reload. The 20s
   // poll below stays as the fallback if the stream drops.
@@ -323,7 +363,7 @@ export default function OrdersPage() {
               </ul>
 
               {o.type === 'DELIVERY' && o.status !== 'COMPLETED' && o.status !== 'CANCELLED' && (
-                <CourierEditor restaurantId={restaurantId} order={o} token={token} onSaved={load} />
+                <CourierEditor restaurantId={restaurantId} order={o} token={token} couriers={couriers} onSaved={load} />
               )}
 
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.7rem', gap: '0.6rem', flexWrap: 'wrap' }}>

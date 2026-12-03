@@ -6,17 +6,17 @@ import { formatPrice } from '../../lib/format';
 
 export interface AdminPlan {
   id: string; code: string; name: string; monthlyPrice: string; annualPrice: string; currency: string;
-  maxProducts: number | null; maxMenus: number | null; maxTeamMembers: number | null; maxStorageMb: number | null;
+  maxProducts: number | null; maxMenus: number | null; maxTeamMembers: number | null; maxStorageMb: number | null; maxCouriers: number;
   staffAccounts: boolean; analyticsEnabled: boolean; advancedCustomization: boolean; isActive: boolean; subscribers: number;
 }
 
 interface Form {
   code: string; name: string; monthlyPrice: string; annualPrice: string;
-  maxProducts: string; maxMenus: string; maxTeamMembers: string; maxStorageMb: string;
+  maxProducts: string; maxMenus: string; maxTeamMembers: string; maxStorageMb: string; maxCouriers: string;
   staffAccounts: boolean; analyticsEnabled: boolean; advancedCustomization: boolean;
 }
 const EMPTY: Form = {
-  code: '', name: '', monthlyPrice: '', annualPrice: '', maxProducts: '', maxMenus: '', maxTeamMembers: '', maxStorageMb: '',
+  code: '', name: '', monthlyPrice: '', annualPrice: '', maxProducts: '', maxMenus: '', maxTeamMembers: '', maxStorageMb: '', maxCouriers: '0',
   staffAccounts: false, analyticsEnabled: false, advancedCustomization: false,
 };
 const LIMITS = ['maxProducts', 'maxMenus', 'maxTeamMembers', 'maxStorageMb'] as const;
@@ -24,7 +24,7 @@ const LIMITS = ['maxProducts', 'maxMenus', 'maxTeamMembers', 'maxStorageMb'] as 
 const toForm = (p: AdminPlan): Form => ({
   code: p.code, name: p.name, monthlyPrice: String(Number(p.monthlyPrice)), annualPrice: String(Number(p.annualPrice)),
   maxProducts: p.maxProducts == null ? '' : String(p.maxProducts), maxMenus: p.maxMenus == null ? '' : String(p.maxMenus),
-  maxTeamMembers: p.maxTeamMembers == null ? '' : String(p.maxTeamMembers), maxStorageMb: p.maxStorageMb == null ? '' : String(p.maxStorageMb),
+  maxTeamMembers: p.maxTeamMembers == null ? '' : String(p.maxTeamMembers), maxStorageMb: p.maxStorageMb == null ? '' : String(p.maxStorageMb), maxCouriers: String(p.maxCouriers ?? 0),
   staffAccounts: p.staffAccounts, analyticsEnabled: p.analyticsEnabled, advancedCustomization: p.advancedCustomization,
 });
 
@@ -71,6 +71,7 @@ export default function PlansSection() {
       staffAccounts: form.staffAccounts, analyticsEnabled: form.analyticsEnabled, advancedCustomization: form.advancedCustomization,
     };
     for (const k of LIMITS) body[k] = num(form[k]);
+    body.maxCouriers = Math.max(0, Math.floor(Number(form.maxCouriers) || 0));
     if (editing === 'new') body.code = form.code.trim();
     setBusy(true);
     try {
@@ -113,6 +114,7 @@ export default function PlansSection() {
         <label>{t('adminPlans.maxProducts')}<input value={form.maxProducts} onChange={set('maxProducts')} type="number" min="0" step="1" placeholder={t('adminPlans.unlimited')} dir="ltr" /></label>
         <label>{t('adminPlans.maxMenus')}<input value={form.maxMenus} onChange={set('maxMenus')} type="number" min="0" step="1" placeholder={t('adminPlans.unlimited')} dir="ltr" /></label>
         <label>{t('adminPlans.maxTeamMembers')}<input value={form.maxTeamMembers} onChange={set('maxTeamMembers')} type="number" min="0" max="50" step="1" placeholder={t('adminPlans.unlimited')} dir="ltr" /></label>
+        <label>{t('adminPlans.maxCouriers')}<input value={form.maxCouriers} onChange={set('maxCouriers')} type="number" min="0" max="50" step="1" required dir="ltr" /></label>
         <label>{t('adminPlans.maxStorageMb')}<input value={form.maxStorageMb} onChange={set('maxStorageMb')} type="number" min="0" step="1" placeholder={t('adminPlans.unlimited')} dir="ltr" /></label>
       </div>
       <div className="ap-checks">
@@ -158,6 +160,7 @@ export default function PlansSection() {
               <li>{t('adminPlans.maxProducts')}: {lim(p.maxProducts)}</li>
               <li>{t('adminPlans.maxMenus')}: {lim(p.maxMenus)}</li>
               <li>{t('adminPlans.maxTeamMembers')}: {lim(p.maxTeamMembers)}</li>
+              <li>{t('adminPlans.maxCouriers')}: {p.maxCouriers ?? 0}</li>
               <li>{t('adminPlans.maxStorageMb')}: {lim(p.maxStorageMb)}</li>
               <li className={p.staffAccounts ? 'yes' : 'no'}>{t('adminPlans.staffAccounts')}</li>
               <li className={p.analyticsEnabled ? 'yes' : 'no'}>{t('adminPlans.analytics')}</li>

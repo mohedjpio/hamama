@@ -31,6 +31,12 @@ export const errors = {
     new ApiException(HttpStatus.FORBIDDEN, 'FORBIDDEN_ROLE', 'You do not have the required role for this action'),
   staffDisabled: () =>
     new ApiException(HttpStatus.FORBIDDEN, 'STAFF_DISABLED_BY_PLAN', 'Staff accounts are not included in the restaurant plan. Ask the owner to upgrade.'),
+  courierLimitReached: () =>
+    new ApiException(HttpStatus.FORBIDDEN, 'COURIER_LIMIT_REACHED', 'Your plan has no room for more courier accounts'),
+  courierInvalid: () =>
+    new ApiException(HttpStatus.BAD_REQUEST, 'COURIER_INVALID', 'This user is not a courier of this restaurant'),
+  orderNotAssignable: () =>
+    new ApiException(HttpStatus.CONFLICT, 'ORDER_NOT_ASSIGNABLE', 'Only open delivery orders can be assigned to a courier'),
   inviteInvalid: () =>
     new ApiException(HttpStatus.BAD_REQUEST, 'INVITE_INVALID', 'This invitation is invalid, expired or already used'),
   inviteRoleTaken: () =>

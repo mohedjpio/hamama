@@ -8,7 +8,7 @@ import { KITCHEN_TARGETS, kitchenStatusEvent } from './orders.service';
 import { OrdersService } from './orders.service';
 import { PublicOrdersService } from './public-orders.service';
 import {
-  CreateOrderDto, ListOrdersQueryDto, UpdateCourierDto, UpdateOrderStatusDto,
+  AssignCourierDto, CreateOrderDto, ListOrdersQueryDto, UpdateCourierDto, UpdateOrderStatusDto,
 } from './dto/orders.dto';
 import { RestaurantGuard } from '../common/guards/restaurant.guard';
 import { OrderEventsService } from './order-events.service';
@@ -83,6 +83,16 @@ export class OrdersController {
     return this.orders.updateStatus(m.restaurantId, orderId, dto.status);
   }
 
+  @Patch(':orderId/courier-assignment')
+  @RestaurantRoles(RestaurantRole.CASHIER)
+  assignCourier(
+    @CurrentMembership() m: MembershipInfo,
+    @Param('orderId', ParseUUIDPipe) orderId: string,
+    @Body() dto: AssignCourierDto,
+  ) {
+    return this.orders.assignCourier(m.restaurantId, orderId, dto.courierUserId ?? null);
+  }
+
   @Patch(':orderId/courier')
   @RestaurantRoles(RestaurantRole.CASHIER)
   updateCourier(
@@ -91,6 +101,18 @@ export class OrdersController {
     @Body() dto: UpdateCourierDto,
   ) {
     return this.orders.updateCourier(m.restaurantId, orderId, dto.name ?? null, dto.phone ?? null);
+  }
+}
+
+@Controller('restaurants/:restaurantId/couriers')
+@UseGuards(RestaurantGuard)
+export class CouriersController {
+  constructor(private readonly orders: OrdersService) {}
+
+  @Get()
+  @RestaurantRoles(RestaurantRole.CASHIER)
+  list(@CurrentMembership() m: MembershipInfo) {
+    return this.orders.listCouriers(m.restaurantId);
   }
 }
 

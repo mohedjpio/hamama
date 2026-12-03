@@ -19,6 +19,7 @@ interface AdminRestaurant {
   name: string;
   slug: string;
   owner: { email: string; name: string } | null;
+  couriers?: number;
   subscription: { status: string; plan: string; interval: string } | null;
 }
 
@@ -278,13 +279,14 @@ export default function AdminPage() {
             <button className="btn btn-ghost" style={{ padding: '0.45rem 1rem' }}>{t('common.search')}</button>
           </form>
           <div className="table-scroll"><table className="table">
-            <thead><tr><th>{t('admin.name')}</th><th>{t('admin.owner')}</th><th>{t('admin.plan')}</th><th>{t('admin.status')}</th><th><span className="sr-only">{t('common.actions')}</span></th></tr></thead>
+            <thead><tr><th>{t('admin.name')}</th><th>{t('admin.owner')}</th><th>{t('admin.plan')}</th><th>{t('admin.couriers')}</th><th>{t('admin.status')}</th><th><span className="sr-only">{t('common.actions')}</span></th></tr></thead>
             <tbody>
               {restaurants.map((r) => (
                 <tr key={r.id}>
                   <td>{r.name} <span className="muted small">/m/{r.slug}</span></td>
                   <td>{r.owner?.email ?? '-'}</td>
                   <td>{r.subscription?.plan ?? '-'}</td>
+                  <td>{r.couriers ?? 0}</td>
                   <td>{r.subscription?.status ? (subStatusKeys[r.subscription.status] ? t(subStatusKeys[r.subscription.status]) : r.subscription.status) : '-'}</td>
                   <td style={{ display: 'flex', gap: '0.4rem', alignItems: 'center', flexWrap: 'wrap' }}>
                     {r.subscription?.status === 'SUSPENDED'

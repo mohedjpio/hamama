@@ -263,7 +263,12 @@ describe('Staff roles, invites and kitchen flow (e2e)', () => {
       const o = await placeOrder(rest, product.id);
       const id = await orderId(rest.id, o.orderNumber);
       await t.http.patch(`/api/v1/restaurants/${rest.id}/orders/${id}/status`).set('Authorization', bearer(owner)).send({ status: 'CANCELLED' }).expect(200);
-      expect((await kitchenP).buf).not.toContain('order-status');
+      // The kitchen card has to leave the board, so the status itself is redacted:
+      // it gets a GONE signal, never the real CANCELLED/OUT_FOR_DELIVERY/COMPLETED value.
+      const kbuf = (await kitchenP).buf;
+      expect(kbuf).toContain('"status":"GONE"');
+      expect(kbuf).not.toContain('CANCELLED');
+      expect(kbuf).not.toContain('Zeinab');
     });
   });
 

@@ -6,7 +6,8 @@ import { RESTAURANT_ROLES_KEY } from '../../src/common/decorators';
 import { RestaurantGuard } from '../../src/common/guards/restaurant.guard';
 import { PlatformAdminGuard } from '../../src/common/guards/platform-admin.guard';
 
-const RANK: Record<RestaurantRole, number> = { OWNER: 4, MANAGER: 3, CASHIER: 2, KITCHEN: 1 };
+const RANK: Record<RestaurantRole, number> = { OWNER: 4, MANAGER: 3, CASHIER: 2, KITCHEN: 1, COURIER: 0 };
+const STAFF = ['MANAGER', 'CASHIER', 'KITCHEN', 'COURIER'] as const;
 const U = '11111111-1111-4111-8111-111111111111';
 const join = (...p: string[]) => '/' + p.join('/').split('/').filter(Boolean).join('/');
 
@@ -65,7 +66,7 @@ describe('Access matrix: every restaurant-scoped route, every role (e2e)', () =>
     const other = await registerAndLogin(t.http, 'other@x.com', 'Other');
     await createRestaurant(t.http, other.accessToken, 'Other Place');
     const staff: Record<string, string> = {};
-    for (const role of ['MANAGER', 'CASHIER', 'KITCHEN'] as const) staff[role] = (await addStaff(t, rest.id, role)).accessToken;
+    for (const role of STAFF) staff[role] = (await addStaff(t, rest.id, role)).accessToken;
 
     const scoped = routes().filter((r) => r.path.includes(':restaurantId') && r.guarded);
     expect(scoped.length).toBeGreaterThan(40);
@@ -79,7 +80,7 @@ describe('Access matrix: every restaurant-scoped route, every role (e2e)', () =>
       if (s2 !== 404) bad.push(`${label} outsider=${s2}`);
       if (r.roles?.length) {
         const min = Math.min(...r.roles.map((x) => RANK[x]));
-        for (const role of ['MANAGER', 'CASHIER', 'KITCHEN'] as const) {
+        for (const role of STAFF) {
           if (RANK[role] >= min) continue;
           const s = (await call(t, r, rest.id, staff[role])).status; checks++;
           if (s !== 403) bad.push(`${label} ${role}=${s}`);
@@ -94,13 +95,13 @@ describe('Access matrix: every restaurant-scoped route, every role (e2e)', () =>
     const owner = await registerAndLogin(t.http, 'o@x.com', 'O');
     const rest = await createRestaurant(t.http, owner.accessToken, 'Matrix2');
     const staff: Record<string, string> = {};
-    for (const role of ['MANAGER', 'CASHIER', 'KITCHEN'] as const) staff[role] = (await addStaff(t, rest.id, role)).accessToken;
+    for (const role of STAFF) staff[role] = (await addStaff(t, rest.id, role)).accessToken;
     const tok: Record<string, string> = { ...staff, OWNER: owner.accessToken };
     const scoped = routes().filter((r) => r.path.includes(':restaurantId') && r.guarded && r.method !== 'DELETE' && !/subscription\/(checkout|renew)|\/checkout$/.test(r.path));
     const fivexx: string[] = []; const blocked: string[] = [];
     for (const r of scoped) {
       const min = r.roles?.length ? Math.min(...r.roles.map((x) => RANK[x])) : 1;
-      const role = (Object.keys(RANK) as RestaurantRole[]).find((k) => RANK[k] === min)!;
+      const role = (Object.keys(RANK) as RestaurantRole[]).find((k) => RANK[k] === min && tok[k])!;
       const res = await call(t, r, rest.id, tok[role]);
       if (res.status === 401) blocked.push(`${r.method} ${r.path} as ${role}=401`);
       if (res.status >= 500) fivexx.push(`${r.method} ${r.path} as ${role}=${res.status}`);

@@ -26,7 +26,8 @@ export class MembershipsService {
   }
 
   async overview(restaurantId: string) {
-    const staffAllowed = await this.staffAllowed(restaurantId);
+    const eff = await this.subscriptions.effectivePlan(restaurantId);
+    const staffAllowed = !!eff && eff.plan.staffAccounts === true;
     const members = await this.prisma.client.restaurantMember.findMany({
       where: { restaurantId },
       include: { user: { select: { id: true, email: true, name: true } } },
@@ -37,8 +38,14 @@ export class MembershipsService {
       select: { id: true, email: true, role: true, expiresAt: true, createdAt: true },
       orderBy: { createdAt: 'asc' },
     });
+    const courierSeats = {
+      used: members.filter((m) => m.role === RestaurantRole.COURIER).length
+        + invites.filter((i) => i.role === RestaurantRole.COURIER).length,
+      max: eff?.plan.maxCouriers ?? 0,
+    };
     return {
       staffAllowed,
+      courierSeats,
       members: members.map((m) => ({
         userId: m.userId,
         role: m.role,
@@ -65,7 +72,12 @@ export class MembershipsService {
     const pending = await this.prisma.client.staffInvite.count({
       where: { restaurantId, role, acceptedAt: null, revokedAt: null, expiresAt: { gt: new Date() } },
     });
-    if (taken > 0 || pending > 0) throw errors.inviteRoleTaken();
+    if (role === RestaurantRole.COURIER) {
+      // Couriers are many per restaurant: the plan caps the count (accounts plus open invitations).
+      if (taken + pending >= eff.plan.maxCouriers) throw errors.courierLimitReached();
+    } else if (taken > 0 || pending > 0) {
+      throw errors.inviteRoleTaken();
+    }
 
     const already = await this.prisma.client.restaurantMember.findFirst({
       where: { restaurantId, user: { email: dto.email } },

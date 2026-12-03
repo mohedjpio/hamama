@@ -74,9 +74,9 @@ const INVITE_COPY: Record<string, MailCopy> = {
 };
 
 const ROLE_LABEL: Record<string, Record<string, string>> = {
-  ar: { MANAGER: 'مدير', CASHIER: 'كاشير', KITCHEN: 'مطبخ' },
-  en: { MANAGER: 'Manager', CASHIER: 'Cashier', KITCHEN: 'Kitchen' },
-  fr: { MANAGER: 'Gérant', CASHIER: 'Caissier', KITCHEN: 'Cuisine' },
+  ar: { MANAGER: 'مدير', CASHIER: 'كاشير', KITCHEN: 'مطبخ', COURIER: 'مندوب توصيل' },
+  en: { MANAGER: 'Manager', CASHIER: 'Cashier', KITCHEN: 'Kitchen', COURIER: 'Courier' },
+  fr: { MANAGER: 'Gérant', CASHIER: 'Caissier', KITCHEN: 'Cuisine', COURIER: 'Livreur' },
 };
 
 @Injectable()

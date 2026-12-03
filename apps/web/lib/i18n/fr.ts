@@ -49,6 +49,9 @@ export default {
     LAST_OWNER: 'Le dernier propriétaire ne peut pas être retiré.',
     FORBIDDEN_ROLE: "Votre rôle ne permet pas cette action.",
     GENERIC: 'Une erreur est survenue. Veuillez réessayer',
+    COURIER_LIMIT_REACHED: "Votre offre n'a pas de compte livreur libre. Changez d'offre ou libérez une place.",
+    COURIER_INVALID: "Ce compte n'est pas livreur dans ce restaurant.",
+    ORDER_NOT_ASSIGNABLE: 'Un livreur ne peut être assigné qu\'à une commande livraison ouverte.',
   },
   home: {
     eyebrow: 'Pour les restaurants et cafés en Égypte',
@@ -181,6 +184,7 @@ export default {
   admin: {
     notAdmin: 'Ce compte n’est pas administrateur de la plateforme.', loadFailed: 'Impossible de charger les données d’administration.',
     title: 'Console de la plateforme', restaurants: 'Restaurants', users: 'Utilisateurs',
+    couriers: 'Livreurs',
     restaurantsList: 'Restaurants', searchPlaceholder: 'Rechercher par nom ou lien',
     name: 'Nom', owner: 'Propriétaire', plan: 'Offre', status: 'Statut',
     suspend: 'Suspendre', unsuspend: 'Réactiver', coupons: 'Coupons',
@@ -240,6 +244,7 @@ export default {
     delivery: 'Livraison', pickup: 'À emporter',
     confirm: 'Confirmer', prepare: 'Commencer', ready: 'Prête', outForDelivery: 'En livraison', complete: 'Livrée', cancel: 'Annuler',
     courier: 'Livreur', courierName: 'Nom du livreur (optionnel)', courierPhone: 'Mobile du livreur', courierSave: 'Enregistrer', courierSaved: 'Livreur enregistré.', courierPhoneInvalid: 'Numéro du livreur invalide',
+    courierNone: 'Aucun compte livreur', courierAssign: 'Compte livreur', courierAssigned: 'Livreur assigné.',
     notes: 'Remarques du client', items: 'Articles', minutesAgo: 'min', hoursAgo: 'h', now: "à l'instant",
     newBadge: 'nouvelle', call: 'Appeler', total: 'Total', deliveryFee: 'Frais de livraison',
     newOrder: 'Nouvelle commande', live: 'En direct', newOrderFrom: 'Nouvelle commande de', orderReady: 'Commande prête',
@@ -266,11 +271,12 @@ export default {
   },
   staff: {
     navTeam: 'Équipe', navKitchen: 'Cuisine',
-    role: { OWNER: 'Propriétaire', MANAGER: 'Gérant', CASHIER: 'Caissier', KITCHEN: 'Cuisine' },
+    role: { OWNER: 'Propriétaire', MANAGER: 'Gérant', CASHIER: 'Caissier', KITCHEN: 'Cuisine', COURIER: 'Livreur' },
     roleDesc: {
       MANAGER: "Tout sauf la facturation et l'équipe.",
       CASHIER: 'Commandes uniquement : confirme et remet les commandes. Pas de chiffre d\'affaires.',
       KITCHEN: "L'écran cuisine uniquement : voit les plats, pas les clients.",
+      COURIER: 'Livraison uniquement : voit les commandes qui lui sont assignées, rien d\'autre.',
     },
     title: 'Équipe', lead: 'Un compte par rôle. Les invitations sont envoyées par e-mail.',
     members: 'Comptes', pending: 'Invitations en attente', noPending: 'Aucune invitation en attente.',
@@ -282,6 +288,7 @@ export default {
     upgrade: 'Voir les offres', allTaken: 'Chaque rôle a déjà un compte ou une invitation.',
     inactiveNote: "Ces comptes sont désactivés tant que votre offre n'inclut pas l'équipe. Rien n'est supprimé : ils refonctionnent après la mise à niveau.",
     expires: 'Expire',
+    courierSeats: 'Comptes livreurs utilisés', courierSeatsOf: 'sur', courierSeatsNone: "Votre offre n'inclut pas de comptes livreurs.",
   },
   kitchen: {
     title: 'Cuisine', live: 'En direct', offline: 'Reconnexion…',
@@ -357,6 +364,7 @@ export default {
     maxTeamMembers: "Limite de comptes équipe",
     maxStorageMb: "Stockage images (Mo)",
     unlimited: "Illimité",
+    maxCouriers: "Limite de comptes livreurs",
     staffAccounts: "Comptes équipe",
     analytics: "Analytique",
     customization: "Couleurs et logo",
@@ -367,7 +375,7 @@ export default {
   menu: {
     poweredBy: 'Powered by MenuSaaS', menuOf: 'Menu',
     closedBanner: 'Fermé pour le moment', closedBrowse: 'Vous pouvez parcourir le menu — les commandes reprennent à l\'ouverture',
-    opens: 'Ouvre', todayWord: "aujourd'hui", tomorrowWord: 'demain', onDay: '', atTime: 'à',
+    opens: 'Ouvre', todayWord: "aujourd'hui", tomorrowWord: 'demain', onDay: 'le', atTime: 'à',
     langAr: 'عربي', langEn: 'EN', langFr: 'FR', searchDishes: 'Rechercher un plat…',
   },
 };

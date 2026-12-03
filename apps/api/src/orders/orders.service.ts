@@ -5,6 +5,7 @@ import { OrderNotifier } from '../notifications/order-notifier';
 import { PrismaService } from '../prisma/prisma.service';
 import { errors } from '../common/errors';
 import { OrderEventsService } from './order-events.service';
+import { SubscriptionsService } from '../billing/subscriptions.service';
 
 /** Forward-only flow; cancel is allowed until the order is done. */
 const TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
@@ -65,6 +66,7 @@ export class OrdersService {
     private readonly prisma: PrismaService,
     @Inject(ORDER_NOTIFIER) private readonly notifier: OrderNotifier,
     private readonly events: OrderEventsService,
+    private readonly subscriptions: SubscriptionsService,
   ) {}
 
   list(restaurantId: string, status: OrderStatus | undefined, limit = 50) {
@@ -135,6 +137,55 @@ export class OrdersService {
   }
 
   /** Attach or update the courier on an order. Phone is stored digits-only. */
+  /** Couriers of this restaurant, for the cashier's picker. */
+  async listCouriers(restaurantId: string) {
+    const rows = await this.prisma.client.restaurantMember.findMany({
+      where: { restaurantId, role: 'COURIER' },
+      include: { user: { select: { id: true, name: true, email: true } } },
+      orderBy: { createdAt: 'asc' },
+    });
+    return rows.map((r) => ({ userId: r.userId, name: r.user.name, email: r.user.email }));
+  }
+
+  /** Assigns (or, with null, unassigns) a courier on an open DELIVERY order. */
+  async assignCourier(restaurantId: string, orderId: string, courierUserId: string | null) {
+    const order = await this.get(restaurantId, orderId);
+    if (order.type !== 'DELIVERY' || order.status === 'COMPLETED' || order.status === 'CANCELLED') throw errors.orderNotAssignable();
+    if (!courierUserId) {
+      return this.prisma.client.order.update({
+        where: { id: order.id }, data: { courierUserId: null, courierAssignedAt: null }, include: { items: true },
+      });
+    }
+    const member = await this.prisma.client.restaurantMember.findUnique({
+      where: { restaurantId_userId: { restaurantId, userId: courierUserId } },
+      include: { user: { select: { name: true } } },
+    });
+    if (!member || member.role !== 'COURIER') throw errors.courierInvalid();
+    await this.assertCourierSeat(restaurantId, courierUserId);
+    return this.prisma.client.order.update({
+      where: { id: order.id },
+      data: { courierUserId, courierAssignedAt: new Date(), courierName: member.user.name },
+      include: { items: true },
+    });
+  }
+
+  /**
+   * The plan caps how many courier accounts may work at once. Invitations enforce
+   * it going in; this enforces it on the way out, so a downgraded restaurant keeps
+   * the oldest couriers in the slots and cannot put a courier past the cap to work.
+   */
+  private async assertCourierSeat(restaurantId: string, courierUserId: string) {
+    const eff = await this.subscriptions.effectivePlan(restaurantId);
+    const max = eff?.plan.maxCouriers ?? 0;
+    const couriers = await this.prisma.client.restaurantMember.findMany({
+      where: { restaurantId, role: 'COURIER' },
+      orderBy: [{ createdAt: 'asc' }, { userId: 'asc' }],
+      select: { userId: true },
+    });
+    const seat = couriers.findIndex((c) => c.userId === courierUserId);
+    if (seat < 0 || seat >= max) throw errors.courierLimitReached();
+  }
+
   async updateCourier(restaurantId: string, orderId: string, name: string | null, phone: string | null) {
     const order = await this.get(restaurantId, orderId);
     const digits = phone ? phone.replace(/[^0-9]/g, '') : null;

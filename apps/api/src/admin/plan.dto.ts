@@ -35,6 +35,7 @@ export class CreatePlanDto {
   maxStorageMb?: number | null;
 
   @IsOptional() @IsBoolean() staffAccounts?: boolean;
+  @IsOptional() @IsInt() @Min(0) @Max(50) maxCouriers?: number;
   @IsOptional() @IsBoolean() analyticsEnabled?: boolean;
   @IsOptional() @IsBoolean() advancedCustomization?: boolean;
 }
@@ -49,6 +50,7 @@ export class UpdatePlanDto {
   @IsOptional() @nullable() @IsInt() @Min(0) @Max(50) maxTeamMembers?: number | null;
   @IsOptional() @nullable() @IsInt() @Min(0) @Max(1_000_000) maxStorageMb?: number | null;
   @IsOptional() @IsBoolean() staffAccounts?: boolean;
+  @IsOptional() @IsInt() @Min(0) @Max(50) maxCouriers?: number;
   @IsOptional() @IsBoolean() analyticsEnabled?: boolean;
   @IsOptional() @IsBoolean() advancedCustomization?: boolean;
 }
