@@ -406,7 +406,7 @@ export function OrderStatus({ slug, orderNumber, phone, lang, colors, onPaymentS
           })}
         </ol>
       )}
-      {status === 'OUT_FOR_DELIVERY' && order?.courierPhone && (
+      {status === 'OUT_FOR_DELIVERY' && (order?.courierPhone || order?.courierPhotoUrl || order?.courierName) && (
         <div style={{
           marginTop: '0.7rem', padding: '0.7rem 0.9rem', borderRadius: 12,
           background: `${colors.accent}12`, border: `1.5px solid ${colors.accent}44`,
@@ -419,7 +419,7 @@ export function OrderStatus({ slug, orderNumber, phone, lang, colors, onPaymentS
               : '🛵'}
             <span>{t(lang, 'order.courierTitle')}{order.courierName ? ` · ${order.courierName}` : ''}</span>
           </p>
-          <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.5rem' }}>
+          {order.courierPhone && <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.5rem' }}>
             <a href={`tel:${order.courierPhone}`} dir="ltr" style={{
               flex: 1, textAlign: 'center', background: colors.accent, color: colors.bg,
               borderRadius: 9, padding: '0.45rem', fontWeight: 700, textDecoration: 'none', fontSize: '0.88rem',
@@ -432,7 +432,7 @@ export function OrderStatus({ slug, orderNumber, phone, lang, colors, onPaymentS
             }}>
               {t(lang, 'order.whatsappCourier')}
             </a>
-          </div>
+          </div>}
         </div>
       )}
       {chatToken && !done && (

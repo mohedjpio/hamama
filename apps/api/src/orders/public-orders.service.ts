@@ -312,10 +312,11 @@ export class PublicOrdersService {
     const courier = order.courierUserId
       ? await this.prisma.client.restaurantMember.findUnique({
         where: { restaurantId_userId: { restaurantId: restaurant.id, userId: order.courierUserId } },
-        select: { photoUrl: true },
+        select: { photoUrl: true, user: { select: { name: true } } },
       })
       : null;
-    return { ...withChat, courierPhotoUrl: courier?.photoUrl ?? null };
+    // The name he already shows the customer in the chat, when no name was typed by hand.
+    return { ...withChat, courierName: order.courierName ?? courier?.user?.name ?? null, courierPhotoUrl: courier?.photoUrl ?? null };
   
     });
   }

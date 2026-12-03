@@ -142,13 +142,17 @@ await setStatus(live.id, 'READY');
 const liveCourier = byEmail(`c1-${stamp}@test.com`) ?? members[0]?.userId;
 if (liveCourier) await assign(live.id, liveCourier);
 await setStatus(live.id, 'OUT_FOR_DELIVERY');
-// courier 1 sets a photo through the real endpoint (courier 2 keeps the initial)
+// couriers set photos through the real endpoint (AVATAR / AVATAR2 files; courier 2 keeps the initial without AVATAR2)
 {
   const { readFileSync } = await import('node:fs');
-  const fd = new FormData();
-  fd.append('file', new Blob([readFileSync(process.env.AVATAR ?? '/tmp/avatar.png')], { type: 'image/png' }), 'a.png');
-  const up = await fetch(`${API}/restaurants/${rid}/courier/photo`, { method: 'POST', headers: { authorization: `Bearer ${courier1}` }, body: fd });
-  console.log('photo upload', up.status);
+  for (const [file, tok] of [[process.env.AVATAR ?? '/tmp/avatar.png', courier1], [process.env.AVATAR2, courier2]]) {
+    if (!file) continue;
+    const fd = new FormData();
+    const type = /\.jpe?g$/i.test(file) ? 'image/jpeg' : 'image/png';
+    fd.append('file', new Blob([readFileSync(file)], { type }), 'a' + (type === 'image/jpeg' ? '.jpg' : '.png'));
+    const up = await fetch(`${API}/restaurants/${rid}/courier/photo`, { method: 'POST', headers: { authorization: `Bearer ${tok}` }, body: fd });
+    console.log('photo upload', up.status);
+  }
 }
 console.log('data ready', rid);
 }
