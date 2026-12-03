@@ -118,6 +118,25 @@ describe('Analytics: event ingestion + daily aggregates (e2e)', () => {
     expect(categories.body[0]).toMatchObject({ id: categoryId, name: 'Mains', views: 1 });
   });
 
+  it('rolls menu events into restaurant-local days, not UTC days', async () => {
+    const { accessToken, rest } = await publishedMenu();
+    const auth = { Authorization: `Bearer ${accessToken}` };
+    await t.http.patch(`/api/v1/restaurants/${rest.id}`).set(auth).send({ timezone: 'America/New_York' }).expect(200);
+
+    // 2026-12-01T02:00Z is 2026-11-30 21:00 in New York (EST, UTC-5): the
+    // event belongs to Nov 30 locally but Dec 1 in UTC.
+    const instant = new Date('2026-12-01T02:00:00.000Z');
+    await t.prisma.menuEvent.create({ data: { restaurantId: rest.id, type: 'view', occurredAt: instant } });
+
+    const rollup = await analytics.rollupDay(instant);
+    expect(rollup.restaurants).toBe(1);
+
+    const rows = await t.prisma.dailyAnalytics.findMany({ where: { restaurantId: rest.id } });
+    expect(rows).toHaveLength(1);
+    expect(rows[0].date.toISOString().slice(0, 10)).toBe('2026-11-30');
+    expect(rows[0].menuViews).toBe(1);
+  });
+
   it('rejects invalid event types and unknown slugs', async () => {
     const { rest } = await publishedMenu();
     await t.http.post(`/api/v1/public/menus/${rest.slug}/events`).send({ type: 'hack' }).expect(400);

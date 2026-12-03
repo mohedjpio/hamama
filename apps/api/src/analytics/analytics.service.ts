@@ -105,34 +105,58 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
-   * Aggregates raw MenuEvent rows for one UTC day into DailyAnalytics
-   * (one row per restaurant). Idempotent: re-running re-computes the day.
+   * Aggregates raw MenuEvent rows for one restaurant-local day into
+   * DailyAnalytics (one row per restaurant). Idempotent: re-running
+   * re-computes the day. Each restaurant's day window is computed in its
+   * own IANA timezone; the stored date is that local date at UTC midnight.
    */
   async rollupDay(day: Date): Promise<{ restaurants: number }> {
-    const start = new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate()));
-    const end = new Date(start.getTime() + 24 * 3600 * 1000);
-    const events = await this.adminDb.menuEvent.findMany({
-      where: { occurredAt: { gte: start, lt: end } },
-      select: { restaurantId: true, type: true, productId: true, categoryId: true, visitorKey: true },
-    });
-
-    const byRestaurant = new Map<string, typeof events>();
-    for (const e of events) {
-      const list = byRestaurant.get(e.restaurantId) ?? [];
-      list.push(e);
-      byRestaurant.set(e.restaurantId, list);
+    const restaurants = await this.adminDb.restaurant.findMany({ select: { id: true, timezone: true } });
+    const byTz = new Map<string, string[]>();
+    for (const r of restaurants) {
+      const ids = byTz.get(r.timezone) ?? [];
+      ids.push(r.id);
+      byTz.set(r.timezone, ids);
     }
 
-    for (const [restaurantId, list] of byRestaurant) {
-      await this.rollupRestaurant(restaurantId, start, list);
+    let rolledUp = 0;
+    for (const [tz, ids] of byTz) {
+      const { start, end, key } = await this.localDayWindow(day, tz);
+      const events = await this.adminDb.menuEvent.findMany({
+        where: { restaurantId: { in: ids }, occurredAt: { gte: start, lt: end } },
+        select: { restaurantId: true, type: true, productId: true, categoryId: true, visitorKey: true },
+      });
+      const byRestaurant = new Map<string, typeof events>();
+      for (const e of events) {
+        const list = byRestaurant.get(e.restaurantId) ?? [];
+        list.push(e);
+        byRestaurant.set(e.restaurantId, list);
+      }
+      for (const [restaurantId, list] of byRestaurant) {
+        await this.rollupRestaurant(restaurantId, key, list);
+      }
+      rolledUp += byRestaurant.size;
     }
-    return { restaurants: byRestaurant.size };
+    return { restaurants: rolledUp };
+  }
+
+  /** UTC window [start, end) of the calendar day containing `instant` in
+   *  `tz`, plus the storage key (that local date at UTC midnight). Computed
+   *  in Postgres, whose tz database is the same IANA data the DTO validates
+   *  against. */
+  private async localDayWindow(instant: Date, tz: string): Promise<{ start: Date; end: Date; key: Date }> {
+    const [row] = await this.adminDb.$queryRaw<{ start: Date; end: Date; key: Date }[]>`
+      SELECT (d::timestamp AT TIME ZONE ${tz}) AS "start",
+             ((d + 1)::timestamp AT TIME ZONE ${tz}) AS "end",
+             d::timestamp AT TIME ZONE 'UTC' AS "key"
+      FROM (SELECT to_char(${instant}::timestamptz AT TIME ZONE ${tz}, 'YYYY-MM-DD')::date AS d) s`;
+    return row;
   }
 
   /** Roll up one restaurant's raw events into its DailyAnalytics row for a day. */
   private async rollupRestaurant(
     restaurantId: string,
-    start: Date,
+    dateKey: Date,
     list: { type: string; productId: string | null; categoryId: string | null; visitorKey: string | null }[],
   ): Promise<void> {
     const menuViews = list.filter((e) => e.type === 'view').length;
@@ -141,22 +165,22 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
     const topProducts = topN(list.filter((e) => e.type === 'product_view' && e.productId).map((e) => e.productId as string));
     const topCategories = topN(list.filter((e) => e.type === 'category_view' && e.categoryId).map((e) => e.categoryId as string));
     await this.adminDb.dailyAnalytics.upsert({
-      where: { restaurantId_date: { restaurantId, date: start } },
+      where: { restaurantId_date: { restaurantId, date: dateKey } },
       update: { menuViews, qrScans, uniqueVisitors: visitors.size, topProducts: topProducts as unknown as Prisma.InputJsonValue, topCategories: topCategories as unknown as Prisma.InputJsonValue },
-      create: { restaurantId, date: start, menuViews, qrScans, uniqueVisitors: visitors.size, topProducts: topProducts as unknown as Prisma.InputJsonValue, topCategories: topCategories as unknown as Prisma.InputJsonValue },
+      create: { restaurantId, date: dateKey, menuViews, qrScans, uniqueVisitors: visitors.size, topProducts: topProducts as unknown as Prisma.InputJsonValue, topCategories: topCategories as unknown as Prisma.InputJsonValue },
     });
   }
 
   /** Dashboards read right after events land; roll up just this restaurant's
    *  today first so the owner is never looking at hour-old zeros. Idempotent. */
   private async rollupTodayFor(restaurantId: string): Promise<void> {
-    const now = new Date();
-    const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+    const restaurant = await this.adminDb.restaurant.findUnique({ where: { id: restaurantId }, select: { timezone: true } });
+    const { start, key } = await this.localDayWindow(new Date(), restaurant?.timezone ?? 'Africa/Cairo');
     const events = await this.adminDb.menuEvent.findMany({
       where: { restaurantId, occurredAt: { gte: start } },
       select: { type: true, productId: true, categoryId: true, visitorKey: true },
     });
-    await this.rollupRestaurant(restaurantId, start, events);
+    await this.rollupRestaurant(restaurantId, key, events);
   }
 
   /** Dashboard overview: per-day series + totals for the last `days` days. */
