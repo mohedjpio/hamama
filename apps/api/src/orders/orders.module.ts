@@ -4,12 +4,13 @@ import { OrdersService } from './orders.service';
 import { PublicOrdersService } from './public-orders.service';
 import { OrderEventsService } from './order-events.service';
 import { OrderChatService } from './order-chat.service';
+import { CourierReportService } from './courier-report.service';
 import { PrismaModule } from '../prisma/prisma.module';
 import { RateLimitModule } from '../common/rate-limit/rate-limit.module';
 
 @Module({
   imports: [PrismaModule, RateLimitModule],
   controllers: [OrdersController, CouriersController, CourierSelfController, PublicOrderChatController, PublicOrdersController],
-  providers: [OrdersService, PublicOrdersService, OrderEventsService, OrderChatService],
+  providers: [OrdersService, PublicOrdersService, OrderEventsService, OrderChatService, CourierReportService],
 })
 export class OrdersModule {}

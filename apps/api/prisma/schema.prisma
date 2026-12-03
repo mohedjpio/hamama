@@ -125,6 +125,8 @@ model Restaurant {
   currency  String   @default("EGP") @db.Char(3)
   locale    String   @default("ar") // default menu language
   timezone  String   @default("Africa/Cairo") // IANA zone; analytics bucket days/hours in it
+  /// An order counts as delayed when READY -> delivered takes longer than this.
+  courierDelayMinutes Int @default(45)
   createdById String?  @db.Uuid
   createdAt DateTime @default(now()) @db.Timestamptz
   updatedAt DateTime @updatedAt @db.Timestamptz

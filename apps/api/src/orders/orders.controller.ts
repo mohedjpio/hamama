@@ -14,6 +14,7 @@ import {
 import { RestaurantGuard } from '../common/guards/restaurant.guard';
 import { OrderEventsService } from './order-events.service';
 import { OrderChatService } from './order-chat.service';
+import { CourierReportService } from './courier-report.service';
 import { CurrentMembership, MembershipInfo, Public, RestaurantRoles } from '../common/decorators';
 import { Ip } from '@nestjs/common';
 
@@ -149,12 +150,42 @@ export class OrdersController {
 @Controller('restaurants/:restaurantId/couriers')
 @UseGuards(RestaurantGuard)
 export class CouriersController {
-  constructor(private readonly orders: OrdersService) {}
+  constructor(
+    private readonly orders: OrdersService,
+    private readonly report: CourierReportService,
+  ) {}
 
   @Get()
   @RestaurantRoles(RestaurantRole.CASHIER)
   list(@CurrentMembership() m: MembershipInfo) {
     return this.orders.listCouriers(m.restaurantId);
+  }
+
+  /**
+   * The owner's courier page for one local day: deliveries, money collected by
+   * method, timings and the per-order list. Manager and up; a courier, cashier
+   * or kitchen account gets 403.
+   */
+  @Get('summary')
+  @RestaurantRoles(RestaurantRole.MANAGER)
+  summary(@CurrentMembership() m: MembershipInfo, @Query('date') date?: string) {
+    if (date !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      throw errors.badRequest('DATE_INVALID', 'date must be YYYY-MM-DD');
+    }
+    return this.report.summary(m.restaurantId, date);
+  }
+
+  @Get(':userId/orders')
+  @RestaurantRoles(RestaurantRole.MANAGER)
+  courierOrders(
+    @CurrentMembership() m: MembershipInfo,
+    @Param('userId', ParseUUIDPipe) userId: string,
+    @Query('date') date?: string,
+  ) {
+    if (date !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      throw errors.badRequest('DATE_INVALID', 'date must be YYYY-MM-DD');
+    }
+    return this.report.courierOrders(m.restaurantId, userId, date);
   }
 }
 
