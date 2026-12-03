@@ -174,6 +174,8 @@ model RestaurantMember {
   sharePhone   Boolean  @default(false)
   /// The courier's own number, entered by him. Null until he sets one.
   phone        String?
+  /// His own photo, uploaded by him: shown to the customer and on the couriers page.
+  photoUrl     String?
   createdAt    DateTime @default(now()) @db.Timestamptz
 
   restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)

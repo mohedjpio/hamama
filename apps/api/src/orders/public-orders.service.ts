@@ -306,9 +306,16 @@ export class PublicOrdersService {
     // Courier contact is exposed only while the order is out for delivery;
     // before and after that the customer has no reason to see it.
     if (order.status !== 'OUT_FOR_DELIVERY') {
-      return { ...withChat, courierName: null, courierPhone: null };
+      return { ...withChat, courierName: null, courierPhone: null, courierPhotoUrl: null };
     }
-    return withChat;
+    // His face travels with his name while he is on the way.
+    const courier = order.courierUserId
+      ? await this.prisma.client.restaurantMember.findUnique({
+        where: { restaurantId_userId: { restaurantId: restaurant.id, userId: order.courierUserId } },
+        select: { photoUrl: true },
+      })
+      : null;
+    return { ...withChat, courierPhotoUrl: courier?.photoUrl ?? null };
   
     });
   }

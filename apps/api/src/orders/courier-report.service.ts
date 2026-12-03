@@ -129,6 +129,7 @@ export class CourierReportService {
       return {
         userId: m.userId,
         name: m.user.name,
+        photoUrl: m.photoUrl ?? null,
         delivered: delivered.length,
         collected: {
           total: Math.round(delivered.reduce((sum, r) => sum + (r.collectedMethod ? (r.amountToCollect ?? 0) : 0), 0) * 100) / 100,

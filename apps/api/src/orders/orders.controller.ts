@@ -16,7 +16,9 @@ import { OrderEventsService } from './order-events.service';
 import { OrderChatService } from './order-chat.service';
 import { CourierReportService } from './courier-report.service';
 import { CurrentMembership, MembershipInfo, Public, RestaurantRoles } from '../common/decorators';
-import { Ip } from '@nestjs/common';
+import { Delete, Inject, Ip, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { MAX_AVATAR_BYTES, STORAGE_DRIVER, StorageDriver, sniffImageMime } from '../media/storage.driver';
 
 @Controller('restaurants/:restaurantId/orders')
 @UseGuards(RestaurantGuard)
@@ -200,6 +202,7 @@ export class CourierSelfController {
   constructor(
     private readonly orders: OrdersService,
     private readonly chatService: OrderChatService,
+    @Inject(STORAGE_DRIVER) private readonly storage: StorageDriver,
   ) {}
 
   @Get('orders')
@@ -225,6 +228,42 @@ export class CourierSelfController {
   updateProfile(@CurrentMembership() m: MembershipInfo, @Body() dto: CourierProfileDto) {
     if (m.role !== RestaurantRole.COURIER) throw errors.forbiddenRole();
     return this.orders.courierUpdateProfile(m.restaurantId, m.userId, dto);
+  }
+
+  /**
+   * His own photo. Only the courier writes it: the role check is exact, so an
+   * owner cannot set someone else's face, and a second courier cannot touch
+   * the first one's. The bytes are sniffed, not trusted from the mime type.
+   */
+  @Post('photo')
+  @RestaurantRoles(RestaurantRole.COURIER)
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_AVATAR_BYTES } }))
+  async uploadPhoto(
+    @CurrentMembership() m: MembershipInfo,
+    @UploadedFile() file?: { buffer: Buffer; mimetype: string; originalname: string },
+  ) {
+    if (m.role !== RestaurantRole.COURIER) throw errors.forbiddenRole();
+    if (!file) throw errors.badRequest('UPLOAD_MISSING', 'Attach a file field named "file"');
+    if (file.buffer.length > MAX_AVATAR_BYTES) throw errors.badRequest('PHOTO_TOO_LARGE', 'Photo must be 2 MB or smaller');
+    const mime = sniffImageMime(file.buffer);
+    if (!mime) throw errors.badRequest('PHOTO_TYPE_INVALID', 'Photo must be a JPEG, PNG or WebP image');
+    const stored = await this.storage.store({
+      buffer: file.buffer,
+      mimeType: mime,
+      originalName: file.originalname,
+    });
+    const res = await this.orders.courierSetPhoto(m.restaurantId, m.userId, stored.url);
+    if (res.previous && res.previous !== stored.url) await this.storage.remove?.(res.previous);
+    return { photoUrl: stored.url };
+  }
+
+  @Delete('photo')
+  @RestaurantRoles(RestaurantRole.COURIER)
+  async removePhoto(@CurrentMembership() m: MembershipInfo) {
+    if (m.role !== RestaurantRole.COURIER) throw errors.forbiddenRole();
+    const res = await this.orders.courierClearPhoto(m.restaurantId, m.userId);
+    if (res.previous) await this.storage.remove?.(res.previous);
+    return { photoUrl: null };
   }
 
   /** The same order thread, from the courier's side. */

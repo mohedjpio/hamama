@@ -27,7 +27,7 @@ export interface ChatThread {
   messages: ChatMessageView[];
   total: number;
   muted: { customer: boolean; courier: boolean };
-  courier: { name: string | null; phone: string | null } | null;
+  courier: { name: string | null; phone: string | null; photoUrl: string | null } | null;
   customerName: string | null;
 }
 
@@ -129,9 +129,9 @@ export class OrderChatService {
     if (!courierUserId) return null;
     const member = await this.prisma.client.restaurantMember.findUnique({
       where: { restaurantId_userId: { restaurantId, userId: courierUserId } },
-      select: { sharePhone: true, phone: true },
+      select: { sharePhone: true, phone: true, photoUrl: true },
     });
-    return { name, phone: member?.sharePhone ? (member.phone ?? orderPhone) : null };
+    return { name, phone: member?.sharePhone ? (member.phone ?? orderPhone) : null, photoUrl: member?.photoUrl ?? null };
   }
 
   /** Staff side: read the thread and write in it while the order is open. */

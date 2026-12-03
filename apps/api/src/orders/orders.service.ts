@@ -175,7 +175,7 @@ export class OrdersService {
       include: { user: { select: { id: true, name: true, email: true } } },
       orderBy: { createdAt: 'asc' },
     });
-    return rows.map((r) => ({ userId: r.userId, name: r.user.name, email: r.user.email }));
+    return rows.map((r) => ({ userId: r.userId, name: r.user.name, email: r.user.email, photoUrl: r.photoUrl ?? null }));
   }
 
   /** Assigns (or, with null, unassigns) a courier on an open DELIVERY order. */
@@ -257,7 +257,7 @@ export class OrdersService {
   async courierProfile(restaurantId: string, courierUserId: string) {
     const member = await this.prisma.client.restaurantMember.findUnique({
       where: { restaurantId_userId: { restaurantId, userId: courierUserId } },
-      select: { phone: true, sharePhone: true, user: { select: { name: true } } },
+      select: { phone: true, sharePhone: true, photoUrl: true, user: { select: { name: true } } },
     });
     const restaurant = await this.adminDb.restaurant.findUnique({
       where: { id: restaurantId }, select: { timezone: true },
@@ -285,6 +285,7 @@ export class OrdersService {
     return {
       name: member?.user?.name ?? null,
       phone: member?.phone ?? null,
+      photoUrl: member?.photoUrl ?? null,
       sharePhone: member?.sharePhone ?? false,
       today: { delivered, cashCollected: Number(cash._sum.total ?? 0) },
     };
@@ -304,6 +305,36 @@ export class OrdersService {
       },
     });
     return this.courierProfile(restaurantId, courierUserId);
+  }
+
+  /**
+   * His photo. Only he can set it, and the endpoint that calls this is the
+   * courier's own door: an owner or a manager never writes someone else's face.
+   */
+  async courierSetPhoto(restaurantId: string, courierUserId: string, url: string) {
+    const member = await this.prisma.client.restaurantMember.findUnique({
+      where: { restaurantId_userId: { restaurantId, userId: courierUserId } },
+      select: { role: true, photoUrl: true },
+    });
+    if (!member || member.role !== 'COURIER') throw errors.forbiddenRole();
+    await this.prisma.client.restaurantMember.update({
+      where: { restaurantId_userId: { restaurantId, userId: courierUserId } },
+      data: { photoUrl: url },
+    });
+    return { photoUrl: url, previous: member.photoUrl };
+  }
+
+  async courierClearPhoto(restaurantId: string, courierUserId: string) {
+    const member = await this.prisma.client.restaurantMember.findUnique({
+      where: { restaurantId_userId: { restaurantId, userId: courierUserId } },
+      select: { role: true, photoUrl: true },
+    });
+    if (!member || member.role !== 'COURIER') throw errors.forbiddenRole();
+    await this.prisma.client.restaurantMember.update({
+      where: { restaurantId_userId: { restaurantId, userId: courierUserId } },
+      data: { photoUrl: null },
+    });
+    return { photoUrl: null, previous: member.photoUrl };
   }
 
   /** READY -> OUT_FOR_DELIVERY -> COMPLETED, on his own assigned order only. */

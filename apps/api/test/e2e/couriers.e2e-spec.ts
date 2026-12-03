@@ -197,6 +197,95 @@ describe('Courier role and assignment (e2e)', () => {
     });
   });
 
+  describe('his photo', () => {
+    // A real PNG header is enough for the sniffer; the driver writes the bytes as-is.
+    const png = Buffer.concat([
+      Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c489', 'hex'),
+      Buffer.alloc(64, 7),
+    ]);
+    const upload = (token: string, restaurantId: string, file: Buffer, name = 'me.png', type = 'image/png') =>
+      t.http.post(`/api/v1/restaurants/${restaurantId}/courier/photo`)
+        .set('Authorization', `Bearer ${token}`)
+        .attach('file', file, { filename: name, contentType: type });
+
+    it('he uploads his own photo and it reaches the dashboard list, the report and the customer', async () => {
+      const { owner, rest } = await setup();
+      const courier = await addStaff(t, rest.id, 'COURIER', 'photo@shop.com');
+
+      const up = await upload(courier.accessToken, rest.id, png).expect(201);
+      expect(up.body.photoUrl).toMatch(/^\/uploads\//);
+
+      // his own profile carries it
+      const profile = await t.http.get(`/api/v1/restaurants/${rest.id}/courier/profile`)
+        .set('Authorization', bearer(courier)).expect(200);
+      expect(profile.body.photoUrl).toBe(up.body.photoUrl);
+
+      // the cashier's courier list carries it
+      const list = await t.http.get(`/api/v1/restaurants/${rest.id}/couriers`)
+        .set('Authorization', bearer(owner)).expect(200);
+      expect(list.body.find((c: { userId: string }) => c.userId === courier.userId).photoUrl).toBe(up.body.photoUrl);
+
+      // the manager's day report carries it
+      const summary = await t.http.get(`/api/v1/restaurants/${rest.id}/couriers/summary`)
+        .set('Authorization', bearer(owner)).expect(200);
+      expect(summary.body.couriers.find((c: { userId: string }) => c.userId === courier.userId).photoUrl).toBe(up.body.photoUrl);
+
+      // the customer sees it while the order is on the way
+      const o = await order(rest.id, 9, { courierUserId: courier.userId, status: 'OUT_FOR_DELIVERY', chatToken: 'tok-photo-1' });
+      const slug = (await t.prisma.restaurant.findUniqueOrThrow({ where: { id: rest.id } })).slug;
+      await t.prisma.menu.create({
+        data: { restaurantId: rest.id, name: 'Menu', status: 'PUBLISHED', publishedAt: new Date() } as never,
+      });
+      const tracking = await t.http.get(`/api/v1/public/menus/${slug}/orders/${o.orderNumber}?phone=01099887766`).expect(200);
+      expect(tracking.body.courierPhotoUrl).toBe(up.body.photoUrl);
+      const chat = await t.http.get(`/api/v1/public/order-chat/${o.chatToken}`).expect(200);
+      expect(chat.body.courier.photoUrl).toBe(up.body.photoUrl);
+
+      // removing it clears both the row and the file reference
+      await t.http.delete(`/api/v1/restaurants/${rest.id}/courier/photo`)
+        .set('Authorization', bearer(courier)).expect(200);
+      const after = await t.prisma.restaurantMember.findUniqueOrThrow({
+        where: { restaurantId_userId: { restaurantId: rest.id, userId: courier.userId } },
+      });
+      expect(after.photoUrl).toBeNull();
+    });
+
+    it('refuses a file that is not an image, one over 2 MB, and anyone who is not him', async () => {
+      const { owner, rest } = await setup();
+      const c1 = await addStaff(t, rest.id, 'COURIER', 'p1@shop.com');
+      const c2 = await addStaff(t, rest.id, 'COURIER', 'p2@shop.com');
+
+      // a text file renamed .png: the header is what counts
+      const bad = await upload(c1.accessToken, rest.id, Buffer.from('not an image at all, just text'), 'me.png').expect(400);
+      expect(bad.body.code).toBe('PHOTO_TYPE_INVALID');
+
+      // 2 MB + 1 byte, with a real PNG header: the parser stops it before the controller
+      const big = Buffer.concat([png, Buffer.alloc(2 * 1024 * 1024, 1)]);
+      const tooBig = await upload(c1.accessToken, rest.id, big);
+      expect([400, 413]).toContain(tooBig.status);
+      const stillNull = await t.prisma.restaurantMember.findUniqueOrThrow({
+        where: { restaurantId_userId: { restaurantId: rest.id, userId: c1.userId } },
+      });
+      expect(stillNull.photoUrl).toBeNull();
+
+      // the owner and a cashier cannot write someone else's face
+      await upload(owner.accessToken, rest.id, png).expect(403);
+      // and one courier's upload only ever lands on his own row
+      await upload(c2.accessToken, rest.id, png).expect(201);
+      const rows = await t.prisma.restaurantMember.findMany({ where: { restaurantId: rest.id, role: 'COURIER' } });
+      const first = rows.find((r) => r.userId === c1.userId);
+      const second = rows.find((r) => r.userId === c2.userId);
+      expect(first?.photoUrl).toBeNull();
+      expect(second?.photoUrl).toMatch(/^\/uploads\//);
+
+      // another restaurant's courier cannot reach this one's door at all
+      const otherOwner = await registerAndLogin(t.http, 'other-owner@shop.com', 'Owner');
+      const otherRest = await createRestaurant(t.http, otherOwner.accessToken, 'Other Bistro');
+      const stranger = await addStaff(t, otherRest.id, 'COURIER', 'x@shop.com');
+      await upload(stranger.accessToken, rest.id, png).expect(404);
+    });
+  });
+
   describe('the courier view', () => {
     it('shows him only his own assigned orders, with no prices and no phone outside his working window', async () => {
       const { rest } = await setup();
