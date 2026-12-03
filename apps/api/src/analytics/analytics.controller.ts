@@ -3,6 +3,7 @@ import {
 } from '@nestjs/common';
 import { RestaurantRole } from '@prisma/client';
 import { AnalyticsService } from './analytics.service';
+import { errors } from '../common/errors';
 import { IngestEventDto } from './dto/events.dto';
 import { RestaurantGuard } from '../common/guards/restaurant.guard';
 import { CurrentMembership, MembershipInfo, Public, RestaurantRoles } from '../common/decorators';
@@ -29,6 +30,24 @@ export class AnalyticsController {
     @Query('days', new DefaultValuePipe(30), ParseIntPipe) days: number,
   ) {
     return this.analytics.overview(m.restaurantId, Math.min(days, 365));
+  }
+
+  /**
+   * Collected money for one local day (?date=YYYY-MM-DD, default today in the
+   * restaurant's timezone). Own query and never cached, so it cannot serve or
+   * invalidate the 45s orders-stats cache.
+   */
+  @Get('restaurants/:restaurantId/reports/collected')
+  @UseGuards(RestaurantGuard)
+  @RestaurantRoles(RestaurantRole.MANAGER)
+  collected(
+    @CurrentMembership() m: MembershipInfo,
+    @Query('date') date?: string,
+  ) {
+    if (date !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      throw errors.badRequest('DATE_INVALID', 'date must be YYYY-MM-DD');
+    }
+    return this.analytics.collectedByMethod(m.restaurantId, date);
   }
 
   @Get('restaurants/:restaurantId/analytics/orders')

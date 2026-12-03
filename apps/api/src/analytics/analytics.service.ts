@@ -1,5 +1,5 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { CollectedMethod, Prisma } from '@prisma/client';
 import { AdminPrismaService } from '../prisma/admin-prisma.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CacheService } from '../cache/cache.service';
@@ -11,6 +11,18 @@ const ROLLUP_INTERVAL_MS = 60 * 60 * 1000;
 /** Owner order/revenue stats: heavy aggregate, safe to serve slightly stale. */
 export const ORDERS_STATS_KEY = (restaurantId: string, days: number) => `analytics:orders:${restaurantId}:${days}`;
 export const ORDERS_STATS_TTL_MS = Number(process.env.ORDERS_STATS_CACHE_TTL_MS ?? 45_000);
+
+/** Money that came in on one local day, split by how it was collected. */
+export interface CollectedReport {
+  date: string;
+  timezone: string;
+  currency: string;
+  methods: { method: CollectedMethod; count: number; amount: number }[];
+  totalCollected: number;
+  paidOnline: { count: number; amount: number };
+}
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /** The dashboard contract for GET /restaurants/:id/analytics/orders. */
 export interface OrdersStats {
@@ -204,6 +216,64 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
         qrScans: r.qrScans,
         uniqueVisitors: r.uniqueVisitors,
       })),
+    };
+  }
+
+  /**
+   * How the money came in on one local day: count and amount per collected
+   * method, plus the online-paid orders that carry no collected method. Own
+   * query on purpose, deliberately uncached, so it never reads or writes the
+   * 45s orders-stats cache and always reflects the latest delivery.
+   */
+  async collectedByMethod(restaurantId: string, date?: string): Promise<CollectedReport> {
+    const restaurant = await this.adminDb.restaurant.findUnique({
+      where: { id: restaurantId },
+      select: { timezone: true, currency: true },
+    });
+    const tz = restaurant?.timezone ?? 'Africa/Cairo';
+    const [window] = await this.adminDb.$queryRaw<{ date: string; start: Date; end: Date }[]>`
+      SELECT d::text AS "date",
+             (d::timestamp AT TIME ZONE ${tz}) AS "start",
+             ((d + 1)::timestamp AT TIME ZONE ${tz}) AS "end"
+      FROM (SELECT COALESCE(${date ?? null}::date, (now() AT TIME ZONE ${tz})::date) AS d) s`;
+
+    const where = {
+      restaurantId,
+      status: 'COMPLETED' as const,
+      collectedAt: { gte: window.start, lt: window.end },
+    };
+    const [grouped, online] = await Promise.all([
+      this.prisma.client.order.groupBy({
+        by: ['collectedMethod'],
+        where: { ...where, collectedMethod: { not: null } },
+        _count: { _all: true },
+        _sum: { total: true },
+      }),
+      this.prisma.client.order.aggregate({
+        where: { restaurantId, status: 'COMPLETED', paymentMethod: 'ONLINE', paymentStatus: 'PAID', paidAt: { gte: window.start, lt: window.end } },
+        _count: { _all: true },
+        _sum: { total: true },
+      }),
+    ]);
+
+    const methods = grouped
+      .filter((g) => g.collectedMethod)
+      .map((g) => ({
+        method: g.collectedMethod as CollectedMethod,
+        count: g._count._all,
+        amount: round2(Number(g._sum.total ?? 0)),
+      }))
+      .sort((a, b) => b.amount - a.amount);
+    return {
+      date: window.date,
+      timezone: tz,
+      currency: restaurant?.currency ?? 'EGP',
+      methods,
+      totalCollected: round2(methods.reduce((sum, m) => sum + m.amount, 0)),
+      paidOnline: {
+        count: online._count._all,
+        amount: round2(Number(online._sum.total ?? 0)),
+      },
     };
   }
 
