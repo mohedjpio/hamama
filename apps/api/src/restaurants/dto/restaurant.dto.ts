@@ -66,6 +66,13 @@ export class CreateRestaurantDto {
 }
 
 export class UpdateRestaurantDto {
+  /** Minutes from READY to delivered after which an order counts as delayed. */
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(240)
+  courierDelayMinutes?: number;
+
   @IsOptional()
   @IsString()
   @MinLength(2)

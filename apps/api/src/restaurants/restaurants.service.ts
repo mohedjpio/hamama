@@ -126,6 +126,7 @@ export class RestaurantsService {
         ...(dto.currency !== undefined ? { currency: dto.currency } : {}),
         ...(dto.locale !== undefined ? { locale: dto.locale } : {}),
         ...(dto.timezone !== undefined ? { timezone: dto.timezone } : {}),
+        ...(dto.courierDelayMinutes !== undefined ? { courierDelayMinutes: dto.courierDelayMinutes } : {}),
       },
     });
     await this.cache.invalidate(PUBLIC_MENU_KEY(existing.slug));

@@ -153,4 +153,32 @@ describe('Courier report (e2e)', () => {
     await t.http.get(`/api/v1/restaurants/${rest.id}/couriers/summary?date=12-06-2026`).set('Authorization', bearer(owner)).expect(400);
     await t.http.get(`/api/v1/restaurants/${rest.id}/couriers/${cashier.userId}/orders`).set('Authorization', bearer(owner)).expect(400);
   });
+
+  it('lets a manager change the delay limit through the restaurant form, and refuses it to staff below', async () => {
+    const { owner, rest, manager, cashier, kitchen } = await setup();
+    // what the settings form sends
+    const saved = await t.http.patch(`/api/v1/restaurants/${rest.id}`)
+      .set('Authorization', bearer(manager)).send({ courierDelayMinutes: 30 }).expect(200);
+    expect(saved.body.courierDelayMinutes).toBe(30);
+    const reread = await t.http.get(`/api/v1/restaurants/${rest.id}`).set('Authorization', bearer(owner)).expect(200);
+    expect(reread.body.courierDelayMinutes).toBe(30);
+
+    // it drives the report limit
+    const res = await t.http.get(`/api/v1/restaurants/${rest.id}/couriers/summary`).set('Authorization', bearer(owner)).expect(200);
+    expect(res.body.delayLimitMinutes).toBe(30);
+
+    // out-of-range values are rejected instead of saved
+    await t.http.patch(`/api/v1/restaurants/${rest.id}`).set('Authorization', bearer(owner)).send({ courierDelayMinutes: 0 }).expect(400);
+    await t.http.patch(`/api/v1/restaurants/${rest.id}`).set('Authorization', bearer(owner)).send({ courierDelayMinutes: 241 }).expect(400);
+    await t.http.patch(`/api/v1/restaurants/${rest.id}`).set('Authorization', bearer(owner)).send({ courierDelayMinutes: 12.5 }).expect(400);
+
+    // cashier and kitchen cannot reach the restaurant update at all
+    for (const who of [cashier, kitchen]) {
+      const r = await t.http.patch(`/api/v1/restaurants/${rest.id}`)
+        .set('Authorization', bearer(who)).send({ courierDelayMinutes: 5 });
+      expect(r.status).toBe(403);
+    }
+    const still = await t.http.get(`/api/v1/restaurants/${rest.id}`).set('Authorization', bearer(owner)).expect(200);
+    expect(still.body.courierDelayMinutes).toBe(30);
+  });
 });

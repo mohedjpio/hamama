@@ -20,7 +20,7 @@ interface Product { id: string; name: string; nameEn?: string | null; nameFr?: s
 interface Restaurant {
   id: string; name: string; nameEn?: string | null; nameFr?: string | null;
   description?: string | null; descriptionEn?: string | null; descriptionFr?: string | null;
-  slug: string; currency?: string; timezone?: string; settings: { logoUrl: string | null; prepMinutes: number | null; openingHours?: Record<string, [string, string][]> | null } | null;
+  slug: string; currency?: string; timezone?: string; courierDelayMinutes?: number; settings: { logoUrl: string | null; prepMinutes: number | null; openingHours?: Record<string, [string, string][]> | null } | null;
 }
 interface Usage { usedBytes: number; quotaBytes: number | null; }
 
@@ -44,7 +44,7 @@ export default function MenuBuilderPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [optionsFor, setOptionsFor] = useState<string | null>(null);
   const [newMenu, setNewMenu] = useState('');
-  const [info, setInfo] = useState({ name: '', nameEn: '', nameFr: '', description: '', descriptionEn: '', descriptionFr: '', timezone: 'Africa/Cairo' });
+  const [info, setInfo] = useState({ name: '', nameEn: '', nameFr: '', description: '', descriptionEn: '', descriptionFr: '', timezone: 'Africa/Cairo', courierDelayMinutes: 45 });
   const [infoMsg, setInfoMsg] = useState('');
   const [menuNames, setMenuNames] = useState({ nameEn: '', nameFr: '' });
   const [menuNamesMsg, setMenuNamesMsg] = useState('');
@@ -65,6 +65,7 @@ export default function MenuBuilderPage() {
       name: r.name ?? '', nameEn: r.nameEn ?? '', nameFr: r.nameFr ?? '',
       description: r.description ?? '', descriptionEn: r.descriptionEn ?? '', descriptionFr: r.descriptionFr ?? '',
       timezone: r.timezone ?? 'Africa/Cairo',
+      courierDelayMinutes: r.courierDelayMinutes ?? 45,
     });
   }, [restaurantId]);
 
@@ -262,6 +263,7 @@ export default function MenuBuilderPage() {
           descriptionEn: info.descriptionEn || undefined,
           descriptionFr: info.descriptionFr || undefined,
           timezone: info.timezone || undefined,
+          courierDelayMinutes: Number(info.courierDelayMinutes) || undefined,
         }),
       });
       setInfoMsg(t('builder.infoSaved'));
@@ -352,6 +354,12 @@ export default function MenuBuilderPage() {
               dir="ltr" title={t('builder.timezone')} aria-label={t('builder.timezone')}>
               {TIMEZONES.map((tz) => <option key={tz} value={tz}>{tz}</option>)}
             </select>
+            <label className="small" style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+              {t('builder.courierDelayMinutes')}
+              <input type="number" min={1} max={240} value={info.courierDelayMinutes}
+                onChange={(e) => setInfo({ ...info, courierDelayMinutes: Number(e.target.value) })}
+                dir="ltr" style={{ width: '5.5rem' }} aria-label={t('builder.courierDelayMinutes')} />
+            </label>
             <button className="btn btn-primary" style={{ padding: '0.45rem 0.9rem', justifySelf: 'start' }}>{t('builder.saveInfo')}</button>
           </form>
           {infoMsg && <p className="small" style={{ marginTop: '0.6rem', color: 'var(--accent, #c14e1d)' }}>{infoMsg}</p>}
