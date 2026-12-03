@@ -20,6 +20,14 @@ export interface CartLine {
   quantity: number;
 }
 
+/** What the customer last ordered, stored on their device for one-tap reorder. Ids only; names/prices are rebuilt from the live menu. */
+export interface ReorderItem {
+  productId: string;
+  variantId: string | null;
+  modifierOptionIds: string[];
+  quantity: number;
+}
+
 export interface DeliveryZoneInfo {
   id: string; name: string; fee: string; minOrder: string; etaMinutes: number | null;
 }
@@ -33,6 +41,8 @@ export interface Props {
   delivery?: { prepMinutes?: number | null; zones?: DeliveryZoneInfo[] };
   /** Server tells us Paymob is configured; only then offer online payment. */
   onlinePayment?: boolean;
+  /** Live menu products, used to rebuild a stored "order again" snapshot with current names/prices/availability. */
+  products: Product[];
 }
 
 export interface OrderingCtx {
@@ -120,7 +130,7 @@ export function PriceChip({ value, currency, lang }: { value: number | string; c
   );
 }
 
-export function OrderingLayer({ slug, lang, currency, isRtl, colors, delivery, onlinePayment, children }: Props & { children: (openFor: (p: Product) => void, cartCtl: { count: number; openCart: () => void }) => React.ReactNode }) {
+export function OrderingLayer({ slug, lang, currency, isRtl, colors, delivery, onlinePayment, products, children }: Props & { children: (openFor: (p: Product) => void, cartCtl: { count: number; openCart: () => void }) => React.ReactNode }) {
   const [cart, setCart] = useState<CartLine[]>([]);
   const [configuring, setConfiguring] = useState<Product | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -166,6 +176,44 @@ export function OrderingLayer({ slug, lang, currency, isRtl, colors, delivery, o
 
   const count = cart.reduce((n, l) => n + l.quantity, 0);
   const total = cart.reduce((n, l) => n + linePrice(l), 0);
+  /* Rebuild stored reorder ids against the live menu: current names/prices, anything gone is skipped. */
+  const pickName = (o: { name: string; nameEn?: string | null; nameFr?: string | null }) =>
+    lang === 'fr' ? o.nameFr ?? o.nameEn ?? o.name : lang === 'ar' ? o.name : o.nameEn ?? o.name;
+
+  const reorder = (items: ReorderItem[]): { added: number; skipped: number } => {
+    const lines: CartLine[] = [];
+    let skipped = 0;
+    for (const it of items) {
+      const p = products.find((x) => x.id === it.productId);
+      if (!p) { skipped++; continue; } // product removed or no longer available
+      const variant = it.variantId ? p.variants.find((v) => v.id === it.variantId) : undefined;
+      if (it.variantId && !variant) { skipped++; continue; } // that variant is gone
+      if (p.variants.length > 0 && !variant) { skipped++; continue; } // product now needs a variant choice
+      const optById = new Map(p.modifierGroups.flatMap((g) => g.options.map((o) => [o.id, { o, g }])));
+      const kept = it.modifierOptionIds.filter((id) => optById.has(id));
+      let unit = p.variants.length > 0 ? Number(variant!.price) : Number(p.basePrice);
+      const mods = kept.map((id) => {
+        const { o, g } = optById.get(id)!;
+        unit += Number(o.priceAdjustment);
+        return { id, label: `${pickName(g)}: ${pickName(o)}` };
+      });
+      const hasConfig = Boolean(variant) || mods.length > 0;
+      lines.push({
+        key: hasConfig ? `${p.id}|${variant?.id ?? ''}|${mods.map((m) => m.id).sort().join(',')}` : `${p.id}`,
+        productId: p.id,
+        name: pickName(p),
+        variantId: variant?.id,
+        variantName: variant ? pickName(variant) : undefined,
+        modifierOptionIds: mods.map((m) => m.id),
+        modifiersSummary: mods.map((m) => m.label),
+        unitPrice: unit,
+        quantity: Math.min(20, Math.max(1, it.quantity)),
+      });
+    }
+    if (lines.length > 0) addLines(lines);
+    return { added: lines.length, skipped };
+  };
+
   const [pop, setPop] = useState(false);
   useEffect(() => {
     if (count === 0) return;
@@ -208,7 +256,7 @@ export function OrderingLayer({ slug, lang, currency, isRtl, colors, delivery, o
           onClose={() => setDrawerOpen(false)}
         />
       )}
-      <LastOrderChip slug={slug} lang={lang} colors={colors} />
+      <LastOrderChip slug={slug} lang={lang} colors={colors} onReorder={reorder} openCart={() => setDrawerOpen(true)} />
     </>
   );
 }
@@ -351,9 +399,14 @@ export function OrderStatus({ slug, orderNumber, phone, lang, colors, onPaymentS
 }
 
 /** Small persistent chip so a returning customer can follow their last order. */
-function LastOrderChip({ slug, lang, colors }: { slug: string; lang: string; colors: Props['colors'] }) {
-  const [last, setLast] = useState<{ orderNumber: number; phone: string } | null>(null);
+function LastOrderChip({ slug, lang, colors, onReorder, openCart }: {
+  slug: string; lang: string; colors: Props['colors'];
+  onReorder: (items: ReorderItem[]) => { added: number; skipped: number };
+  openCart: () => void;
+}) {
+  const [last, setLast] = useState<{ orderNumber: number; phone: string; items?: ReorderItem[] } | null>(null);
   const [open, setOpen] = useState(false);
+  const [note, setNote] = useState('');
   useEffect(() => {
     const read = () => {
       try {
@@ -386,6 +439,22 @@ function LastOrderChip({ slug, lang, colors }: { slug: string; lang: string; col
           padding: '0.8rem', boxShadow: '0 6px 24px rgba(0,0,0,0.2)', minWidth: 190, textAlign: 'center',
         }}>
           <OrderStatus slug={slug} orderNumber={last.orderNumber} phone={last.phone} lang={lang} colors={colors} />
+          {last.items && last.items.length > 0 && (
+            <button type="button" onClick={() => {
+              const { added, skipped } = onReorder(last.items!);
+              if (added === 0) { setNote(t(lang, 'order.reorderNone')); return; }
+              if (skipped > 0) { setNote(t(lang, 'order.reorderPartial')); return; } // cart bar is visible behind; keep the note readable
+              setNote('');
+              setOpen(false);
+              openCart();
+            }} style={{
+              display: 'block', width: '100%', marginTop: '0.6rem', background: colors.accent, color: colors.bg,
+              border: 'none', borderRadius: 8, padding: '0.45rem 0.6rem', fontWeight: 800, fontSize: '0.8rem', cursor: 'pointer',
+            }}>
+              {t(lang, 'order.orderAgain')}
+            </button>
+          )}
+          {note && <p style={{ fontSize: '0.75rem', color: colors.accent, margin: '0.45rem 0 0', lineHeight: 1.4 }}>{note}</p>}
           <button type="button" onClick={() => { try { localStorage.removeItem(LAST_ORDER_KEY(slug)); } catch { /* ignore */ } setLast(null); }}
             style={{ background: 'none', border: 'none', fontSize: '0.75rem', opacity: 0.6, cursor: 'pointer', marginTop: '0.5rem', color: 'inherit' }}>
             {t(lang, 'order.dismiss')}

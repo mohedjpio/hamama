@@ -225,6 +225,7 @@ export default {
     required: 'required', optional: 'optional',
     placedTitle: 'Order received', placedBody: 'The restaurant received your order, number', placedHint: 'Your order number stays at the top — tap it anytime to follow its status.',
     refreshStatus: 'Refresh status', dismiss: 'Dismiss',
+    orderAgain: 'Order again', reorderPartial: "Some items aren't available right now — we added what's available to your cart", reorderNone: 'These items are not available right now',
     status: { NEW: 'Sent — waiting for the restaurant', CONFIRMED: 'Confirmed by the restaurant', PREPARING: 'Being prepared', READY: 'Ready', OUT_FOR_DELIVERY: 'On its way to you', COMPLETED: 'Delivered', CANCELLED: 'Cancelled' },
     tracking: 'Order tracking', courierTitle: 'Courier on the way', callCourier: 'Call the courier', whatsappCourier: 'WhatsApp',
   },

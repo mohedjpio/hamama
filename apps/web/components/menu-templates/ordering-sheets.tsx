@@ -235,7 +235,17 @@ export function CartDrawer({ slug, cart, setCart, lang, currency, isRtl, colors,
       const body = await res.json();
       setPlaced(body);
       try {
-        localStorage.setItem(LAST_ORDER_KEY(slug), JSON.stringify({ orderNumber: body.orderNumber, phone: form.phone.trim() }));
+        localStorage.setItem(LAST_ORDER_KEY(slug), JSON.stringify({
+          orderNumber: body.orderNumber,
+          phone: form.phone.trim(),
+          // ids only; reorder rebuilds names/prices from the live menu
+          items: cart.map((l) => ({
+            productId: l.productId,
+            variantId: l.variantId ?? null,
+            modifierOptionIds: l.modifierOptionIds,
+            quantity: l.quantity,
+          })),
+        }));
         // wake the pinned order chip in this tab, not only on the next visit
         window.dispatchEvent(new Event(LAST_ORDER_EVENT));
       } catch { /* fine */ }

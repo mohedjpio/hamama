@@ -178,4 +178,48 @@ test.describe('customer ordering (real browser + real API + real DB)', () => {
     await modal.locator('button', { hasText: 'أضف للطلب' }).click();
     await expect(page.getByRole('dialog').getByText('وينجز')).toBeVisible();
   });
+
+  test('last-order chip reorders with current prices and skips items that are gone', async ({ request, page }) => {
+    // place a small cash order for the plain burger
+    await page.goto(`/m/${slug}`);
+    await page.locator('article', { hasText: 'برجر' }).first().locator('button[aria-label="add to cart"]').click();
+    const drawer = page.getByRole('dialog');
+    await drawer.locator('button', { hasText: 'إتمام الطلب' }).click();
+    await drawer.locator('input').first().fill('منى زبونة');
+    await drawer.locator('input[dir=ltr]').fill('01098765432');
+    await drawer.locator('textarea').first().fill('٣ شارع سوريا، المهندسين');
+    await drawer.locator('button', { hasText: 'أكّد الطلب' }).click();
+    await expect(drawer.getByText('تم استلام طلبك')).toBeVisible({ timeout: 10000 });
+
+    // back on the menu: the pinned chip now offers "order again"
+    await page.goto(`/m/${slug}`);
+    await page.locator('button', { hasText: '#2' }).click();
+    const againBtn = page.locator('button', { hasText: 'اطلب تاني' });
+    await expect(againBtn).toBeVisible();
+    await againBtn.click();
+    // clean path: cart drawer opens with the burger at its current price
+    const cartDialog = page.getByRole('dialog');
+    await expect(cartDialog.getByText('برجر')).toBeVisible();
+    await expect(cartDialog.getByText('٦٠', { exact: false }).first()).toBeVisible();
+    await page.keyboard.press('Escape');
+    await page.locator('div[role=dialog]').click({ position: { x: 10, y: 10 } }); // backdrop closes
+
+    // the burger goes unavailable: reorder keeps nothing and says so
+    const loginRes = await (await request.post(`${API}/auth/login`, { data: { email, password: 'password123' } })).json();
+    const headers = { authorization: `Bearer ${loginRes.accessToken}` };
+    const menus = await (await request.get(`${API}/restaurants/${restaurantId}/menus`, { headers })).json();
+    const detail = await (await request.get(`${API}/restaurants/${restaurantId}/menus/${menus[0].id}`, { headers })).json();
+    const burger = detail.categories.flatMap((c: { products: { id: string; name: string }[] }) => c.products)
+      .find((p: { name: string }) => p.name === 'برجر');
+    const off = await request.patch(`${API}/restaurants/${restaurantId}/products/${burger.id}`, { headers, data: { isAvailable: false } });
+    expect(off.ok()).toBe(true);
+
+    await page.goto(`/m/${slug}`);
+    await page.locator('button', { hasText: '#2' }).click();
+    await page.locator('button', { hasText: 'اطلب تاني' }).click();
+    await expect(page.getByText('الأصناف دي مش متاحة دلوقتي')).toBeVisible();
+    // and nothing new was added, so the cart drawer stays closed
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
 });
+

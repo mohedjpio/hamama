@@ -998,6 +998,7 @@ export function MenuRenderer({ data, tpl, colors, lang, preview, strings }: {
   return (
     <OrderingLayer slug={restaurant.slug} lang={effectiveLang} currency={restaurant.currency} isRtl={isRtl} colors={colors}
       onlinePayment={restaurant.onlinePayment === true}
+      products={menu.categories.flatMap((c) => c.products)}
       delivery={{ prepMinutes: restaurant.prepMinutes ?? null, zones: restaurant.deliveryZones ?? [] }}>
       {(openFor, cartCtl) => {
         const ctx: Ctx = { ...baseCtx, onAdd: (p) => { if (!preview) reportRef.current('product_view', { productId: p.id }); openFor(p); } };
