@@ -11,7 +11,7 @@ describe('menu template registry (unit)', () => {
   });
 
   it('every template has Arabic and English names and a known layout', () => {
-    const layouts = new Set(['list', 'grid', 'compact', 'hero', 'elegant', 'board', 'magazine', 'bistro', 'minimal', 'orbit', 'slider', 'blendy']);
+    const layouts = new Set(['list', 'grid', 'compact', 'hero', 'elegant', 'board', 'magazine', 'bistro', 'minimal', 'orbit', 'slider', 'blendy', 'flavio']);
     for (const t of MENU_TEMPLATES) {
       expect(t.nameAr.length).toBeGreaterThan(0);
       expect(t.nameEn.length).toBeGreaterThan(0);

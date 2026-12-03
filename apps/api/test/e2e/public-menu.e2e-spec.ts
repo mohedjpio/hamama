@@ -237,11 +237,16 @@ describe('Public menu, cache, QR, themes, uploads (e2e, real PostgreSQL)', () =>
       const hour = Number(get('hour'));
       const openHour = (hour + 2) % 24;
       const openTime = `${String(openHour).padStart(2, '0')}:00`;
+      // A one-hour window, so the assertion holds at any hour: with a window
+      // running to 23:59 the test was open-now whenever hour + 2 wrapped past
+      // midnight and the opening time became 00:00.
+      const closeHour = (openHour + 1) % 24;
+      const closeTime = closeHour === 0 ? '23:59' : `${String(closeHour).padStart(2, '0')}:00`;
       const expectedDate = hour + 2 <= 23
         ? today
         : new Date(Date.parse(`${today}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 
-      const hours = Object.fromEntries(['0', '1', '2', '3', '4', '5', '6'].map((d) => [d, [[openTime, '23:59']]]));
+      const hours = Object.fromEntries(['0', '1', '2', '3', '4', '5', '6'].map((d) => [d, [[openTime, closeTime]]]));
       await setHours(rest.id, auth, hours).expect(200);
       const body = (await menu().expect(200)).body;
       expect(body.openNow).toBe(false);
