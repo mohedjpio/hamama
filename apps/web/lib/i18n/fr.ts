@@ -293,6 +293,7 @@ export default {
   },
   method: { CASH: 'Espèces', CARD: 'Carte', INSTAPAY: 'InstaPay', EWALLET: 'Portefeuille' },
   chat: {
+    muteCustomer: 'Couper le client', muteCourier: 'Couper le livreur',
     title: 'Discussion', close: 'Fermer', placeholder: 'Écrire un message', send: 'Envoyer',
     empty: 'Aucun message pour le moment.', closed: 'Cette discussion est fermée.',
     failed: 'Impossible de charger la discussion.',
@@ -317,6 +318,7 @@ export default {
     min: 'min', notMeasured: 'non mesuré', failed: 'Impossible de charger le rapport des livreurs.',
   },
   courier: {
+    tabOrders: 'Commandes', tabHistory: 'Historique', tabProfile: 'Mon profil', noHistory: 'Aucune commande terminée pour le moment.',
     myPhone: 'Mon numéro', myPhoneHint: 'Le client voit votre numéro dans la discussion seulement si vous activez cette option. Désactivée par défaut.', phonePlaceholder: '01xxxxxxxxx', sharePhone: 'Montrer mon numéro au client', savePhone: 'Enregistrer', phoneSaved: 'Enregistré. Avec l’option active, le client voit votre numéro dans la discussion.', phoneInvalid: 'Ce numéro ne semble pas valide.',
     nav: 'Livraisons',
     title: 'Mes livraisons', lead: 'Uniquement les commandes qui vous sont assignées.',

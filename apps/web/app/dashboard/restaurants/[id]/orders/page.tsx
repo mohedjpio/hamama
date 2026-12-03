@@ -124,9 +124,21 @@ export default function OrdersPage() {
   const restaurantId = params.id;
   const token = () => localStorage.getItem('accessToken')!;
 
+  useEffect(() => {
+    void (async () => {
+      try {
+        const mine = await apiFetch<{ role: string; restaurant: { id: string } }[]>('/restaurants', { token: token() });
+        const here = mine.find((m) => m.restaurant.id === restaurantId);
+        setCanMute(here?.role === 'OWNER' || here?.role === 'MANAGER');
+      } catch { setCanMute(false); }
+    })();
+  }, [restaurantId]);
+
   const [orders, setOrders] = useState<Order[] | null>(null);
   const [couriers, setCouriers] = useState<CourierAccount[]>([]);
   const [chatFor, setChatFor] = useState<string | null>(null);
+  // Muting one side of a thread is a manager-and-up action; the API refuses the rest.
+  const [canMute, setCanMute] = useState(false);
   const [filter, setFilter] = useState<Status | 'ALL'>('ALL');
   const [error, setError] = useState('');
   const [busyId, setBusyId] = useState('');
@@ -382,7 +394,9 @@ export default function OrdersPage() {
                     💬 {t('chat.title')}
                   </button>
                   {chatFor === o.id && (
-                    <OrderChat path={`/restaurants/${restaurantId}/orders/${o.id}/chat`} authToken={token} onClose={() => setChatFor(null)} />
+                    <OrderChat path={`/restaurants/${restaurantId}/orders/${o.id}/chat`} authToken={token}
+                      mutePath={canMute ? `/restaurants/${restaurantId}/orders/${o.id}/chat/mute` : undefined}
+                      onClose={() => setChatFor(null)} />
                   )}
                 </>
               )}

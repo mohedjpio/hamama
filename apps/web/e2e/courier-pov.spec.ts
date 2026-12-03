@@ -127,15 +127,20 @@ test('courier point of view on a phone', async ({ browser, request }) => {
   await expect(page.locator('text=الدور الثالث')).toBeVisible({ timeout: 20000 });
   await page.waitForTimeout(1600);
 
-  /* 5. cash order: the four method buttons */
-  await cap(page, '9. Cash order: he must say how the money reached him');
+  /* 5. cash order: he picks the method, and that closes the order */
+  await cap(page, '9. Cash order: the four ways the money can reach him');
   await expect(page.locator('button:has-text("كاش")')).toBeVisible({ timeout: 10000 });
-  await page.waitForTimeout(2600);
+  await page.waitForTimeout(3000);
+  await cap(page, '10. He taps cash: this is what closes the order');
   await page.locator('button:has-text("كاش")').click();
-  await expect(page.locator('text=خلصت')).toBeVisible({ timeout: 15000 });
-  await cap(page, '10. Delivered, and it moves to his finished list with no phone on it');
+  await page.waitForTimeout(1200);
+  await cap(page, '11. Closed: it leaves his active list');
+  await expect(page.locator('text=مفيش توصيل تشتغل عليه دلوقتي')).toBeVisible({ timeout: 15000 });
+  await page.waitForTimeout(2000);
+  await cap(page, '12. The History tab: finished, and the customer phone is gone');
+  await page.getByRole('tab', { name: /السجل/ }).click();
   await expect(page.locator('text=01099887766')).toHaveCount(0);
-  await page.waitForTimeout(1800);
+  await page.waitForTimeout(2600);
 
   /* 6. an order paid online: no money to collect, no method to pick */
   const online = await place();
@@ -145,18 +150,21 @@ test('courier point of view on a phone', async ({ browser, request }) => {
   await setStatus(online.id, 'READY');
   await assign(online.id);
   await page.reload();
-  await cap(page, '11. An order paid online: "paid", nothing to collect');
+  await page.getByRole('tab', { name: /طلباتي/ }).click();
+  await cap(page, '13. An order paid online: "paid", nothing to collect');
   await expect(page.locator('text=مدفوع أونلاين').first()).toBeVisible({ timeout: 20000 });
-  await page.waitForTimeout(2800);
+  await page.waitForTimeout(3000);
   await page.locator('button:has-text("ابدأ التوصيل")').first().click();
   await expect(page.locator('text=في الطريق').first()).toBeVisible({ timeout: 15000 });
-  await cap(page, '12. No method buttons on a paid order: just "delivered"');
-  await page.waitForTimeout(1600);
+  await cap(page, '14. No method buttons on a paid order: just "delivered"');
+  await page.waitForTimeout(2200);
   await page.locator('button:has-text("اتسلّم")').first().click();
   await page.waitForTimeout(2500);
 
-  /* 7. his own contact card */
-  await cap(page, '13. His own number and the switch that lets the customer see it');
+  /* 7. his own contact card, on its own tab */
+  await cap(page, '15. His profile tab: his number and the switch that shows it');
+  await page.getByRole('tab', { name: /بياناتي/ }).click();
+  await page.waitForTimeout(1400);
   await page.locator('input[aria-label="رقمي"]').fill('01005556677');
   await page.locator('input[type="checkbox"]').check();
   await page.locator('button:has-text("حفظ")').click();

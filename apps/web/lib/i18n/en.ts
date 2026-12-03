@@ -293,6 +293,7 @@ export default {
   },
   method: { CASH: 'Cash', CARD: 'Card', INSTAPAY: 'InstaPay', EWALLET: 'Wallet' },
   chat: {
+    muteCustomer: 'Mute the customer', muteCourier: 'Mute the courier',
     title: 'Chat', close: 'Close', placeholder: 'Write a message', send: 'Send',
     empty: 'No messages yet.', closed: 'This conversation is closed.',
     failed: 'Could not load the chat.',
@@ -317,6 +318,7 @@ export default {
     min: 'min', notMeasured: 'not measured', failed: 'Could not load the courier report.',
   },
   courier: {
+    tabOrders: 'Orders', tabHistory: 'History', tabProfile: 'My profile', noHistory: 'No finished orders yet.',
     myPhone: 'My phone', myPhoneHint: 'The customer sees your number in the chat only if you turn this on. Off by default.', phonePlaceholder: '01xxxxxxxxx', sharePhone: 'Show my number to the customer', savePhone: 'Save', phoneSaved: 'Saved. With the switch on, the customer sees your number in the chat.', phoneInvalid: 'That number does not look right.',
     nav: 'Deliveries',
     title: 'My deliveries', lead: 'Only the orders assigned to you.',

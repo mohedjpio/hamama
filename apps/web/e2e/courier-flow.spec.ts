@@ -25,7 +25,7 @@ async function signIn(page: Page, token: string, refreshToken: string, url: stri
 }
 
 test('the whole courier flow: assign, deliver, collect, chat, report', async ({ browser, request }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(120_000);
   const stamp = Date.now();
   const ownerEmail = `pw-cf-o-${stamp}@test.com`;
   const courierEmail = `pw-cf-c-${stamp}@test.com`;
@@ -80,6 +80,7 @@ test('the whole courier flow: assign, deliver, collect, chat, report', async ({ 
   await expect(board.locator(`text=#${order.orderNumber}`).first()).toBeVisible({ timeout: 20000 });
   await board.locator(`select[aria-label="حساب المندوب"]`).first().selectOption({ label: 'PW' });
   await expect(board.locator('text=اتحدد المندوب.')).toBeVisible({ timeout: 10000 });
+  await board.waitForTimeout(800);
   await board.waitForTimeout(1200);
   await save('board');
 
@@ -125,7 +126,7 @@ test('the whole courier flow: assign, deliver, collect, chat, report', async ({ 
   await expect(card.locator('text=الدور الثالث')).toBeVisible({ timeout: 20000 });
   await cp.waitForTimeout(1200);
   await card.locator('button:has-text("كاش")').click();
-  await expect(cp.locator('text=خلصت')).toBeVisible({ timeout: 15000 });
+  await expect(cp.locator('text=مفيش توصيل تشتغل عليه دلوقتي')).toBeVisible({ timeout: 15000 });
   await cp.waitForTimeout(1500);
   await save('courier');
 

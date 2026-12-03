@@ -293,6 +293,7 @@ export default {
   },
   method: { CASH: 'كاش', CARD: 'كارت', INSTAPAY: 'انستاباي', EWALLET: 'محفظة' },
   chat: {
+    muteCustomer: 'إيقاف رسائل العميل', muteCourier: 'إيقاف رسائل المندوب',
     title: 'محادثة', close: 'إغلاق', placeholder: 'اكتب رسالة', send: 'إرسال',
     empty: 'مفيش رسائل لسه.', closed: 'المحادثة دي مقفولة.',
     failed: 'معرفناش نحمّل المحادثة.',
@@ -317,6 +318,7 @@ export default {
     min: 'دقيقة', notMeasured: 'مش متقاس', failed: 'معرفناش نحمّل تقرير المندوبين.',
   },
   courier: {
+    tabOrders: 'طلباتي', tabHistory: 'السجل', tabProfile: 'بياناتي', noHistory: 'مفيش طلبات خلصت لسه.',
     myPhone: 'رقمي', myPhoneHint: 'العميل يشوف رقمك في المحادثة بس لو فعّلت الخيار. مقفول افتراضيًا.', phonePlaceholder: '01xxxxxxxxx', sharePhone: 'أظهر رقمي للعميل', savePhone: 'حفظ', phoneSaved: 'اتحفظ. لو الخيار مفعّل، العميل هيشوف رقمك في المحادثة.', phoneInvalid: 'الرقم مش صحيح.',
     nav: 'التوصيلات',
     title: 'توصيلاتي', lead: 'الطلبات المسلّمة لك بس.',
