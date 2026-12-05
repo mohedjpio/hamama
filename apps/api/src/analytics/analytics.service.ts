@@ -541,7 +541,7 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
    */
   async currenciesBreakdown(
     restaurantId: string,
-    period: 'today' | 'week' | 'month' = 'today',
+    period: 'today' | 'week' | 'month' | 'custom' = 'today',
     from?: string,
     to?: string,
   ): Promise<CurrenciesBreakdown> {
@@ -597,7 +597,8 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
   }
 
   /** The calendar range for a period, in the restaurant's own timezone. */
-  private periodRange(period: 'today' | 'week' | 'month', from: string | undefined, to: string | undefined, tz: string) {
+  private periodRange(period: 'today' | 'week' | 'month' | 'custom', from: string | undefined, to: string | undefined, tz: string) {
+    // An explicit range wins, and ?period=custom always carries one.
     if (from && to) return { from, to };
     const today = new Intl.DateTimeFormat('en-CA', {
       timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit',

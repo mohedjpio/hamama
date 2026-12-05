@@ -17,7 +17,7 @@ interface Payload {
   currencies: CurrencyLine[];
 }
 
-type Period = 'today' | 'week' | 'month';
+type Period = 'today' | 'week' | 'month' | 'custom';
 const token = () => localStorage.getItem('accessToken')!;
 
 /**
@@ -30,17 +30,24 @@ const token = () => localStorage.getItem('accessToken')!;
 export default function CurrencyBreakdown({ restaurantId }: { restaurantId: string }) {
   const { t, locale } = useI18n();
   const [period, setPeriod] = useState<Period>('today');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
   const [data, setData] = useState<Payload | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let live = true;
     setFailed(false);
-    apiFetch<Payload>(`/restaurants/${restaurantId}/reports/currencies?period=${period}`, { token: token() })
+    // A custom range is only asked for once both ends are chosen.
+    if (period === 'custom' && (!from || !to)) return () => { live = false; };
+    const qs = period === 'custom'
+      ? `period=custom&from=${from}&to=${to}`
+      : `period=${period}`;
+    apiFetch<Payload>(`/restaurants/${restaurantId}/reports/currencies?${qs}`, { token: token() })
       .then((r) => { if (live) setData(r); })
       .catch(() => { if (live) setFailed(true); });
     return () => { live = false; };
-  }, [restaurantId, period]);
+  }, [restaurantId, period, from, to]);
 
   const lines = data?.currencies ?? [];
   const money = (v: number, cur: string) => formatPrice(v, cur, locale);
@@ -53,7 +60,7 @@ export default function CurrencyBreakdown({ restaurantId }: { restaurantId: stri
           <p className="muted small" style={{ margin: '0.25rem 0 0' }}>{t('currency.lead')}</p>
         </div>
         <div style={{ display: 'flex', gap: '0.35rem' }} role="tablist">
-          {(['today', 'week', 'month'] as Period[]).map((p) => (
+          {(['today', 'week', 'month', 'custom'] as Period[]).map((p) => (
             <button
               key={p}
               role="tab"
@@ -66,6 +73,15 @@ export default function CurrencyBreakdown({ restaurantId }: { restaurantId: stri
           ))}
         </div>
       </div>
+
+      {period === 'custom' && (
+        <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', marginTop: '0.6rem', flexWrap: 'wrap' }}>
+          <label className="small muted" htmlFor="currency-from">{t('currency.from')}</label>
+          <input id="currency-from" type="date" className="input" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} />
+          <label className="small muted" htmlFor="currency-to">{t('currency.to')}</label>
+          <input id="currency-to" type="date" className="input" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} />
+        </div>
+      )}
 
       {failed && <p className="muted small" style={{ marginTop: '0.75rem' }}>{t('currency.failed')}</p>}
       {!failed && lines.length === 0 && (

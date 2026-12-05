@@ -42,10 +42,19 @@ export class AnalyticsController {
   @RestaurantRoles(RestaurantRole.MANAGER)
   currencies(
     @CurrentMembership() m: MembershipInfo,
-    @Query('period') period?: 'today' | 'week' | 'month',
+    @Query('period') period?: 'today' | 'week' | 'month' | 'custom',
     @Query('from') from?: string,
     @Query('to') to?: string,
   ) {
+    if (from !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(from)) {
+      throw errors.badRequest('DATE_INVALID', 'from must be YYYY-MM-DD');
+    }
+    if (to !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(to)) {
+      throw errors.badRequest('DATE_INVALID', 'to must be YYYY-MM-DD');
+    }
+    if ((from === undefined) !== (to === undefined)) {
+      throw errors.badRequest('DATE_INVALID', 'from and to go together');
+    }
     return this.analytics.currenciesBreakdown(m.restaurantId, period ?? 'today', from, to);
   }
 

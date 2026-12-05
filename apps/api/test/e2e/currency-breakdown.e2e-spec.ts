@@ -75,6 +75,17 @@ describe('Currency analysis (e2e)', () => {
     expect(one.body.currencies).toHaveLength(1);
     expect(one.body.currencies[0]).toMatchObject({ currency: 'EGP', sales: 50, orders: 1 });
 
+    // A custom range is honoured, and half a range is refused rather than
+    // quietly falling back to a period nobody asked for.
+    const custom = await t.http.get(`/api/v1/restaurants/${rest.id}/reports/currencies?period=custom&from=2000-01-01&to=2100-01-01`)
+      .set('Authorization', bearer(manager)).expect(200);
+    expect(custom.body.period).toEqual({ kind: 'custom', from: '2000-01-01', to: '2100-01-01' });
+    expect(custom.body.currencies).toHaveLength(2);
+    await t.http.get(`/api/v1/restaurants/${rest.id}/reports/currencies?period=custom&from=2000-01-01`)
+      .set('Authorization', bearer(manager)).expect(400);
+    await t.http.get(`/api/v1/restaurants/${rest.id}/reports/currencies?period=custom&from=yesterday&to=today`)
+      .set('Authorization', bearer(manager)).expect(400);
+
     // A cashier cannot read it: money reporting is manager and up.
     await t.http.get(`/api/v1/restaurants/${rest.id}/reports/currencies?period=today`)
       .set('Authorization', bearer(cashier)).expect(403);

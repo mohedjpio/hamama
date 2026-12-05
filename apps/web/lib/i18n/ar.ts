@@ -17,7 +17,8 @@ export default {
     orders: 'الطلبات', avg: 'متوسط الطلب', range: 'الفترة',
     byMethod: 'حسب طريقة الدفع', byType: 'حسب نوع الطلب', none: 'لا يوجد بعد',
     empty: 'لا توجد طلبات في هذه الفترة.', failed: 'تعذر تحميل تحليل العملات.',
-    period: { today: 'اليوم', week: 'هذا الأسبوع', month: 'هذا الشهر' },
+    period: { today: 'اليوم', week: 'هذا الأسبوع', month: 'هذا الشهر', custom: 'مخصص' },
+    from: 'من', to: 'إلى',
   },
   shift: {
     channels: 'حسب القناة',

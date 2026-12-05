@@ -17,7 +17,8 @@ export default {
     orders: 'Commandes', avg: 'Panier moyen', range: 'Période',
     byMethod: 'Par moyen de paiement', byType: 'Par type de commande', none: 'Aucun pour le moment',
     empty: 'Aucune commande sur cette période.', failed: "Impossible de charger l'analyse par devise.",
-    period: { today: "Aujourd'hui", week: 'Cette semaine', month: 'Ce mois-ci' },
+    period: { today: "Aujourd'hui", week: 'Cette semaine', month: 'Ce mois', custom: 'Personnalisé' },
+    from: 'Du', to: 'Au',
   },
   shift: {
     channels: 'Par canal',
