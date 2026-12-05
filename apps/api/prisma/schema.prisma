@@ -924,6 +924,10 @@ model Shift {
   status         ShiftStatus    @default(OPEN)
   openedAt       DateTime       @default(now()) @db.Timestamptz
   closedAt       DateTime?      @db.Timestamptz
+  /// The currency the shift traded in, snapshotted when it opened. A closed
+  /// shift's three reports are labelled with this, never the restaurant's
+  /// current currency, so changing the currency never rewrites history.
+  currency       String?        @db.Char(3)
   /// Cash in the drawer when the shift started, as typed by the cashier.
   openingCash    Decimal        @default(0) @db.Decimal(12, 2)
   /// Cash counted at closing, as typed by the cashier. Null while open.

@@ -118,6 +118,7 @@ export class ShiftsService {
 
   private view(s: {
     id: string; userId: string; deviceId: string; status: ShiftStatus; openedAt: Date; closedAt: Date | null;
+    currency?: string | null;
     openingCash: unknown; countedCash: unknown; closedByUserId: string | null; closeNote: string | null;
     user?: { id: string; name: string; email: string } | null;
   }) {
@@ -130,6 +131,8 @@ export class ShiftsService {
       status: s.status,
       openedAt: s.openedAt,
       closedAt: s.closedAt,
+      // The currency this shift traded in, snapshotted at open.
+      currency: s.currency ?? null,
       openingCash: Number(s.openingCash ?? 0),
       countedCash: s.countedCash === null || s.countedCash === undefined ? null : Number(s.countedCash),
       closedByUserId: s.closedByUserId,
@@ -222,12 +225,16 @@ export class ShiftsService {
     if (onDevice) throw errors.shiftAlreadyOpen(onDevice.user?.name ?? undefined);
 
     try {
+      // The shift snapshots the currency it opens under: the owner may change the
+      // restaurant's currency later, and this shift's reports must not move.
+      const currency = await this.currencyOf(restaurantId);
       const shift = await this.prisma.client.shift.create({
         data: {
           restaurantId,
           userId,
           deviceId: dto.deviceId,
           status: 'OPEN',
+          currency,
           openingCash: dto.openingCash ?? 0,
         },
         include: { user: { select: { id: true, name: true, email: true } } },
@@ -498,7 +505,9 @@ export class ShiftsService {
     const orders = await this.ordersOf(restaurantId, shift, db);
     const counted = orders.filter((o) => o.status !== 'CANCELLED');
     const money = await this.money(restaurantId, shift, db);
-    const currency = await this.currencyOf(restaurantId, db);
+    // The shift's own currency, snapshotted when it opened. Old shifts have none
+    // and fall back to the restaurant's, which is the value they ran under.
+    const currency = shift.currency ?? await this.currencyOf(restaurantId, db);
     const base = {
       shiftId: shift.id,
       cashierName: shift.user?.name ?? null,

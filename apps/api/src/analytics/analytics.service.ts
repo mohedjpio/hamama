@@ -269,8 +269,13 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
              ((d + 1)::timestamp AT TIME ZONE ${tz}) AS "end"
       FROM (SELECT COALESCE(${date ?? null}::date, (now() AT TIME ZONE ${tz})::date) AS d) s`;
 
+    const currency = restaurant?.currency ?? 'EGP';
     const where = {
       restaurantId,
+      // Scoped to the currency the restaurant runs on now. Orders taken under an
+      // older currency keep their own currency on the row; they are not summed
+      // into this figure, because two currencies never add up to one number.
+      currency,
       status: 'COMPLETED' as const,
       collectedAt: { gte: window.start, lt: window.end },
       ...(onlyUserId ? { collectedByUserId: onlyUserId } : {}),
@@ -284,7 +289,7 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
       }),
       // A per-user view is about cash this user collected; online payments are nobody's cash.
       onlyUserId ? Promise.resolve({ _count: { _all: 0 }, _sum: { total: null } }) : this.prisma.client.order.aggregate({
-        where: { restaurantId, status: 'COMPLETED', paymentMethod: 'ONLINE', paymentStatus: 'PAID', paidAt: { gte: window.start, lt: window.end } },
+        where: { restaurantId, currency, status: 'COMPLETED', paymentMethod: 'ONLINE', paymentStatus: 'PAID', paidAt: { gte: window.start, lt: window.end } },
         _count: { _all: true },
         _sum: { total: true },
       }),
@@ -512,11 +517,14 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
   private async computeOrdersStats(restaurantId: string, days: number): Promise<OrdersStats> {
     const since = new Date(Date.now() - days * 24 * 3600 * 1000);
     const db = this.prisma.client;
-    const where = { restaurantId, createdAt: { gte: since } };
     const round = (n: number) => Math.round(n * 100) / 100;
 
     const restaurant = await db.restaurant.findUnique({ where: { id: restaurantId }, select: { currency: true, timezone: true } });
     const tz = restaurant?.timezone ?? 'Africa/Cairo';
+    // Every figure below is one currency: orders taken under another are not
+    // added to these totals.
+    const currency = restaurant?.currency ?? 'EGP';
+    const where = { restaurantId, currency, createdAt: { gte: since } };
     const [statusRows, typeRows, hourRows, dayRows, customerRows, productRows] = await Promise.all([
       db.order.groupBy({ by: ['status'], where, _count: { _all: true }, _sum: { total: true } }),
       db.order.groupBy({ by: ['type'], where, _count: { _all: true } }),
