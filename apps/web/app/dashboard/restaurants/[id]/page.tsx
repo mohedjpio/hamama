@@ -3,12 +3,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { API_URL, apiFetch, mediaUrl } from '../../../../lib/api';
 import LocationMap from '../../../../components/owner/LocationMap';
-import { formatPrice } from '../../../../lib/format';
-import ProductOptionsEditor from '../../../../components/builder/ProductOptionsEditor';
 import DeliveryCard from '../../../../components/builder/DeliveryCard';
+import ProductList from '../../../../components/builder/ProductList';
 import DesignCard from '../../../../components/builder/DesignCard';
 import { useI18n } from '../../../../components/I18n';
-import SpotArt from '../../../../components/SpotArt';
 import { HamamaFlyLoader } from '../../../../components/Brand';
 
 interface Menu { id: string; name: string; nameEn?: string | null; nameFr?: string | null; status: string; }
@@ -513,68 +511,22 @@ export default function MenuBuilderPage() {
         {categoryId && (
           <section className="card" style={{ marginTop: "1.25rem" }}>
             <h2 style={{ fontSize: '1.1rem', marginBottom: '0.75rem' }}>{t('builder.products')}</h2>
-            {products.length === 0 && (
-              <div className="empty" style={{ marginTop: '0.5rem' }}><SpotArt kind="plate" /><br />{t('builder.emptyProducts')}</div>
-            )}
-            <ul style={{ listStyle: 'none' }}>
-              {products.map((p) => (
-                <li key={p.id} style={{ padding: '0.6rem 0', borderBottom: '1px solid var(--border)' }}>
-                  <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
-                    <span style={{ textDecoration: p.isAvailable ? 'none' : 'line-through', color: p.isAvailable ? 'inherit' : 'var(--muted)' }}>{p.name}</span>
-                    <span className="leader" aria-hidden="true" />
-                    <span className="muted" style={{ fontVariantNumeric: 'tabular-nums' }}>{formatPrice(p.basePrice, restaurant?.currency ?? 'EGP', locale)}</span>
-                    <button onClick={() => toggleAvailability(p)} className="btn btn-ghost" style={{ padding: '0.35rem 0.8rem', fontSize: '0.9rem' }}>
-                      {p.isAvailable ? t('builder.hide') : t('builder.show')}
-                    </button>
-                    <input
-                      ref={(el) => { fileInputs.current[p.id] = el; }}
-                      type="file" accept="image/jpeg,image/png,image/webp" hidden
-                      onChange={(e) => { void onProductFile(p.id, e.target.files?.[0]); e.target.value = ''; }}
-                    />
-                    <button onClick={() => fileInputs.current[p.id]?.click()} className="btn btn-ghost" style={{ padding: '0.35rem 0.8rem', fontSize: '0.9rem' }}
-                      disabled={uploadingFor === p.id || p.images.length >= 3}>
-                      {uploadingFor === p.id ? t('builder.uploading') : t('builder.addPhoto')}
-                    </button>
-                    <button onClick={() => setOptionsFor(optionsFor === p.id ? null : p.id)} className="btn btn-ghost"
-                      aria-expanded={optionsFor === p.id} style={{ padding: '0.35rem 0.8rem', fontSize: '0.9rem' }}>
-                      {t('builder.options')} {p.variants.length + p.modifierGroups.length > 0 && `(${p.variants.length + p.modifierGroups.length})`}
-                    </button>
-                  </div>
-                  {optionsFor === p.id && (
-                    <ProductOptionsEditor restaurantId={restaurantId} product={p} token={token} locale={locale}
-                      onChanged={() => void loadProducts()} />
-                  )}
-                  {p.images.length > 0 && (
-                    <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.5rem', flexWrap: 'wrap' }}>
-                      {p.images.map((img) => (
-                        <span key={img.id} style={{ position: 'relative', display: 'inline-block' }}>
-                          <img src={mediaUrl(img.url) ?? ''} alt={p.name} width={64} height={64} style={{ borderRadius: 8, objectFit: 'cover' }} />
-                          <button onClick={() => removeProductImage(img.id)} aria-label={t('builder.deleteImage')}
-                            style={{ position: 'absolute', top: -6, insetInlineEnd: -6, width: 20, height: 20, borderRadius: '50%', border: 'none', background: '#b3261e', color: '#fff', cursor: 'pointer', lineHeight: 1 }}>×</button>
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </li>
-              ))}
-            </ul>
-            <form onSubmit={addProduct} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '0.5rem', marginTop: '0.9rem' }}>
-              <input value={newProduct.name} onChange={(e) => setNewProduct({ ...newProduct, name: e.target.value })}
-                placeholder={`${t('builder.productName')} · AR`}  required />
-              <input value={newProduct.nameEn} onChange={(e) => setNewProduct({ ...newProduct, nameEn: e.target.value })}
-                placeholder={`${t('builder.productName')} · EN`} dir="ltr"  />
-              <input value={newProduct.nameFr} onChange={(e) => setNewProduct({ ...newProduct, nameFr: e.target.value })}
-                placeholder={`${t('builder.productName')} · FR`} dir="ltr"  />
-              <input value={newProduct.description} onChange={(e) => setNewProduct({ ...newProduct, description: e.target.value })}
-                placeholder={`${t('builder.description')} · AR`}  />
-              <input value={newProduct.descriptionEn} onChange={(e) => setNewProduct({ ...newProduct, descriptionEn: e.target.value })}
-                placeholder={`${t('builder.description')} · EN`} dir="ltr"  />
-              <input value={newProduct.descriptionFr} onChange={(e) => setNewProduct({ ...newProduct, descriptionFr: e.target.value })}
-                placeholder={`${t('builder.description')} · FR`} dir="ltr"  />
-              <input value={newProduct.price} onChange={(e) => setNewProduct({ ...newProduct, price: e.target.value })}
-                placeholder={t('builder.price')} type="number" step="0.01" min="0" required />
-              <button className="btn btn-primary" style={{ padding: '0.45rem 0.9rem', justifySelf: 'start' }}>{t('builder.addProduct')}</button>
-            </form>
+            <ProductList
+              restaurantId={restaurantId}
+              token={token}
+              currency={restaurant?.currency ?? 'EGP'}
+              locale={locale}
+              t={t}
+              products={products}
+              newProduct={newProduct}
+              onNewProduct={setNewProduct}
+              onAddProduct={addProduct}
+              onToggle={toggleAvailability}
+              onUploadFile={onProductFile}
+              onRemoveImage={removeProductImage}
+              onChanged={() => void loadProducts()}
+              uploadingFor={uploadingFor}
+            />
           </section>
         )}
 
