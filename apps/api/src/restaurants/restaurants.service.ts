@@ -7,6 +7,7 @@ import { CacheService, PUBLIC_MENU_KEY } from '../cache/cache.service';
 import { STORAGE_DRIVER, StorageDriver } from '../media/storage.driver';
 import { releaseAsset } from '../media/assets.util';
 import { errors } from '../common/errors';
+import { suggestTimezone } from '../common/geo';
 import { deriveSlug, isReservedSlug, isValidSlug } from './slug.util';
 import { CreateRestaurantDto, UpdateRestaurantDto, UpdateSettingsDto } from './dto/restaurant.dto';
 import { CreateDeliveryZoneDto, UpdateDeliveryZoneDto } from './dto/delivery-zones.dto';
@@ -125,6 +126,15 @@ export class RestaurantsService {
     return { autoPrint };
   }
 
+  /**
+   * The timezone offset a dropped pin suggests. A suggestion only: the screen
+   * prefills the owner's picker with it, and whatever the owner saves is what
+   * the restaurant runs on. Offline: tz-lookup is bundled, no key, no call out.
+   */
+  async suggestTimezone(latitude: number, longitude: number) {
+    return suggestTimezone(latitude, longitude);
+  }
+
   async update(restaurantId: string, dto: UpdateRestaurantDto, role: RestaurantRole) {
     // The currency is the owner's to set. A manager runs the floor, not the
     // shop's money: every report, receipt and screen reads this value, so it is
@@ -144,6 +154,9 @@ export class RestaurantsService {
         ...(dto.locale !== undefined ? { locale: dto.locale } : {}),
         ...(dto.timezone !== undefined ? { timezone: dto.timezone } : {}),
         ...(dto.courierDelayMinutes !== undefined ? { courierDelayMinutes: dto.courierDelayMinutes } : {}),
+        ...(dto.latitude !== undefined ? { latitude: dto.latitude } : {}),
+        ...(dto.longitude !== undefined ? { longitude: dto.longitude } : {}),
+        ...(dto.timezoneSource !== undefined ? { timezoneSource: dto.timezoneSource } : {}),
       },
     });
     await this.cache.invalidate(PUBLIC_MENU_KEY(existing.slug));

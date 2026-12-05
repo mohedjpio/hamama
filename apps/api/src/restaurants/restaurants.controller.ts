@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseFloatPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { RestaurantRole } from '@prisma/client';
 import { RestaurantsService } from './restaurants.service';
 import { CreateRestaurantDto, UpdateAutoPrintDto, UpdateRestaurantDto, UpdateSettingsDto } from './dto/restaurant.dto';
@@ -45,6 +45,16 @@ export class RestaurantsController {
     @Body() dto: UpdateSettingsDto,
   ) {
     return this.restaurants.updateSettings(restaurantId, dto);
+  }
+
+  @Get(':restaurantId/timezone-suggestion')
+  @UseGuards(RestaurantGuard)
+  @RestaurantRoles(RestaurantRole.MANAGER)
+  timezoneSuggestion(
+    @Query('lat', new ParseFloatPipe({ errorHttpStatusCode: 400 })) lat: number,
+    @Query('lng', new ParseFloatPipe({ errorHttpStatusCode: 400 })) lng: number,
+  ) {
+    return this.restaurants.suggestTimezone(lat, lng);
   }
 
   @Patch(':restaurantId')

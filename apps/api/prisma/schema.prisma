@@ -132,6 +132,15 @@ model Restaurant {
   currency            String   @default("EGP") @db.Char(3)
   locale              String   @default("ar") // default menu language
   timezone            String   @default("Africa/Cairo") // IANA zone; analytics bucket days/hours in it
+  /// Where the restaurant is, so the settings screen can suggest a timezone
+  /// offset from the pin. Nullable: an existing restaurant has no point yet.
+  latitude            Decimal? @db.Decimal(9, 6)
+  longitude           Decimal? @db.Decimal(9, 6)
+  /// Where the stored timezone came from: 'pin' (the owner accepted the offset
+  /// suggested by the dropped point) or 'manual' (the owner typed it). Null on
+  /// rows that predate the picker. The offset itself is always the source of
+  /// truth; this only lets the screen say the suggestion was a suggestion.
+  timezoneSource      String?  @db.VarChar(10)
   /// An order counts as delayed when READY -> delivered takes longer than this.
   courierDelayMinutes Int      @default(45)
   /// One password for the whole restaurant, set by the manager or the owner.

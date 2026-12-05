@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { IsBoolean, IsIn, IsInt, IsOptional, IsString, IsTimeZone, Matches, Max, MaxLength, Min, MinLength, Validate, ValidatorConstraint, ValidatorConstraintInterface } from 'class-validator';
+import { IsBoolean, IsIn, IsInt, IsNumber, IsOptional, IsString, IsTimeZone, Matches, Max, MaxLength, Min, MinLength, Validate, ValidatorConstraint, ValidatorConstraintInterface } from 'class-validator';
 import { SUPPORTED_CURRENCIES } from '../../common/currency';
 import { isValidOpeningHours } from '../../common/opening-hours';
 import type { OpeningHours } from '../../common/opening-hours';
@@ -115,6 +115,24 @@ export class UpdateRestaurantDto {
   @IsOptional()
   @IsTimeZone()
   timezone?: string;
+
+  /** Where the restaurant is, dropped as a pin. Nullable: not every restaurant has one. */
+  @IsOptional()
+  @IsNumber()
+  @Min(-90)
+  @Max(90)
+  latitude?: number | null;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(-180)
+  @Max(180)
+  longitude?: number | null;
+
+  /** Where the stored offset came from: the pin's suggestion, or the owner's own number. */
+  @IsOptional()
+  @IsIn(['pin', 'manual'])
+  timezoneSource?: 'pin' | 'manual' | null;
 }
 
 export class UpdateSettingsDto {
