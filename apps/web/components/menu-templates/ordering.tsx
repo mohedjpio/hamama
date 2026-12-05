@@ -354,7 +354,7 @@ export function OrderingLayer({ slug, lang, currency, isRtl, colors, delivery, o
 }
 
 // Options modal + cart drawer/checkout load on first use, not with the menu page.
-const OptionsModal = dynamic(() => import('./ordering-sheets').then((m) => m.OptionsModal), { ssr: false });
+const OptionsModal = dynamic(() => import('./options-modal').then((m) => m.OptionsModal), { ssr: false });
 const CartDrawer = dynamic(() => import('./ordering-sheets').then((m) => m.CartDrawer), { ssr: false });
 
 export { OrderStatus } from './order-status';
