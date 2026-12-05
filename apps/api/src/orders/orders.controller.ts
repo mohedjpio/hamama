@@ -10,6 +10,7 @@ import { OrdersService } from './orders.service';
 import { OrderCouriersService } from './order-couriers.service';
 import { OrderEditsService } from './order-edits.service';
 import { PublicOrdersService } from './public-orders.service';
+import { PublicOrderTrackingService } from './public-order-tracking.service';
 import {
   ApplyDiscountDto, AssignCourierDto, RemoveDiscountDto, ChatMessageDto, ChatMuteDto, CollectOrderDto, CourierProfileDto, CourierStatusDto, CreateCounterOrderDto, CreateOrderDto, CreateTableOrderDto, ListOrdersQueryDto,
   EditOrderDto, UpdateCourierDto, UpdateOrderStatusDto,
@@ -393,7 +394,10 @@ export class PublicOrderChatController {
 @Public()
 @Controller('public/menus/:slug/orders')
 export class PublicOrdersController {
-  constructor(private readonly publicOrders: PublicOrdersService) {}
+  constructor(
+    private readonly publicOrders: PublicOrdersService,
+    private readonly tracking: PublicOrderTrackingService,
+  ) {}
 
   @Post()
   create(@Param('slug') slug: string, @Body() dto: CreateOrderDto, @Ip() ip: string) {
@@ -407,7 +411,7 @@ export class PublicOrdersController {
     @Query('phone') phone: string,
     @Ip() ip: string,
   ) {
-    return this.publicOrders.lookup(slug.toLowerCase(), orderNumber, phone ?? '', ip ?? 'unknown');
+    return this.tracking.lookup(slug.toLowerCase(), orderNumber, phone ?? '', ip ?? 'unknown');
   }
 
   @Post(':orderNumber/retry-payment')
@@ -417,7 +421,7 @@ export class PublicOrdersController {
     @Body('customerPhone') phone: string,
     @Ip() ip: string,
   ) {
-    return this.publicOrders.retryPayment(slug.toLowerCase(), orderNumber, phone ?? '', ip ?? 'unknown');
+    return this.tracking.retryPayment(slug.toLowerCase(), orderNumber, phone ?? '', ip ?? 'unknown');
   }
 
   @Post(':orderNumber/cancel')
@@ -427,7 +431,7 @@ export class PublicOrdersController {
     @Body('customerPhone') phone: string,
     @Ip() ip: string,
   ) {
-    return this.publicOrders.cancel(slug.toLowerCase(), orderNumber, phone ?? '', ip ?? 'unknown');
+    return this.tracking.cancel(slug.toLowerCase(), orderNumber, phone ?? '', ip ?? 'unknown');
   }
 }
 
