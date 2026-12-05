@@ -1,11 +1,12 @@
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
-import { APP_CONFIG, AppConfig } from './config';
+import { APP_CONFIG, AppConfig, validateEnv } from './config';
 import { statSync } from 'node:fs';
 import path from 'node:path';
 
 async function bootstrap(): Promise<void> {
+  refuseOnBadEnv();
   const app = await NestFactory.create(AppModule);
   const config = app.get<AppConfig>(APP_CONFIG);
   app.setGlobalPrefix(config.prefix);
@@ -49,6 +50,18 @@ void bootstrap().catch((e: unknown) => {
   process.stderr.write(`API refused to start: ${(e as Error).message}\n`);
   process.exit(1);
 });
+
+/**
+ * Environment validation runs before Nest is created, so a bad config prints one
+ * readable line and the list of problems, not a framework stack trace above them.
+ */
+function refuseOnBadEnv(): void {
+  const problems = validateEnv();
+  if (problems.length === 0) return;
+  process.stderr.write(`API refused to start: invalid environment configuration (${problems.length} problem(s))\n`);
+  for (const problem of problems) process.stderr.write(`  - ${problem}\n`);
+  process.exit(1);
+}
 
 /** UPLOAD_DIR must be an absolute path on a filesystem that is not the container's own. */
 function assertUploadsOnVolume(dir: string): void {
