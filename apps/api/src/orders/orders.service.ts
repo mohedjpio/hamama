@@ -10,6 +10,7 @@ import { owesNothingWhere } from './table-settlement';
 import { OrderEventsService } from './order-events.service';
 import { PublicOrdersService, normalizePhone } from './public-orders.service';
 import { ApplyDiscountDto, EditOrderDto } from './dto/orders.dto';
+import { discountAmountFor, orderTotal } from './order-pricing';
 import { PrintingService } from '../printing/printing.service';
 import { SubscriptionsService } from '../billing/subscriptions.service';
 
@@ -24,9 +25,6 @@ const TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
   COMPLETED: [],
   CANCELLED: [],
 };
-
-/** Money to two places: a percentage of a bill must land on a whole piastre, never a fraction of one. */
-const piastres = (n: number) => new Prisma.Decimal((Math.round(n * 100) / 100).toFixed(2));
 
 /** What the kitchen screen works on, and the only statuses a kitchen account may set. */
 export const KITCHEN_STATUSES: OrderStatus[] = ['CONFIRMED', 'PREPARING', 'READY'];
@@ -514,17 +512,15 @@ export class OrdersService {
     // would leave the discount bigger than the bill is refused, not silently shrunk.
     let discount = new Prisma.Decimal(order.discountAmount);
     if (order.discountKind) {
-      discount = order.discountKind === 'PERCENT'
-        ? piastres(Number(itemsTotal) * Number(order.discountValue ?? 0) / 100)
-        : new Prisma.Decimal(order.discountValue ?? 0);
-      if (discount.gt(itemsTotal.add(fee))) throw errors.orderDiscountTooLarge();
+      discount = discountAmountFor(order.discountKind, new Prisma.Decimal(order.discountValue ?? 0), itemsTotal);
+      if (discount.gt(orderTotal({ subtotal: itemsTotal, deliveryFee: fee }))) throw errors.orderDiscountTooLarge();
       if (!discount.equals(order.discountAmount)) {
         changes.push({ field: 'discount', from: String(order.discountAmount), to: String(discount) });
         data.discountAmount = discount;
       }
     }
 
-    const total = itemsTotal.add(fee).sub(discount);
+    const total = orderTotal({ subtotal: itemsTotal, deliveryFee: fee, discountAmount: discount });
     if (!total.equals(order.total)) changes.push({ field: 'total', from: String(order.total), to: String(total) });
     data.subtotal = itemsTotal;
     data.total = total;
@@ -609,9 +605,9 @@ export class OrdersService {
 
     const subtotal = new Prisma.Decimal(order.subtotal);
     const fee = new Prisma.Decimal(order.deliveryFee);
-    const discount = kind === 'PERCENT' ? piastres(Number(subtotal) * Number(value) / 100) : value;
-    if (discount.gt(subtotal.add(fee))) throw errors.orderDiscountTooLarge();
-    const total = subtotal.add(fee).sub(discount);
+    const discount = discountAmountFor(kind, value, subtotal);
+    if (discount.gt(orderTotal({ subtotal, deliveryFee: fee }))) throw errors.orderDiscountTooLarge();
+    const total = orderTotal({ subtotal, deliveryFee: fee, discountAmount: discount });
 
     const before = order.discountAmount.gt(0) ? `${order.discountKind} ${order.discountValue}` : '';
     // Enough for the entry to stand on its own: what the total was, what kind of
@@ -673,7 +669,7 @@ export class OrdersService {
       return (await this.decorate(restaurantId, [order], actorRole, actorUserId))[0];
     }
 
-    const total = new Prisma.Decimal(order.subtotal).add(new Prisma.Decimal(order.deliveryFee));
+    const total = orderTotal({ subtotal: order.subtotal, deliveryFee: order.deliveryFee });
     const before = order.discountAmount.gt(0) ? `${order.discountKind} ${order.discountValue}` : '';
     const changes = [
       { field: 'discount', from: before, to: '' },

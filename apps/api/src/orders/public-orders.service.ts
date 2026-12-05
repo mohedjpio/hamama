@@ -11,6 +11,7 @@ import { isOpenAt } from '../common/opening-hours';
 import type { OpeningHours } from '../common/opening-hours';
 import { CreateCounterOrderDto, CreateOrderDto, CreateTableOrderDto } from './dto/orders.dto';
 import { OrderEventsService } from './order-events.service';
+import { orderTotal } from './order-pricing';
 
 /** Same rule as billing/public-menu: only these keep a restaurant online. */
 
@@ -207,7 +208,7 @@ export class PublicOrdersService {
 
     const { itemCreates, total: itemsTotal } = await this.priceItems(restaurantId, dto.items);
     const { deliveryFee, deliveryZoneName } = await this.resolveDelivery(restaurantId, type, dto.deliveryZoneId, itemsTotal);
-    const total = itemsTotal.add(deliveryFee);
+    const total = orderTotal({ subtotal: itemsTotal, deliveryFee });
 
     const order = await this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       await tx.$executeRaw`SELECT id FROM "Restaurant" WHERE id = ${restaurantId}::uuid FOR UPDATE`;
@@ -471,11 +472,9 @@ export class PublicOrdersService {
     if (activeForPhone >= MAX_ACTIVE_PER_PHONE) throw errors.tooMany();
 
     const { itemCreates, total: itemsTotal } = await this.priceItems(restaurant.id, dto.items);
-    let total = itemsTotal;
-
-    const { deliveryFee, deliveryZoneName } = await this.resolveDelivery(restaurant.id, dto.type, dto.deliveryZoneId, total);
-    const subtotal = total;
-    total = total.add(deliveryFee);
+    const { deliveryFee, deliveryZoneName } = await this.resolveDelivery(restaurant.id, dto.type, dto.deliveryZoneId, itemsTotal);
+    const subtotal = itemsTotal;
+    const total = orderTotal({ subtotal, deliveryFee });
 
     // Per-restaurant sequential order number, allocated under a row lock so
     // concurrent orders never collide.
