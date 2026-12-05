@@ -2,7 +2,7 @@
 
 ## Environments
 - local: embedded PostgreSQL via `npm run db:start`, API :3001, web :3000
-- ci: GitHub Actions (.github/workflows/ci.yml), postgres:16 + redis:7 services, prisma migrate deploy, jest e2e, builds, Playwright chromium job
+- ci: GitHub Actions (.github/workflows/ci.yml), postgres:18 + redis:7 services, prisma migrate deploy, jest e2e, builds, Playwright chromium job
 - staging/production: Docker images for apps/api and apps/web; managed
   PostgreSQL 14+; managed Redis (Phase 4); Cloudinary; Paymob live keys
   only in the platform secret store.
