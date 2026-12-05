@@ -7,6 +7,7 @@ import { OrderStatus, RestaurantRole } from '@prisma/client';
 import { errors } from '../common/errors';
 import { KITCHEN_TARGETS, kitchenStatusEvent } from './orders.service';
 import { OrdersService } from './orders.service';
+import { OrderCouriersService } from './order-couriers.service';
 import { PublicOrdersService } from './public-orders.service';
 import {
   ApplyDiscountDto, AssignCourierDto, RemoveDiscountDto, ChatMessageDto, ChatMuteDto, CollectOrderDto, CourierProfileDto, CourierStatusDto, CreateCounterOrderDto, CreateOrderDto, CreateTableOrderDto, ListOrdersQueryDto,
@@ -225,14 +226,14 @@ export class OrdersController {
 @UseGuards(RestaurantGuard)
 export class CouriersController {
   constructor(
-    private readonly orders: OrdersService,
+    private readonly couriers: OrderCouriersService,
     private readonly report: CourierReportService,
   ) {}
 
   @Get()
   @RestaurantRoles(RestaurantRole.CASHIER)
   list(@CurrentMembership() m: MembershipInfo) {
-    return this.orders.listCouriers(m.restaurantId);
+    return this.couriers.listCouriers(m.restaurantId);
   }
 
   /**
@@ -272,7 +273,7 @@ export class CouriersController {
 @UseGuards(RestaurantGuard)
 export class CourierSelfController {
   constructor(
-    private readonly orders: OrdersService,
+    private readonly couriers: OrderCouriersService,
     private readonly chatService: OrderChatService,
     @Inject(STORAGE_DRIVER) private readonly storage: StorageDriver,
   ) {}
@@ -280,14 +281,14 @@ export class CourierSelfController {
   @Get('orders')
   @RestaurantRoles(RestaurantRole.COURIER)
   board(@CurrentMembership() m: MembershipInfo) {
-    return this.orders.courierBoard(m.restaurantId, m.userId);
+    return this.couriers.courierBoard(m.restaurantId, m.userId);
   }
 
   @Get('profile')
   @RestaurantRoles(RestaurantRole.COURIER)
   profile(@CurrentMembership() m: MembershipInfo) {
     if (m.role !== RestaurantRole.COURIER) throw errors.forbiddenRole();
-    return this.orders.courierProfile(m.restaurantId, m.userId);
+    return this.couriers.courierProfile(m.restaurantId, m.userId);
   }
 
   /**
@@ -299,7 +300,7 @@ export class CourierSelfController {
   @RestaurantRoles(RestaurantRole.COURIER)
   updateProfile(@CurrentMembership() m: MembershipInfo, @Body() dto: CourierProfileDto) {
     if (m.role !== RestaurantRole.COURIER) throw errors.forbiddenRole();
-    return this.orders.courierUpdateProfile(m.restaurantId, m.userId, dto);
+    return this.couriers.courierUpdateProfile(m.restaurantId, m.userId, dto);
   }
 
   /**
@@ -324,7 +325,7 @@ export class CourierSelfController {
       mimeType: mime,
       originalName: file.originalname,
     });
-    const res = await this.orders.courierSetPhoto(m.restaurantId, m.userId, stored.url);
+    const res = await this.couriers.courierSetPhoto(m.restaurantId, m.userId, stored.url);
     if (res.previous && res.previous !== stored.url) await this.storage.remove?.(res.previous);
     return { photoUrl: stored.url };
   }
@@ -333,7 +334,7 @@ export class CourierSelfController {
   @RestaurantRoles(RestaurantRole.COURIER)
   async removePhoto(@CurrentMembership() m: MembershipInfo) {
     if (m.role !== RestaurantRole.COURIER) throw errors.forbiddenRole();
-    const res = await this.orders.courierClearPhoto(m.restaurantId, m.userId);
+    const res = await this.couriers.courierClearPhoto(m.restaurantId, m.userId);
     if (res.previous) await this.storage.remove?.(res.previous);
     return { photoUrl: null };
   }
@@ -362,7 +363,7 @@ export class CourierSelfController {
     @Param('orderId', ParseUUIDPipe) orderId: string,
     @Body() dto: CourierStatusDto,
   ) {
-    return this.orders.courierSetStatus(m.restaurantId, m.userId, orderId, dto.status, dto.collectedMethod ?? null);
+    return this.couriers.courierSetStatus(m.restaurantId, m.userId, orderId, dto.status, dto.collectedMethod ?? null);
   }
 }
 
