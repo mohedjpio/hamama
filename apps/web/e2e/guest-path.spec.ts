@@ -44,7 +44,11 @@ test('guest opens the menu, adds a dish and reaches the order form', async ({ re
   if (OUT) mkdirSync(OUT, { recursive: true });
 
   const browser = await chromium.launch();
-  const ctx = await browser.newContext({ viewport: { width: 430, height: 932 }, locale: 'ar-EG', timezoneId: 'Africa/Cairo' });
+  // The menu animates continuously (the glow drifts), so a screenshot is only
+  // comparable between runs with motion turned down.
+  const ctx = await browser.newContext({
+    viewport: { width: 430, height: 932 }, locale: 'ar-EG', timezoneId: 'Africa/Cairo', reducedMotion: 'reduce',
+  });
   const page = await ctx.newPage();
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
