@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+// LEGACY, NOT SUPPORTED: this old till agent writes raw ESC/POS, whose code page is
+// per printer model, and it sends Arabic through unshaped and UTF-8 encoded, so cheap
+// printers print squares. Restaurants print through the browser (see README.md).
 /**
  * Hamama till print agent.
  *
