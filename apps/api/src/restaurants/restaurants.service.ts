@@ -141,6 +141,23 @@ export class RestaurantsService {
     // one step above the profile fields that live on this same route.
     if (dto.currency !== undefined && role !== RestaurantRole.OWNER) throw errors.forbiddenRole();
     const existing = await this.getById(restaurantId);
+
+    // Money already on record is in the currency it was taken in. Every order
+    // stores its own currency, but the reports, the analytics and the shift log
+    // total orders as plain numbers and label them with the restaurant's current
+    // currency: switching after the first order would relabel a day of EGP as
+    // SAR and add the two together as one figure. So the currency is set up
+    // once, before the restaurant trades. Nothing is converted and no historical
+    // amount is rewritten.
+    if (dto.currency !== undefined && dto.currency !== existing.currency) {
+      await this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+        // Lock the restaurant so two switches (or a switch and a first order)
+        // cannot both read "no orders yet".
+        await tx.$queryRaw`SELECT id FROM "Restaurant" WHERE id = ${restaurantId}::uuid FOR UPDATE`;
+        const orders = await tx.order.count({ where: { restaurantId } });
+        if (orders > 0) throw errors.currencyLocked();
+      });
+    }
     const updated = await this.prisma.client.restaurant.update({
       where: { id: restaurantId },
       data: {

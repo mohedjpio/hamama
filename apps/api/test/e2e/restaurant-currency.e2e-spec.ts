@@ -81,6 +81,40 @@ describe('Restaurant currency (e2e)', () => {
     await patch(manager, { name: 'Shift Bistro Two' }).expect(200);
   });
 
+  it('4. money already taken in EGP stays EGP: the switch is refused and nothing on record moves', async () => {
+    const { rest, owner, cashier, manager } = await setup();
+    // A day of trading in EGP: one cash order for 100, a closed shift.
+    const closed = await closedShiftWithOneOrder(rest.id, cashier);
+    expect(closed.reports[0].currency).toBe('EGP');
+    const shiftId = closed.id as string;
+    const [order] = await t.prisma.order.findMany({ where: { restaurantId: rest.id } });
+
+    // The owner tries to switch the restaurant to SAR afterwards.
+    const refused = await t.http.patch(`/api/v1/restaurants/${rest.id}`).set('Authorization', bearer(owner))
+      .send({ currency: 'SAR' }).expect(409);
+    expect(refused.body.code).toBe('CURRENCY_LOCKED');
+
+    // Nothing moved: not the restaurant, not the order, not the shift's reports.
+    expect((await t.prisma.restaurant.findUniqueOrThrow({ where: { id: rest.id } })).currency).toBe('EGP');
+    const after = await t.prisma.order.findUniqueOrThrow({ where: { id: order.id } });
+    expect(after.currency).toBe('EGP');
+    expect(Number(after.total)).toBe(100);
+    const reports = (await t.http.get(`/api/v1/restaurants/${rest.id}/shifts/${shiftId}/reports`)
+      .set('Authorization', bearer(manager)).expect(200)).body;
+    const list = Array.isArray(reports) ? reports : reports.reports;
+    expect(list.map((r: { currency: string }) => r.currency)).toEqual(['EGP', 'EGP', 'EGP']);
+    expect(list[0].collected).toBe(100);
+    // The receipt is printed from the order's own currency, so a reprint today
+    // still says ج.م: 100 EGP never reads as 100 SAR.
+    expect(money(100, after.currency)).toBe('100 ج.م');
+
+    // A restaurant with nothing on record is still free to choose (the guard is
+    // about history, not about the field).
+    const fresh = await createRestaurant(t.http, owner.accessToken, 'Fresh Bistro');
+    await t.http.patch(`/api/v1/restaurants/${fresh.id}`).set('Authorization', bearer(owner))
+      .send({ currency: 'SAR' }).expect(200);
+  });
+
   it('3. a restaurant that never set a currency keeps EGP, reports included', async () => {
     const { rest, cashier } = await setup();
     expect((await t.prisma.restaurant.findUniqueOrThrow({ where: { id: rest.id } })).currency).toBe('EGP');

@@ -27,6 +27,12 @@ export const errors = {
     new ApiException(HttpStatus.NOT_FOUND, 'RESTAURANT_NOT_FOUND', 'Restaurant not found'),
   restaurantClosed: () =>
     new ApiException(HttpStatus.FORBIDDEN, 'RESTAURANT_CLOSED', 'Restaurant is not accepting orders right now'),
+  currencyLocked: () =>
+    new ApiException(
+      HttpStatus.CONFLICT,
+      'CURRENCY_LOCKED',
+      'The currency cannot change once the restaurant has taken an order',
+    ),
   forbiddenRole: () =>
     new ApiException(HttpStatus.FORBIDDEN, 'FORBIDDEN_ROLE', 'You do not have the required role for this action'),
   staffDisabled: () =>
