@@ -285,7 +285,7 @@ export class ShiftsService {
     // The count and the close are one step: the shift row is locked first, so a
     // counter order either lands before the count (and blocks the close) or waits
     // for the lock and finds the till closed. Nothing can slip between them.
-    const closed = await this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+    const result = await this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       const rows = await tx.$queryRaw<{ status: string; version: number }[]>`
         SELECT status, version FROM "Shift" WHERE id = ${shift.id}::uuid FOR UPDATE`;
       if (!rows.length || rows[0].status !== 'OPEN') throw errors.shiftNotOpen();
@@ -305,26 +305,36 @@ export class ShiftsService {
       // Two closes at the same moment: the loser is told, and its counted cash
       // and reports never land.
       if (claimed.count !== 1) throw errors.shiftNotOpen();
-      return tx.shift.findUniqueOrThrow({
+      const closed = await tx.shift.findUniqueOrThrow({
         where: { id: shift.id },
         include: { user: { select: { id: true, name: true, email: true } } },
       });
-    });
 
-    // The reports are built here, once, and returned with the close: the till
-    // sends them to the printer as three separate jobs. They are built BEFORE the
-    // carry-over below, so the closed shift keeps exactly the orders and the money
-    // it was paid for.
-    const reports = await this.reports(restaurantId, closed.id, role);
-    // The floor moves with the party. A table order that nobody has paid for yet
-    // waits for the next till instead of being stranded on a shift nobody can open
-    // again. Collected orders never move, and nothing is ever deleted: the closed
-    // shift's report above is already built and unchanged.
-    const carried = await this.prisma.client.order.updateMany({
-      where: this.carryWhere(restaurantId, closed.id),
-      data: { shiftId: null },
+      // The reports are built here, once, and returned with the close: the till
+      // sends them to the printer as three separate jobs. They are built inside
+      // the close, BEFORE the carry-over below, so the closed shift keeps exactly
+      // the orders and the money it was paid for.
+      const reports = await this.reports(restaurantId, closed.id, role, tx);
+      // The floor moves with the party. A table order that nobody has paid for yet
+      // waits for the next till instead of being stranded on a shift nobody can
+      // open again. Collected orders never move, and nothing is ever deleted.
+      //
+      // This is in the same transaction as the close on purpose: if the carry
+      // fails, the shift does not close either. A close that committed and then
+      // lost its carry would leave a shut till holding unpaid table orders that
+      // never reach the next one, which is a half-state nobody can fix from the
+      // till at eleven at night.
+      const carried = await tx.order.updateMany({
+        where: this.carryWhere(restaurantId, closed.id),
+        data: { shiftId: null },
+      });
+      return { closed, reports, carried };
     });
-    return { ...this.view(closed), reports, carried: { orders: carried.count } };
+    return {
+      ...this.view(result.closed),
+      reports: result.reports,
+      carried: { orders: result.carried.count },
+    };
   }
 
   /** The one rule for what a close carries: this shift's table orders nobody paid for. */
@@ -384,9 +394,11 @@ export class ShiftsService {
   private async ordersOf(
     restaurantId: string,
     shift: { id: string; userId: string; openedAt: Date; closedAt: Date | null },
+    db?: Prisma.TransactionClient,
   ) {
+    const client = db ?? this.prisma.client;
     const to = shift.closedAt ?? new Date();
-    return this.prisma.client.order.findMany({
+    return client.order.findMany({
       where: {
         restaurantId,
         OR: [
@@ -407,8 +419,9 @@ export class ShiftsService {
   async money(
     restaurantId: string,
     shift: { id: string; userId: string; openedAt: Date; closedAt: Date | null },
+    db?: Prisma.TransactionClient,
   ): Promise<ShiftMoney> {
-    return this.summarize(await this.ordersOf(restaurantId, shift));
+    return this.summarize(await this.ordersOf(restaurantId, shift, db));
   }
 
   /** The money of one shift, from orders already loaded. Pure: no queries. */
@@ -462,16 +475,22 @@ export class ShiftsService {
   }
 
   /** The three reports of a shift, in print order: income, items, drawer. */
-  async reports(restaurantId: string, shiftId: string, role?: string): Promise<ShiftReport[]> {
+  async reports(
+    restaurantId: string,
+    shiftId: string,
+    role?: string,
+    db?: Prisma.TransactionClient,
+  ): Promise<ShiftReport[]> {
+    const client = db ?? this.prisma.client;
     const manager = role === undefined || role === 'OWNER' || role === 'MANAGER';
-    const shift = await this.prisma.client.shift.findFirst({
+    const shift = await client.shift.findFirst({
       where: { id: shiftId, restaurantId },
       include: { user: { select: { id: true, name: true, email: true } } },
     });
     if (!shift) throw errors.shiftNotFound();
-    const orders = await this.ordersOf(restaurantId, shift);
+    const orders = await this.ordersOf(restaurantId, shift, db);
     const counted = orders.filter((o) => o.status !== 'CANCELLED');
-    const money = await this.money(restaurantId, shift);
+    const money = await this.money(restaurantId, shift, db);
     const currency = this.currencyOf();
     const base = {
       shiftId: shift.id,
