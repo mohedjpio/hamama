@@ -8,6 +8,7 @@ import { NoEditPassword, PasswordPrompt, useEditPasswordSet } from '../../../../
 import { formatPrice } from '../../../../../lib/format';
 import { useI18n } from '../../../../../components/I18n';
 import { getDeviceId } from '../../../../../lib/device';
+import { waitForPrintReady } from '../../../../../lib/print-ready';
 import TablesBoard from './TablesBoard';
 import { OrderChat } from '../../../../../components/OrderChat';
 
@@ -498,22 +499,37 @@ export default function OrdersPage() {
   }, [autoPrint, draining, printing, pendingPrints]);
   useEffect(() => {
     if (!printing) return;
+    let cancelled = false;
     const done = () => setPrinting(null);
     window.addEventListener('afterprint', done);
     // A thermal roll has no fixed length, so the page is sized from the slip itself:
     // 80mm wide, exactly as tall as the rendered receipt plus the 2mm page margins.
+    // Measuring waits for the fonts (the height is the text's) and for the page's
+    // entrance animation to be neutralised, so a print pressed the instant the
+    // page loads is the same slip as one pressed a minute later.
     const pageStyle = document.createElement('style');
-    const root = document.querySelector('.receipt-root') as HTMLElement | null;
-    if (root) {
-      root.classList.add('receipt-measure');
-      const slipMm = root.getBoundingClientRect().height / (96 / 25.4);
-      root.classList.remove('receipt-measure');
-      pageStyle.textContent = `@page { size: 80mm ${Math.ceil(slipMm) + 4}mm; margin: 2mm; }`;
-      document.head.appendChild(pageStyle);
-    }
-    const kick = setTimeout(() => window.print(), 60);
+    let kick: ReturnType<typeof setTimeout> | undefined;
+    void (async () => {
+      const root = document.querySelector('.receipt-root') as HTMLElement | null;
+      await waitForPrintReady(root);
+      if (cancelled) return;
+      if (root) {
+        root.classList.add('receipt-measure');
+        const slipMm = root.getBoundingClientRect().height / (96 / 25.4);
+        root.classList.remove('receipt-measure');
+        pageStyle.textContent = `@page { size: 80mm ${Math.ceil(slipMm) + 4}mm; margin: 2mm; }`;
+        document.head.appendChild(pageStyle);
+      }
+      kick = setTimeout(() => window.print(), 60);
+    })();
     const guard = setTimeout(done, 30000);
-    return () => { window.removeEventListener('afterprint', done); clearTimeout(kick); clearTimeout(guard); pageStyle.remove(); };
+    return () => {
+      cancelled = true;
+      window.removeEventListener('afterprint', done);
+      if (kick) clearTimeout(kick);
+      clearTimeout(guard);
+      pageStyle.remove();
+    };
   }, [printing]);
   useEffect(() => { if (draining && !printing && pendingPrints.length === 0) setDraining(false); }, [draining, printing, pendingPrints]);
 

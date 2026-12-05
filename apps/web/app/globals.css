@@ -1651,4 +1651,19 @@ span.social-i { cursor: default; }
   /* The receipt's page size is set at print time from the slip's own height: "size: 80mm auto"
      is not valid CSS, so Chromium drops it and falls back to A4/Letter. Reports keep this default. */
   @page { margin: 2mm; }
+  /* The dashboard fades its content in (opacity + blur). A print taken during that
+     animation is faded, and Chromium rasterises any printed subtree that sits under a
+     filter, so the slip would come out as an image instead of text. Nothing on the way
+     to the sheet keeps an animation, a filter, a transform or a fade while printing. */
+  /* body::after is a full-screen grain texture at 50% with mix-blend-mode multiply.
+     It is a pseudo-element, so the rules below cannot reach it, and it prints over
+     the sheet: the check came out at half ink density. Decoration never prints. */
+  body::after, body::before, .dsplash { display: none !important; }
+  body:has(.receipt-root, .print-page, .shift-rep) *:has(.receipt-root, .print-page, .shift-rep),
+  .receipt-root, .print-page, .shift-rep {
+    animation: none !important;
+    filter: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
 }

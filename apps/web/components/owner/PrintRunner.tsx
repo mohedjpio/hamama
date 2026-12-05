@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { apiFetch } from '../../lib/api';
+import { waitForPrintReady } from '../../lib/print-ready';
 
 type Line =
   | { k: 'title'; a: string } | { k: 'center'; a: string } | { k: 'rule' }
@@ -64,12 +65,16 @@ export default function PrintRunner() {
     };
     const after = () => void done(true);
     window.addEventListener('afterprint', after);
-    const kick = setTimeout(() => {
+    // Fonts and the page's entrance animation: printing before they settle gives a
+    // page that is measured too short and rasterised under the blur filter.
+    void (async () => {
+      await waitForPrintReady();
+      if (cancelled) return;
       try { window.print(); } catch (e) { void done(false, String((e as Error).message)); }
-    }, 120);
+    })();
     // A dialog the cashier never closes must not hold the check forever: after 90s the lease is released.
     const guard = setTimeout(() => void done(true), 90_000);
-    return () => { clearTimeout(kick); clearTimeout(guard); window.removeEventListener('afterprint', after); };
+    return () => { cancelled = true; clearTimeout(guard); window.removeEventListener('afterprint', after); };
   }, [job, restaurantId]);
 
   if (!job) return null;
