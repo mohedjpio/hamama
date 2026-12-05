@@ -6,6 +6,7 @@ import { AdminPrismaService } from '../prisma/admin-prisma.service';
 import { errors } from '../common/errors';
 import { owesNothingWhere } from '../orders/table-settlement';
 import { CloseShiftDto, OpenShiftDto } from './dto/shifts.dto';
+import { DEFAULT_CURRENCY } from '../common/currency';
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const digits = (v: string) => v.replace(/[^0-9]/g, '');
@@ -411,8 +412,14 @@ export class ShiftsService {
     });
   }
 
-  private currencyOf(): string {
-    return 'EGP';
+  /**
+   * The restaurant's own currency, read once per report. Every money figure a
+   * shift hands back is in it: the income, the items and the drawer.
+   */
+  private async currencyOf(restaurantId: string, db?: Prisma.TransactionClient): Promise<string> {
+    const client = db ?? this.prisma.client;
+    const row = await client.restaurant.findUnique({ where: { id: restaurantId }, select: { currency: true } });
+    return row?.currency ?? DEFAULT_CURRENCY;
   }
 
   /** Money that belongs to a shift: what it took in, split by method and by order type. */
@@ -491,7 +498,7 @@ export class ShiftsService {
     const orders = await this.ordersOf(restaurantId, shift, db);
     const counted = orders.filter((o) => o.status !== 'CANCELLED');
     const money = await this.money(restaurantId, shift, db);
-    const currency = this.currencyOf();
+    const currency = await this.currencyOf(restaurantId, db);
     const base = {
       shiftId: shift.id,
       cashierName: shift.user?.name ?? null,

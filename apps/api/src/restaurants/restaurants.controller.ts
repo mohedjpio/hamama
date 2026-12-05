@@ -2,7 +2,7 @@ import { Body, Controller, Get, Param, Patch, Post, UseGuards } from '@nestjs/co
 import { RestaurantRole } from '@prisma/client';
 import { RestaurantsService } from './restaurants.service';
 import { CreateRestaurantDto, UpdateAutoPrintDto, UpdateRestaurantDto, UpdateSettingsDto } from './dto/restaurant.dto';
-import { CurrentUser, AuthUser, RestaurantRoles } from '../common/decorators';
+import { CurrentUser, AuthUser, CurrentMembership, MembershipInfo, RestaurantRoles } from '../common/decorators';
 import { RestaurantGuard } from '../common/guards/restaurant.guard';
 import { ParseUUIDPipe } from '@nestjs/common';
 
@@ -53,7 +53,8 @@ export class RestaurantsController {
   update(
     @Param('restaurantId', ParseUUIDPipe) restaurantId: string,
     @Body() dto: UpdateRestaurantDto,
+    @CurrentMembership() membership: MembershipInfo,
   ) {
-    return this.restaurants.update(restaurantId, dto);
+    return this.restaurants.update(restaurantId, dto, membership.role);
   }
 }

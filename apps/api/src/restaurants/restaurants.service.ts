@@ -125,7 +125,11 @@ export class RestaurantsService {
     return { autoPrint };
   }
 
-  async update(restaurantId: string, dto: UpdateRestaurantDto) {
+  async update(restaurantId: string, dto: UpdateRestaurantDto, role: RestaurantRole) {
+    // The currency is the owner's to set. A manager runs the floor, not the
+    // shop's money: every report, receipt and screen reads this value, so it is
+    // one step above the profile fields that live on this same route.
+    if (dto.currency !== undefined && role !== RestaurantRole.OWNER) throw errors.forbiddenRole();
     const existing = await this.getById(restaurantId);
     const updated = await this.prisma.client.restaurant.update({
       where: { id: restaurantId },

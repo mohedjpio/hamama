@@ -1,5 +1,6 @@
 import { Type } from 'class-transformer';
 import { IsBoolean, IsIn, IsInt, IsOptional, IsString, IsTimeZone, Matches, Max, MaxLength, Min, MinLength, Validate, ValidatorConstraint, ValidatorConstraintInterface } from 'class-validator';
+import { SUPPORTED_CURRENCIES } from '../../common/currency';
 import { isValidOpeningHours } from '../../common/opening-hours';
 import type { OpeningHours } from '../../common/opening-hours';
 
@@ -52,8 +53,7 @@ export class CreateRestaurantDto {
   slug?: string;
 
   @IsOptional()
-  @IsString()
-  @Matches(/^[A-Z]{3}$/)
+  @IsIn(SUPPORTED_CURRENCIES as unknown as string[])
   currency?: string;
 
   @IsOptional()
@@ -105,8 +105,7 @@ export class UpdateRestaurantDto {
   descriptionFr?: string;
 
   @IsOptional()
-  @IsString()
-  @Matches(/^[A-Z]{3}$/)
+  @IsIn(SUPPORTED_CURRENCIES as unknown as string[])
   currency?: string;
 
   @IsOptional()
