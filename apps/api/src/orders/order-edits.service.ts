@@ -8,6 +8,7 @@ import { OrderEventsService } from './order-events.service';
 import { ApplyDiscountDto, EditOrderDto } from './dto/orders.dto';
 import { discountAmountFor, orderTotal } from './order-pricing';
 import { OrdersService } from './orders.service';
+import { OrderReadService } from './orders-read.service';
 
 /**
  * Changing an order after it exists: editing it in place, putting a discount on
@@ -21,6 +22,7 @@ export class OrderEditsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly orders: OrdersService,
+    private readonly reads: OrderReadService,
     private readonly pricing: MenuPricingService,
     private readonly events: OrderEventsService,
   ) {}
@@ -38,7 +40,7 @@ export class OrderEditsService {
    * owner can swap its courier (the cashier lock that already exists).
    */
   async editOrder(restaurantId: string, orderId: string, dto: EditOrderDto, actorUserId: string, actorRole?: string) {
-    const order = await this.orders.get(restaurantId, orderId);
+    const order = await this.reads.get(restaurantId, orderId);
     await this.orders.assertEditPassword(restaurantId, actorRole, dto.editPassword);
     // A pure collection correction is not an edit of the order: the food is gone,
     // but how the money came in can still be wrong while the shift is open. Every
@@ -178,7 +180,7 @@ export class OrderEditsService {
       changes.push({ field: 'courier', from: order.courierName ?? '', to: courierChange.courierName ?? '' });
     }
 
-    if (changes.length === 0) return (await this.orders.decorate(restaurantId, [order], actorRole, actorUserId))[0];
+    if (changes.length === 0) return (await this.reads.decorate(restaurantId, [order], actorRole, actorUserId))[0];
 
     // Money is settled once paid or collected: items, delivery and payment method are locked then.
     const touchesMoney = itemsChanged || typeChanged || changes.some((c) => c.field === 'delivery' || c.field === 'paymentMethod');
@@ -229,7 +231,7 @@ export class OrderEditsService {
     this.prisma.afterCommit(() => this.events.publishStatus({
       restaurantId, orderId: order.id, orderNumber: order.orderNumber, status: order.status, type: nextType,
     }));
-    return (await this.orders.decorate(restaurantId, [await this.orders.get(restaurantId, order.id)], actorRole, actorUserId))[0];
+    return (await this.reads.decorate(restaurantId, [await this.reads.get(restaurantId, order.id)], actorRole, actorUserId))[0];
   }
 
   /**
@@ -251,7 +253,7 @@ export class OrderEditsService {
     actorUserId: string,
     actorRole?: string,
   ) {
-    const order = await this.orders.get(restaurantId, orderId);
+    const order = await this.reads.get(restaurantId, orderId);
     // The discount asks everyone for the password, the owner included.
     await this.orders.assertDiscountPassword(restaurantId, dto.editPassword);
     // The money first: a collected order is the sharper reason, whether or not its
@@ -320,7 +322,7 @@ export class OrderEditsService {
     this.prisma.afterCommit(() => this.events.publishStatus({
       restaurantId, orderId: order.id, orderNumber: order.orderNumber, status: order.status, type: order.type,
     }));
-    return (await this.orders.decorate(restaurantId, [await this.orders.get(restaurantId, order.id)], actorRole, actorUserId))[0];
+    return (await this.reads.decorate(restaurantId, [await this.reads.get(restaurantId, order.id)], actorRole, actorUserId))[0];
   }
 
   /**
@@ -336,14 +338,14 @@ export class OrderEditsService {
     actorRole?: string,
     editPassword?: string,
   ) {
-    const order = await this.orders.get(restaurantId, orderId);
+    const order = await this.reads.get(restaurantId, orderId);
     // Same tightening as applying one: everyone types the password, the owner too.
     await this.orders.assertDiscountPassword(restaurantId, editPassword);
     if (order.collectedAt) throw errors.orderAlreadyCollected();
     if (order.status === 'COMPLETED' || order.status === 'CANCELLED') throw errors.orderNotEditable();
     // Nothing to take off: say nothing changed rather than write an empty edit.
     if (!order.discountKind && !new Prisma.Decimal(order.discountAmount).gt(0)) {
-      return (await this.orders.decorate(restaurantId, [order], actorRole, actorUserId))[0];
+      return (await this.reads.decorate(restaurantId, [order], actorRole, actorUserId))[0];
     }
 
     const total = orderTotal({ subtotal: order.subtotal, deliveryFee: order.deliveryFee });
@@ -375,6 +377,6 @@ export class OrderEditsService {
     this.prisma.afterCommit(() => this.events.publishStatus({
       restaurantId, orderId: order.id, orderNumber: order.orderNumber, status: order.status, type: order.type,
     }));
-    return (await this.orders.decorate(restaurantId, [await this.orders.get(restaurantId, order.id)], actorRole, actorUserId))[0];
+    return (await this.reads.decorate(restaurantId, [await this.reads.get(restaurantId, order.id)], actorRole, actorUserId))[0];
   }
 }

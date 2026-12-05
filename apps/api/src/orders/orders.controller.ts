@@ -5,7 +5,9 @@ import { IsString, Length } from 'class-validator';
 import { Observable } from 'rxjs';
 import { OrderStatus, RestaurantRole } from '@prisma/client';
 import { errors } from '../common/errors';
-import { KITCHEN_TARGETS, kitchenStatusEvent } from './orders.service';
+import { kitchenStatusEvent } from './orders.service';
+import { KITCHEN_TARGETS } from './order-status-rules';
+import { OrderReadService } from './orders-read.service';
 import { OrdersService } from './orders.service';
 import { OrderCouriersService } from './order-couriers.service';
 import { OrderEditsService } from './order-edits.service';
@@ -29,6 +31,7 @@ import { MAX_AVATAR_BYTES, STORAGE_DRIVER, StorageDriver, sniffImageMime } from 
 export class OrdersController {
   constructor(
     private readonly orders: OrdersService,
+    private readonly reads: OrderReadService,
     private readonly edits: OrderEditsService,
     private readonly orderEvents: OrderEventsService,
     private readonly chatService: OrderChatService,
@@ -75,14 +78,14 @@ export class OrdersController {
   async createCounter(@CurrentMembership() m: MembershipInfo, @Body() dto: CreateCounterOrderDto) {
     const order = await this.publicOrders.createCounter(m.restaurantId, m.userId, dto);
     // The creator sees the customer's phone on the order they keyed in.
-    return (await this.orders.decorate(m.restaurantId, [order], m.role, m.userId))[0];
+    return (await this.reads.decorate(m.restaurantId, [order], m.role, m.userId))[0];
   }
 
   @Get()
   @RestaurantRoles(RestaurantRole.KITCHEN)
   list(@CurrentMembership() m: MembershipInfo, @Query() q: ListOrdersQueryDto) {
-    if (m.role === RestaurantRole.KITCHEN) return this.orders.listForKitchen(m.restaurantId, q.status, q.limit);
-    return this.orders.list(m.restaurantId, q.status, q.limit, m.role, m.userId, {
+    if (m.role === RestaurantRole.KITCHEN) return this.reads.listForKitchen(m.restaurantId, q.status, q.limit);
+    return this.reads.list(m.restaurantId, q.status, q.limit, m.role, m.userId, {
       scope: q.scope, type: q.type, method: q.method,
     });
   }
@@ -130,8 +133,8 @@ export class OrdersController {
   @Get(':orderId')
   @RestaurantRoles(RestaurantRole.KITCHEN)
   get(@CurrentMembership() m: MembershipInfo, @Param('orderId', ParseUUIDPipe) orderId: string) {
-    if (m.role === RestaurantRole.KITCHEN) return this.orders.getForKitchen(m.restaurantId, orderId);
-    return this.orders.getForStaff(m.restaurantId, orderId, m.role, m.userId);
+    if (m.role === RestaurantRole.KITCHEN) return this.reads.getForKitchen(m.restaurantId, orderId);
+    return this.reads.getForStaff(m.restaurantId, orderId, m.role, m.userId);
   }
 
   /**
@@ -146,7 +149,7 @@ export class OrdersController {
     @Body() dto: CollectOrderDto,
   ) {
     const updated = await this.orders.collect(m.restaurantId, orderId, m.userId, dto.collectedMethod, dto.deviceId);
-    if (m.role === RestaurantRole.CASHIER) return (await this.orders.decorate(m.restaurantId, [updated], m.role, m.userId))[0];
+    if (m.role === RestaurantRole.CASHIER) return (await this.reads.decorate(m.restaurantId, [updated], m.role, m.userId))[0];
     return updated;
   }
 
@@ -161,7 +164,7 @@ export class OrdersController {
     if (m.role === RestaurantRole.KITCHEN && !KITCHEN_TARGETS.includes(dto.status)) throw errors.forbiddenRole();
     const updated = await this.orders.updateStatus(m.restaurantId, orderId, dto.status, m.userId, dto.collectedMethod ?? null, m.role, dto.editPassword);
     // A cashier gets the phone only on active orders, in this response too.
-    if (m.role === RestaurantRole.CASHIER) return (await this.orders.decorate(m.restaurantId, [updated], m.role, m.userId))[0];
+    if (m.role === RestaurantRole.CASHIER) return (await this.reads.decorate(m.restaurantId, [updated], m.role, m.userId))[0];
     return updated;
   }
 

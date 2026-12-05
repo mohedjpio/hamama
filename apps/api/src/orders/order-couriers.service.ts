@@ -3,7 +3,8 @@ import { CollectedMethod, OrderStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AdminPrismaService } from '../prisma/admin-prisma.service';
 import { errors } from '../common/errors';
-import { COURIER_ACTIVE, OrdersService } from './orders.service';
+import { OrdersService } from './orders.service';
+import { COURIER_ACTIVE } from './order-status-rules';
 
 /**
  * The courier's own two moves. He never cancels and never touches an order

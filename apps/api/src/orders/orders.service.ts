@@ -4,13 +4,13 @@ import { CollectedMethod, OrderStatus, Prisma } from '@prisma/client';
 import { ORDER_NOTIFIER } from '../notifications/notifications.module';
 import { OrderNotifier } from '../notifications/order-notifier';
 import { PrismaService } from '../prisma/prisma.service';
-import { AdminPrismaService } from '../prisma/admin-prisma.service';
 import { errors } from '../common/errors';
 import { owesNothingWhere } from './table-settlement';
 import { OrderEventsService } from './order-events.service';
-import { PublicOrdersService, normalizePhone } from './public-orders.service';
 import { PrintingService } from '../printing/printing.service';
 import { SubscriptionsService } from '../billing/subscriptions.service';
+import { COURIER_ACTIVE, KITCHEN_EXIT_STATUSES, KITCHEN_STATUSES } from './order-status-rules';
+import { OrderReadService } from './orders-read.service';
 
 /** Forward-only flow; cancel is allowed until the order is done. */
 const TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
@@ -23,16 +23,6 @@ const TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
   COMPLETED: [],
   CANCELLED: [],
 };
-
-/** What the kitchen screen works on, and the only statuses a kitchen account may set. */
-export const KITCHEN_STATUSES: OrderStatus[] = ['CONFIRMED', 'PREPARING', 'READY'];
-export const KITCHEN_TARGETS: OrderStatus[] = ['PREPARING', 'READY'];
-
-/** The courier sees the customer's phone only while he is working the order. */
-export const COURIER_ACTIVE: OrderStatus[] = ['READY', 'OUT_FOR_DELIVERY'];
-
-/** Statuses an order can leave the kitchen screen for. */
-const KITCHEN_EXIT_STATUSES: string[] = ['OUT_FOR_DELIVERY', 'COMPLETED', 'CANCELLED'];
 
 /**
  * What the kitchen stream may carry for a status event. In-scope statuses
@@ -52,22 +42,6 @@ export function kitchenStatusEvent<E extends { restaurantId: string; orderId: st
 }
 
 /** PII-free view for the kitchen: no customer name/phone/address and no money. */
-function kitchenView(o: {
-  id: string; orderNumber: number; status: OrderStatus; type: string; customerNotes: string | null; createdAt: Date;
-  items: { id: string; productName: string; variantName: string | null; quantity: number; modifiers: unknown }[];
-  editLogs?: { at: Date }[];
-}) {
-  return {
-    id: o.id, orderNumber: o.orderNumber, status: o.status, type: o.type,
-    notes: o.customerNotes, createdAt: o.createdAt,
-    // When staff last changed the order, so the kitchen can see the ticket is not the one it started on.
-    editedAt: o.editLogs && o.editLogs.length ? o.editLogs[o.editLogs.length - 1].at : null,
-    items: o.items.map((i) => ({ id: i.id, name: i.productName, variant: i.variantName, quantity: i.quantity,
-      // option names only: prices are not the kitchen's business
-      modifiers: Array.isArray(i.modifiers) ? (i.modifiers as { group?: string; option?: string }[]).map((m) => ({ group: m.group, option: m.option })) : [],
-    })),
-  };
-}
 
 @Injectable()
 export class OrdersService {
@@ -78,131 +52,9 @@ export class OrdersService {
     @Inject(ORDER_NOTIFIER) private readonly notifier: OrderNotifier,
     private readonly events: OrderEventsService,
     private readonly subscriptions: SubscriptionsService,
-    private readonly adminDb: AdminPrismaService,
-    private readonly publicOrders: PublicOrdersService,
     private readonly printing: PrintingService,
+    private readonly reads: OrderReadService,
   ) {}
-
-  async list(
-    restaurantId: string,
-    status: OrderStatus | undefined,
-    limit = 50,
-    role?: string,
-    userId?: string,
-    filters: { scope?: 'live' | 'history'; type?: 'DELIVERY' | 'PICKUP'; method?: 'CASH' | 'CARD' | 'INSTAPAY' | 'EWALLET' | 'ONLINE' } = {},
-  ) {
-    const history = filters.scope === 'history';
-    const where: Record<string, unknown> = {
-      restaurantId,
-      ...(status ? { status } : history ? { status: { in: ['COMPLETED', 'CANCELLED'] } } : {}),
-      ...(filters.type ? { type: filters.type } : {}),
-    };
-    // ONLINE is a payment, not a collection method: it filters on how the order was paid.
-    if (filters.method === 'ONLINE') where.paymentMethod = 'ONLINE';
-    else if (filters.method) where.collectedMethod = filters.method;
-    // A cashier works the queue of the shift he has open. With no open shift his
-    // board is empty: orders that arrived while the till was shut wait for the
-    // next shift instead of appearing in front of him.
-    if (role === 'CASHIER') {
-      const mine = await this.prisma.client.shift.findFirst({
-        where: { restaurantId, userId, status: 'OPEN' }, select: { id: true },
-      });
-      if (!mine) return [];
-      // Counter and delivery orders belong to the shift that rang them. A table
-      // order does not: the guest is in the room, so it shows on every open till
-      // of the restaurant whichever shift adopted it, and the cashier who takes
-      // the cash has it moved to his own drawer (see collect()).
-      where.OR = [
-        { shiftId: mine.id },
-        { type: 'DINE_IN', shift: { status: 'OPEN' } },
-        // A table order whose shift has closed but whose money is still owed
-        // stays on every open till: the party is in the room and the debt is real.
-        { type: 'DINE_IN', status: { not: 'CANCELLED' }, NOT: owesNothingWhere },
-      ];
-    }
-    const rows = await this.prisma.client.order.findMany({
-      where,
-      orderBy: history ? [{ createdAt: 'desc' }] : [{ status: 'asc' }, { createdAt: 'desc' }],
-      take: limit,
-      include: { items: true, editLogs: { orderBy: { at: 'asc' }, include: { actor: { select: { name: true } } } } },
-    });
-    return this.decorate(restaurantId, rows, role, userId);
-  }
-
-  /**
-   * Staff view of orders. `delayed` / `readyAt`: an order that has sat READY or
-   * OUT_FOR_DELIVERY longer than the restaurant's delay limit (same limit the courier
-   * report uses). A cashier sees the customer's phone only while the order is active
-   * (READY / OUT_FOR_DELIVERY), like the courier.
-   */
-  async decorate<T extends { id: string; status: OrderStatus; customerPhone: string; createdByUserId?: string | null }>(
-    restaurantId: string, rows: T[], role?: string, userId?: string,
-  ) {
-    const active = rows.filter((o) => COURIER_ACTIVE.includes(o.status));
-    const ready = new Map<string, Date>();
-    let limit = 45;
-    if (active.length) {
-      const [restaurant, logs] = await Promise.all([
-        this.prisma.client.restaurant.findUnique({ where: { id: restaurantId }, select: { courierDelayMinutes: true } }),
-        this.prisma.client.orderStatusLog.findMany({
-          where: { orderId: { in: active.map((o) => o.id) }, status: 'READY' },
-          select: { orderId: true, at: true }, orderBy: { at: 'asc' },
-        }),
-      ]);
-      limit = restaurant?.courierDelayMinutes ?? 45;
-      for (const l of logs) if (!ready.has(l.orderId)) ready.set(l.orderId, l.at);
-    }
-    const now = Date.now();
-    return rows.map((o) => {
-      const at = ready.get(o.id) ?? null;
-      const delayed = at ? now - at.getTime() > limit * 60000 : false;
-      // A cashier is not shown a phone number the order itself hides: the edit trail hides it too.
-      const hidePhone = role === 'CASHIER' && !COURIER_ACTIVE.includes(o.status) && !(userId && o.createdByUserId === userId);
-      const logs = (o as { editLogs?: { changes: unknown }[] }).editLogs;
-      const editLogs = logs && hidePhone
-        ? logs.map((l) => ({ ...l, changes: (Array.isArray(l.changes) ? l.changes as { field: string }[] : []).map((c) => (c.field === 'customerPhone' ? { ...c, from: '••••', to: '••••' } : c)) }))
-        : logs;
-      return {
-        ...o,
-        ...(editLogs ? { editLogs } : {}),
-        readyAt: at,
-        delayed,
-        ...(role === 'CASHIER' && !COURIER_ACTIVE.includes(o.status) && !(userId && o.createdByUserId === userId) ? { customerPhone: null as string | null } : {}),
-      };
-    });
-  }
-
-  async getForStaff(restaurantId: string, orderId: string, role?: string, userId?: string) {
-    const o = await this.get(restaurantId, orderId);
-    const [d] = await this.decorate(restaurantId, [o], role, userId);
-    return d;
-  }
-
-  async listForKitchen(restaurantId: string, status: OrderStatus | undefined, limit = 50) {
-    if (status && !KITCHEN_STATUSES.includes(status)) throw errors.forbiddenRole();
-    const rows = await this.prisma.client.order.findMany({
-      where: { restaurantId, status: status ?? { in: KITCHEN_STATUSES } },
-      orderBy: { createdAt: 'asc' },
-      take: limit,
-      include: { items: true, editLogs: { orderBy: { at: 'desc' }, take: 1, select: { at: true } } },
-    });
-    return rows.map(kitchenView);
-  }
-
-  async getForKitchen(restaurantId: string, orderId: string) {
-    const order = await this.get(restaurantId, orderId);
-    if (!KITCHEN_STATUSES.includes(order.status)) throw errors.forbiddenRole();
-    return kitchenView(order);
-  }
-
-  async get(restaurantId: string, orderId: string) {
-    const order = await this.prisma.client.order.findFirst({
-      where: { id: orderId, restaurantId },
-      include: { items: true, statusLogs: { orderBy: { at: 'asc' } }, editLogs: { orderBy: { at: 'asc' }, include: { actor: { select: { name: true } } } } },
-    });
-    if (!order) throw errors.orderNotFound();
-    return order;
-  }
 
   /**
    * The restaurant-wide order edit password. A cashier or a manager must type it
@@ -265,7 +117,7 @@ export class OrdersService {
     collectedMethod: CollectedMethod,
     deviceId?: string,
   ) {
-    const order = await this.get(restaurantId, orderId);
+    const order = await this.reads.get(restaurantId, orderId);
     // A table order can be settled on any till that is open now, even when the
     // shift that rang it has since closed: the party is still in the room and the
     // money is still owed. The cash goes into the drawer that takes it. Counter
@@ -346,7 +198,7 @@ export class OrdersService {
     actorRole?: string,
     editPassword?: string,
   ) {
-    const order = await this.get(restaurantId, orderId);
+    const order = await this.reads.get(restaurantId, orderId);
     // Nothing moves on a closed till: no confirming, no delivering. The order
     // waits for the next shift to open and is worked then.
     await this.assertShiftOpenFor(order);
@@ -415,7 +267,7 @@ export class OrdersService {
   /** Attach or update the courier on an order. Phone is stored digits-only. */
   /** Assigns (or, with null, unassigns) a courier on an open DELIVERY order. */
   async assignCourier(restaurantId: string, orderId: string, courierUserId: string | null, actorRole?: string, editPassword?: string) {
-    const order = await this.get(restaurantId, orderId);
+    const order = await this.reads.get(restaurantId, orderId);
     // Changing the courier is an edit: same password rule as editing and cancelling.
     await this.assertEditPassword(restaurantId, actorRole, editPassword);
     if (actorRole === 'CASHIER' && order.status === 'OUT_FOR_DELIVERY') throw errors.courierLocked();
