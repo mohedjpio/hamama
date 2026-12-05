@@ -23,7 +23,7 @@ export interface OrderStatusEvent {
  * In-process pub/sub for order notifications. The dashboard orders page
  * subscribes over SSE; PublicOrdersService publishes after an order commits.
  * Single-instance only: with multiple API replicas behind a load balancer
- * this needs a shared broker (e.g. Redis pub/sub) - noted in PROGRESS.md.
+ * this needs a shared broker (e.g. Redis pub/sub).
  */
 @Injectable()
 export class OrderEventsService {

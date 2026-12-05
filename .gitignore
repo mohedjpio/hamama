@@ -6,3 +6,6 @@ dist/
 coverage/
 pgdata/
 .embedded-postgres/
+uploads/
+apps/api/uploads/
+test-results/

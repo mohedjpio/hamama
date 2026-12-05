@@ -5,7 +5,7 @@ import { extensionFor, MAX_UPLOAD_BYTES, StorageDriver, StoredFile } from './sto
 /**
  * Production driver. Credentials come only from env; if they are absent the
  * module wires the local driver instead and this class is never constructed.
- * NOT live-tested in the build sandbox (no credentials) - see PROGRESS.md.
+ * NOT live-tested in the build sandbox (no credentials).
  */
 export class CloudinaryDriver implements StorageDriver {
   readonly name = 'cloudinary';

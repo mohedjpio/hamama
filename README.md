@@ -8,7 +8,11 @@ QR codes. Customers view menus with no login or app.
 
 - `apps/api` - NestJS backend (REST API, auth, tenant isolation, billing hooks)
 - `apps/web` - Next.js frontend (public site, owner dashboard, super admin)
-- `docs are at repo root` - see PROJECT_MAP.md first
+- `scripts` - ops scripts: database, backup, restore, deploy, smoke
+- `docs` - project docs; `docs/README.md` says what each one is
+
+Start with `ARCHITECTURE.md`: what each folder is, what runs where, how a
+request flows from the till to the database, and where the money rules live.
 
 ## Quick start
 
@@ -22,7 +26,7 @@ npm run dev:web         # Next.js on :3000
 npm test                # api e2e tests (real Postgres + real Redis)
 ```
 
-Status of each phase: see PROGRESS.md. Working agreements: TASKS.md,
-DECISIONS.md, SECURITY.md. Production: DEPLOYMENT.md (env, migrations,
-monitoring endpoints /health + /health/ready, backups). All performance
-budgets measured: PERFORMANCE.md.
+Decisions and why: `docs/DECISIONS.md`. Tenant isolation and the threat model:
+`docs/SECURITY.md`. Production: `docs/DEPLOYMENT.md` (env, migrations,
+monitoring endpoints /health + /health/ready, backups). Performance budgets and
+the measurements behind them: `docs/PERFORMANCE.md`.
