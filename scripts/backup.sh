@@ -16,7 +16,15 @@ fail() { printf '[backup %s] FAILED: %s\n' "$(date -u +%H:%M:%SZ)" "$*" >&2; exi
 : "${AWS_ACCESS_KEY_ID:?AWS_ACCESS_KEY_ID is required (R2 access key id)}"
 : "${AWS_SECRET_ACCESS_KEY:?AWS_SECRET_ACCESS_KEY is required (R2 secret access key)}"
 command -v pg_dump >/dev/null || fail 'pg_dump not found (install postgresql-client)'
+command -v psql >/dev/null || fail 'psql not found (install postgresql-client)'
 command -v aws >/dev/null || fail 'aws CLI not found (it talks to the R2 S3 API)'
+
+# pg_dump refuses a server newer than itself, and that refusal must land here
+# with a clear message rather than halfway through an unattended run.
+CLIENT_MAJOR="$(pg_dump --version | sed -E 's/[^0-9]*([0-9]+)[.].*/\1/')"
+SERVER_MAJOR="$(psql "$DATABASE_URL" -tAc "select current_setting('server_version_num')::int / 10000" 2>/dev/null || true)"
+[ -n "$SERVER_MAJOR" ] || fail 'cannot read the server version from DATABASE_URL'
+[ "$CLIENT_MAJOR" -ge "$SERVER_MAJOR" ] || fail "pg_dump is version $CLIENT_MAJOR but the server is $SERVER_MAJOR: install postgresql-client-$SERVER_MAJOR (a newer client dumps older servers fine, never the reverse)"
 
 BACKUP_DIR="${BACKUP_DIR:-/var/backups/menusaas}"
 RETENTION_DAYS="${BACKUP_RETENTION_DAYS:-14}"
