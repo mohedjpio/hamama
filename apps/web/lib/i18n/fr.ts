@@ -10,6 +10,15 @@ export default {
     create: 'Créer', search: 'Rechercher', name: 'Nom', status: 'Statut', delete: 'Supprimer',
     close: 'Fermer', back: 'Retour', yes: 'Oui', no: 'Non',
   },
+  currency: {
+    title: 'Analyse par devise',
+    lead: "Une ligne par devise ayant des commandes enregistrées. Chaque montant est dans la devise de la commande.",
+    separate: "Ce sont des devises distinctes. Elles sont affichées côte à côte et jamais additionnées en un seul total.",
+    orders: 'Commandes', avg: 'Panier moyen', range: 'Période',
+    byMethod: 'Par moyen de paiement', byType: 'Par type de commande', none: 'Aucun pour le moment',
+    empty: 'Aucune commande sur cette période.', failed: "Impossible de charger l'analyse par devise.",
+    period: { today: "Aujourd'hui", week: 'Cette semaine', month: 'Ce mois-ci' },
+  },
   shift: {
     channels: 'Par canal',
     title: 'Service',

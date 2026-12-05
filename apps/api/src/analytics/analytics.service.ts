@@ -13,6 +13,21 @@ export const ORDERS_STATS_KEY = (restaurantId: string, days: number) => `analyti
 export const ORDERS_STATS_TTL_MS = Number(process.env.ORDERS_STATS_CACHE_TTL_MS ?? 45_000);
 
 /** Money that came in on one local day, split by how it was collected. */
+export interface CurrencyLine {
+  currency: string;
+  sales: number;
+  orders: number;
+  avgOrderValue: number;
+  byMethod: { method: string; count: number; amount: number }[];
+  byType: { type: string; count: number; amount: number }[];
+}
+
+export interface CurrenciesBreakdown {
+  period: { kind: string; from: string; to: string };
+  /** One line per currency. There is deliberately no combined total. */
+  currencies: CurrencyLine[];
+}
+
 export interface CollectedReport {
   date: string;
   timezone: string;
@@ -514,6 +529,91 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
    * them in JavaScript, which cost ~1s at 16k orders and returned 500s under
    * concurrent owners. The response shape is unchanged.
    */
+  /**
+   * The dashboard's currency analysis: one line per currency that has orders on
+   * record, and never a combined figure. Two currencies are two kinds of money;
+   * adding them produces a number that means nothing, so the lines stay apart
+   * and each carries its own label, taken from the currency stored on the
+   * orders themselves rather than from the restaurant's current setting.
+   *
+   * The window is the restaurant's own calendar: today, this week (from Monday)
+   * or this month, or an explicit from/to range.
+   */
+  async currenciesBreakdown(
+    restaurantId: string,
+    period: 'today' | 'week' | 'month' = 'today',
+    from?: string,
+    to?: string,
+  ): Promise<CurrenciesBreakdown> {
+    const restaurant = await this.adminDb.restaurant.findUnique({
+      where: { id: restaurantId },
+      select: { timezone: true },
+    });
+    const tz = restaurant?.timezone ?? 'Africa/Cairo';
+    const range = this.periodRange(period, from, to, tz);
+    const [window] = await this.adminDb.$queryRaw<{ start: Date; end: Date }[]>`
+      SELECT (${range.from}::date::timestamp AT TIME ZONE ${tz}) AS "start",
+             ((${range.to}::date + 1)::timestamp AT TIME ZONE ${tz}) AS "end"`;
+
+    const rows = await this.prisma.client.order.findMany({
+      where: {
+        restaurantId,
+        createdAt: { gte: window.start, lt: window.end },
+        // A cancelled order took no money and is in no total.
+        status: { not: 'CANCELLED' },
+      },
+      select: { currency: true, total: true, type: true, paymentMethod: true, paymentStatus: true, collectedMethod: true },
+    });
+
+    const byCurrency = new Map<string, CurrencyLine>();
+    for (const o of rows) {
+      const line = byCurrency.get(o.currency) ?? {
+        currency: o.currency, sales: 0, orders: 0, avgOrderValue: 0, byMethod: [], byType: [],
+      };
+      const amount = Number(o.total);
+      line.sales = round2(line.sales + amount);
+      line.orders += 1;
+      // How the money came in: a till method when it was collected at the till,
+      // ONLINE when it was paid online. An order nobody has paid yet is counted
+      // in sales and in its type, but in no method.
+      const method = o.paymentMethod === 'ONLINE'
+        ? (o.paymentStatus === 'PAID' ? 'ONLINE' : null)
+        : o.collectedMethod;
+      if (method) bump(line.byMethod, 'method', method, amount);
+      bump(line.byType, 'type', o.type, amount);
+      byCurrency.set(o.currency, line);
+    }
+
+    const currencies = [...byCurrency.values()]
+      .map((l) => ({
+        ...l,
+        avgOrderValue: l.orders > 0 ? round2(l.sales / l.orders) : 0,
+        byMethod: l.byMethod.sort((a, b) => b.amount - a.amount),
+        byType: l.byType.sort((a, b) => b.amount - a.amount),
+      }))
+      .sort((a, b) => b.sales - a.sales);
+
+    return { period: { kind: period, from: range.from, to: range.to }, currencies };
+  }
+
+  /** The calendar range for a period, in the restaurant's own timezone. */
+  private periodRange(period: 'today' | 'week' | 'month', from: string | undefined, to: string | undefined, tz: string) {
+    if (from && to) return { from, to };
+    const today = new Intl.DateTimeFormat('en-CA', {
+      timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit',
+    }).format(new Date()); // YYYY-MM-DD in the restaurant's zone
+    const d = new Date(`${today}T00:00:00Z`);
+    if (period === 'week') {
+      // Monday-based, the same week boundary the database uses.
+      const shift = (d.getUTCDay() + 6) % 7;
+      d.setUTCDate(d.getUTCDate() - shift);
+    } else if (period === 'month') {
+      d.setUTCDate(1);
+    }
+    const start = d.toISOString().slice(0, 10);
+    return { from: start, to: today };
+  }
+
   private async computeOrdersStats(restaurantId: string, days: number): Promise<OrdersStats> {
     const since = new Date(Date.now() - days * 24 * 3600 * 1000);
     const db = this.prisma.client;
@@ -661,4 +761,15 @@ function topN(ids: string[], n = 10): TopEntry[] {
     .map(([id, views]) => ({ id, views }))
     .sort((a, b) => b.views - a.views)
     .slice(0, n);
+}
+
+/** Adds one order into a { method | type, count, amount } row. */
+function bump<K extends string>(rows: { [P in K]: string }[] & any[], key: K, value: string, amount: number) {
+  const found = rows.find((r) => r[key] === value) as any;
+  if (found) {
+    found.count += 1;
+    found.amount = round2(found.amount + amount);
+    return;
+  }
+  rows.push({ [key]: value, count: 1, amount: round2(amount) } as any);
 }

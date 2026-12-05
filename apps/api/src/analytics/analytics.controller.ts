@@ -33,6 +33,23 @@ export class AnalyticsController {
   }
 
   /**
+   * The currency analysis: one line per currency that has orders on record, and
+   * no combined figure. The window is the restaurant's own calendar
+   * (?period=today|week|month, or ?from=&to= as YYYY-MM-DD).
+   */
+  @Get('restaurants/:restaurantId/reports/currencies')
+  @UseGuards(RestaurantGuard)
+  @RestaurantRoles(RestaurantRole.MANAGER)
+  currencies(
+    @CurrentMembership() m: MembershipInfo,
+    @Query('period') period?: 'today' | 'week' | 'month',
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+  ) {
+    return this.analytics.currenciesBreakdown(m.restaurantId, period ?? 'today', from, to);
+  }
+
+  /**
    * Collected money for one local day (?date=YYYY-MM-DD, default today in the
    * restaurant's timezone). Own query and never cached, so it cannot serve or
    * invalidate the 45s orders-stats cache.
