@@ -19,10 +19,13 @@ const ADD = 'button[aria-label="add to cart"], button[aria-label="customize and 
 
 async function seed(request: APIRequestContext) {
   const email = `pw-guest-${Date.now()}@test.com`;
+  // A fixed name keeps the screenshots comparable between runs: the only
+  // thing that should move them is the code. The slug has to be unique, and
+  // it is not on screen, so it carries the timestamp.
   await request.post(`${API}/auth/register`, { data: { email, password: 'password123', name: 'PW Guest' } });
   const login = await (await request.post(`${API}/auth/login`, { data: { email, password: 'password123' } })).json();
   const headers = { authorization: `Bearer ${login.accessToken}` };
-  const rest = await (await request.post(`${API}/restaurants`, { headers, data: { name: `مطعم الزائر ${Date.now()}` } })).json();
+  const rest = await (await request.post(`${API}/restaurants`, { headers, data: { name: 'مطعم الزائر', slug: `guest-${Date.now()}` } })).json();
   const menu = await (await request.post(`${API}/restaurants/${rest.id}/menus`, { headers, data: { name: 'المنيو' } })).json();
   const cat = await (await request.post(`${API}/restaurants/${rest.id}/menus/${menu.id}/categories`, { headers, data: { name: 'أطباق' } })).json();
   for (let i = 0; i < 4; i++) {
@@ -60,6 +63,8 @@ test('guest opens the menu, adds a dish and reaches the order form', async ({ re
   // 3. the cart drawer opens by itself on add and holds that dish
   const drawer = page.locator('[role="dialog"]');
   await expect(drawer).toContainText('طبق 1', { timeout: 10_000 });
+  // let the "fly to cart" dot finish, or it lands mid-flight in the picture
+  await page.waitForTimeout(700);
   if (OUT) await page.screenshot({ path: `${OUT}/guest-cart.png` });
 
   // 4. the order form is one step further, with the fields a guest must fill
