@@ -60,9 +60,12 @@ export class CreateRestaurantDto {
   @IsIn(['ar', 'en', 'fr'])
   locale?: string;
 
+  /** Minutes east of UTC, the owner's own number. Cairo is 120. */
   @IsOptional()
-  @IsTimeZone()
-  timezone?: string;
+  @IsInt()
+  @Min(-720)
+  @Max(840)
+  timezoneOffsetMinutes?: number;
 }
 
 export class UpdateRestaurantDto {
@@ -112,9 +115,12 @@ export class UpdateRestaurantDto {
   @IsIn(['ar', 'en', 'fr'])
   locale?: string;
 
+  /** Minutes east of UTC, the owner's own number. Cairo is 120. */
   @IsOptional()
-  @IsTimeZone()
-  timezone?: string;
+  @IsInt()
+  @Min(-720)
+  @Max(840)
+  timezoneOffsetMinutes?: number;
 
   /** Where the restaurant is, dropped as a pin. Nullable: not every restaurant has one. */
   @IsOptional()
@@ -160,7 +166,7 @@ export class UpdateSettingsDto {
   @Max(360)
   prepMinutes?: number | null;
 
-  /** Weekly opening hours in the restaurant's timezone. Pass null to clear (always open). */
+  /** Weekly opening hours, read at the restaurant's stored offset. Pass null to clear (always open). */
   @IsOptional()
   @Validate(IsOpeningHoursConstraint)
   openingHours?: OpeningHours | null;

@@ -3,7 +3,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { AdminPrismaService } from '../prisma/admin-prisma.service';
 import { errors } from '../common/errors';
 
-interface DayWindow { date: string; start: Date; end: Date; timezone: string }
+interface DayWindow { date: string; start: Date; end: Date; timezoneOffsetMinutes: number }
 
 /** One delivered order, as the couriers page lists it. */
 interface CourierOrderRow {
@@ -53,15 +53,15 @@ export class CourierReportService {
   private async day(restaurantId: string, date?: string): Promise<DayWindow> {
     const restaurant = await this.adminDb.restaurant.findUnique({
       where: { id: restaurantId },
-      select: { timezone: true },
+      select: { timezoneOffsetMinutes: true },
     });
-    const tz = restaurant?.timezone ?? 'Africa/Cairo';
+    const offset = restaurant?.timezoneOffsetMinutes ?? 120;
     const [row] = await this.adminDb.$queryRaw<{ date: string; start: Date; end: Date }[]>`
       SELECT d::text AS "date",
-             (d::timestamp AT TIME ZONE ${tz}) AS "start",
-             ((d + 1)::timestamp AT TIME ZONE ${tz}) AS "end"
-      FROM (SELECT COALESCE(${date ?? null}::date, (now() AT TIME ZONE ${tz})::date) AS d) s`;
-    return { ...row, timezone: tz };
+             (d::timestamp AT TIME ZONE make_interval(mins => ${offset}::int)) AS "start",
+             ((d + 1)::timestamp AT TIME ZONE make_interval(mins => ${offset}::int)) AS "end"
+      FROM (SELECT COALESCE(${date ?? null}::date, (now() AT TIME ZONE make_interval(mins => ${offset}::int))::date) AS d) s`;
+    return { ...row, timezoneOffsetMinutes: offset };
   }
 
   /** Per courier for one day: what he delivered, what he collected, how long it took. */
@@ -168,7 +168,7 @@ export class CourierReportService {
     const assigned = orders.filter((o) => o.courierUserId);
     return {
       date: window.date,
-      timezone: window.timezone,
+      timezoneOffsetMinutes: window.timezoneOffsetMinutes,
       currency: restaurant?.currency ?? 'EGP',
       delayLimitMinutes: delayLimit,
       totals: {
@@ -221,7 +221,7 @@ export class CourierReportService {
       orderBy: { courierAssignedAt: 'desc' },
     });
     const limit = restaurant?.courierDelayMinutes ?? 45;
-    return { date: window.date, timezone: window.timezone, courier: { userId: member.userId, name: member.user.name }, orders: orders.map((o) => this.row(o, limit)) };
+    return { date: window.date, timezoneOffsetMinutes: window.timezoneOffsetMinutes, courier: { userId: member.userId, name: member.user.name }, orders: orders.map((o) => this.row(o, limit)) };
   }
 
   private row(

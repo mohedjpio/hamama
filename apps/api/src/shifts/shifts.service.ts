@@ -119,6 +119,7 @@ export class ShiftsService {
   private view(s: {
     id: string; userId: string; deviceId: string; status: ShiftStatus; openedAt: Date; closedAt: Date | null;
     currency?: string | null;
+    timezoneOffsetMinutes?: number | null;
     openingCash: unknown; countedCash: unknown; closedByUserId: string | null; closeNote: string | null;
     user?: { id: string; name: string; email: string } | null;
   }) {
@@ -131,8 +132,13 @@ export class ShiftsService {
       status: s.status,
       openedAt: s.openedAt,
       closedAt: s.closedAt,
-      // The currency this shift traded in, snapshotted at open.
+      // The currency this shift traded in, and the offset its day was cut at,
+      // both snapshotted at open.
       currency: s.currency ?? null,
+      timezoneOffsetMinutes: s.timezoneOffsetMinutes ?? null,
+      // The local date the shift opened on, at the offset it opened under. A
+      // closed shift keeps its day even after the owner moves the restaurant.
+      day: new Date(s.openedAt.getTime() + (s.timezoneOffsetMinutes ?? 120) * 60_000).toISOString().slice(0, 10),
       openingCash: Number(s.openingCash ?? 0),
       countedCash: s.countedCash === null || s.countedCash === undefined ? null : Number(s.countedCash),
       closedByUserId: s.closedByUserId,
@@ -228,6 +234,12 @@ export class ShiftsService {
       // The shift snapshots the currency it opens under: the owner may change the
       // restaurant's currency later, and this shift's reports must not move.
       const currency = await this.currencyOf(restaurantId);
+      // The offset is snapshotted with the currency, for the same reason: the
+      // owner may move the restaurant's clock later, and a closed shift's day
+      // boundaries must not move with it.
+      const offsetRow = await this.prisma.client.restaurant.findUnique({
+        where: { id: restaurantId }, select: { timezoneOffsetMinutes: true },
+      });
       const shift = await this.prisma.client.shift.create({
         data: {
           restaurantId,
@@ -235,6 +247,7 @@ export class ShiftsService {
           deviceId: dto.deviceId,
           status: 'OPEN',
           currency,
+          timezoneOffsetMinutes: offsetRow?.timezoneOffsetMinutes ?? 120,
           openingCash: dto.openingCash ?? 0,
         },
         include: { user: { select: { id: true, name: true, email: true } } },

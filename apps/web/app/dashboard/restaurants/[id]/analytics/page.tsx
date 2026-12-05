@@ -15,7 +15,7 @@ interface Overview {
 interface PopularEntry { id: string; name: string; views: number }
 interface OrderStats {
   days: number;
-  timezone?: string;
+  timezoneOffsetMinutes?: number;
   currency: string;
   totals: { orders: number; cancelled: number; revenue: number; avgOrderValue: number };
   statusBreakdown: Record<string, number>;
@@ -76,12 +76,14 @@ export default function AnalyticsPage() {
     return dates.map((date) => ({ date, menuViews: byDate.get(date) ?? 0 }));
   })();
   const viewsMax = Math.max(1, ...viewsSeries.map((r) => r.menuViews));
+  // The restaurant's clock, written the way the owner set it: GMT+2.
   const tzName = (() => {
-    const tz = orderStats?.timezone;
-    if (!tz) return '';
-    try {
-      return new Intl.DateTimeFormat(nf, { timeZone: tz, timeZoneName: 'shortGeneric' }).formatToParts(new Date()).find((x) => x.type === 'timeZoneName')?.value ?? tz;
-    } catch { return tz; }
+    const offset = orderStats?.timezoneOffsetMinutes;
+    if (offset === undefined) return '';
+    if (offset === 0) return 'GMT';
+    const sign = offset < 0 ? '-' : '+';
+    const abs = Math.abs(offset);
+    return `GMT${sign}${Math.floor(abs / 60)}${abs % 60 ? `:${String(abs % 60).padStart(2, '0')}` : ''}`;
   })();
   const dayLabel = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString(nf, { timeZone: 'UTC', day: 'numeric', month: 'long' });
   const periodText = orderStats && orderStats.series.length
@@ -200,7 +202,7 @@ export default function AnalyticsPage() {
                     </div>
                   </section>
                   <section className="card a-card" style={{ '--i': 7 } as React.CSSProperties}>
-                    <h2 style={{ fontSize: '1rem', marginBottom: '0.5rem' }}>{(tzName || orderStats.timezone) ? t('analytics.peakHours').replace('{tz}', tzName || orderStats.timezone || '') : t('analytics.peakHours').replace(/\s*\(.*\)/, '')}</h2>
+                    <h2 style={{ fontSize: '1rem', marginBottom: '0.5rem' }}>{tzName ? t('analytics.peakHours').replace('{tz}', tzName) : t('analytics.peakHours').replace(/\s*\(.*\)/, '')}</h2>
                     <div style={{ display: 'flex', alignItems: 'flex-end', gap: 2, height: 56, direction: 'ltr' }}>
                       {orderStats.peakHours.map((h) => (
                         <div key={h.hour} title={`${h.hour}:00 · ${h.count}`} className="o-bar"

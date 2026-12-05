@@ -1,7 +1,7 @@
 import { composeReceipt } from '../../src/printing/receipt';
 
 const base = {
-  restaurantName: 'Hamama Demo', timezone: 'Africa/Cairo', orderNumber: 226,
+  restaurantName: 'Hamama Demo', timezoneOffsetMinutes: 120, orderNumber: 226,
   customerName: 'أحمد ٣', courierName: null, createdAt: new Date('2026-12-04T21:00:00Z'),
   subtotal: '45', deliveryFee: '0', total: '45', currency: 'EGP',
   paymentMethod: 'CASH' as const, paymentStatus: 'UNPAID', collectedMethod: null,

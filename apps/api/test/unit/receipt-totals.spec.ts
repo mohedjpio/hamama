@@ -6,7 +6,7 @@ import { composeReceipt } from '../../src/printing/receipt';
  * with a delivery fee the two differ and both have to be there.
  */
 const base = {
-  restaurantName: 'Hamama Demo', timezone: 'Africa/Cairo', orderNumber: 241,
+  restaurantName: 'Hamama Demo', timezoneOffsetMinutes: 120, orderNumber: 241,
   customerName: 'سلمى', courierName: null, createdAt: new Date('2026-12-04T22:00:00Z'),
   currency: 'EGP', paymentMethod: 'CASH' as const, paymentStatus: 'UNPAID', collectedMethod: null,
   items: [{ productName: 'قهوة تركي', variantName: null, quantity: 2, lineTotal: '90' }],

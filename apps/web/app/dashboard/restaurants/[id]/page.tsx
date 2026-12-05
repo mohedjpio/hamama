@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { API_URL, apiFetch, mediaUrl } from '../../../../lib/api';
+import LocationMap from '../../../../components/owner/LocationMap';
 import { formatPrice } from '../../../../lib/format';
 import { MENU_TEMPLATES, getTemplate } from '../../../../lib/templates';
 import { TemplatePreview } from '../../../../components/menu-templates/TemplatePreview';
@@ -21,14 +22,24 @@ interface Product { id: string; name: string; nameEn?: string | null; nameFr?: s
 interface Restaurant {
   id: string; name: string; nameEn?: string | null; nameFr?: string | null;
   description?: string | null; descriptionEn?: string | null; descriptionFr?: string | null;
-  slug: string; currency?: string; timezone?: string; courierDelayMinutes?: number; settings: { logoUrl: string | null; prepMinutes: number | null; openingHours?: Record<string, [string, string][]> | null } | null;
+  slug: string; currency?: string; timezoneOffsetMinutes?: number; timezoneSource?: 'pin' | 'manual' | null;
+  latitude?: string | number | null; longitude?: string | number | null; courierDelayMinutes?: number; settings: { logoUrl: string | null; prepMinutes: number | null; openingHours?: Record<string, [string, string][]> | null } | null;
 }
 interface Usage { usedBytes: number; quotaBytes: number | null; }
 
-/** IANA zones for the info-form picker; short fallback for very old browsers. */
-const TIMEZONES: string[] =
-  (Intl as unknown as { supportedValuesOf?: (key: 'timeZone') => string[] }).supportedValuesOf?.('timeZone')
-  ?? ['Africa/Cairo', 'Europe/Paris', 'UTC'];
+/**
+ * The offsets the picker offers, in minutes east of UTC, every half hour from
+ * -12:00 to +14:00. The restaurant stores this number, not a zone name: what
+ * the owner picks is exactly what every day window is cut at.
+ */
+const OFFSETS: number[] = Array.from({ length: (840 + 720) / 30 + 1 }, (_, i) => -720 + i * 30);
+
+/** "GMT+2", "GMT-3:30", "GMT" - the same shape the analytics header shows. */
+const gmt = (minutes: number) => {
+  if (minutes === 0) return 'GMT';
+  const abs = Math.abs(minutes);
+  return `GMT${minutes < 0 ? '-' : '+'}${Math.floor(abs / 60)}${abs % 60 ? `:${String(abs % 60).padStart(2, '0')}` : ''}`;
+};
 
 export default function MenuBuilderPage() {
   const params = useParams<{ id: string }>();
@@ -45,7 +56,12 @@ export default function MenuBuilderPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [optionsFor, setOptionsFor] = useState<string | null>(null);
   const [newMenu, setNewMenu] = useState('');
-  const [info, setInfo] = useState({ name: '', nameEn: '', nameFr: '', description: '', descriptionEn: '', descriptionFr: '', timezone: 'Africa/Cairo', courierDelayMinutes: 45 });
+  const [info, setInfo] = useState({ name: '', nameEn: '', nameFr: '', description: '', descriptionEn: '', descriptionFr: '', timezoneOffsetMinutes: 120, courierDelayMinutes: 45 });
+  // The pin and where the offset came from: 'pin' when the owner accepted the
+  // map's suggestion, 'manual' when he set it by hand.
+  const [pin, setPin] = useState<{ lat: number | null; lng: number | null }>({ lat: null, lng: null });
+  const [offsetSource, setOffsetSource] = useState<'pin' | 'manual' | null>(null);
+  const [geoMsg, setGeoMsg] = useState('');
   const [infoMsg, setInfoMsg] = useState('');
   const [menuNames, setMenuNames] = useState({ nameEn: '', nameFr: '' });
   const [menuNamesMsg, setMenuNamesMsg] = useState('');
@@ -62,10 +78,15 @@ export default function MenuBuilderPage() {
   const loadRestaurant = useCallback(async () => {
     const r = await apiFetch<Restaurant>(`/restaurants/${restaurantId}`, { token: token() });
     setRestaurant(r);
+    setPin({
+      lat: r.latitude === null || r.latitude === undefined ? null : Number(r.latitude),
+      lng: r.longitude === null || r.longitude === undefined ? null : Number(r.longitude),
+    });
+    setOffsetSource(r.timezoneSource ?? null);
     setInfo({
       name: r.name ?? '', nameEn: r.nameEn ?? '', nameFr: r.nameFr ?? '',
       description: r.description ?? '', descriptionEn: r.descriptionEn ?? '', descriptionFr: r.descriptionFr ?? '',
-      timezone: r.timezone ?? 'Africa/Cairo',
+      timezoneOffsetMinutes: r.timezoneOffsetMinutes ?? 120,
       courierDelayMinutes: r.courierDelayMinutes ?? 45,
     });
   }, [restaurantId]);
@@ -250,6 +271,54 @@ export default function MenuBuilderPage() {
     }
   }
 
+  /** Saves the offset on its own, with where it came from. */
+  const saveOffset = async (minutes: number, source: 'pin' | 'manual') => {
+    setInfo((prev) => ({ ...prev, timezoneOffsetMinutes: minutes }));
+    setOffsetSource(source);
+    try {
+      await apiFetch(`/restaurants/${restaurantId}`, {
+        method: 'PATCH', token: token(),
+        body: JSON.stringify({ timezoneOffsetMinutes: minutes, timezoneSource: source }),
+      });
+    } catch (err) {
+      setGeoMsg(t(`errors.${(err as { code?: string }).code ?? 'GENERIC'}`));
+    }
+  };
+
+  /** A dropped or dragged pin: store the point, then offer its offset. */
+  const pickPoint = async (lat: number, lng: number) => {
+    setPin({ lat, lng });
+    try {
+      await apiFetch(`/restaurants/${restaurantId}`, {
+        method: 'PATCH', token: token(),
+        body: JSON.stringify({ latitude: lat, longitude: lng }),
+      });
+    } catch (err) {
+      setGeoMsg(t(`errors.${(err as { code?: string }).code ?? 'GENERIC'}`));
+      return;
+    }
+    try {
+      const sug = await apiFetch<{ offsetMinutes: number; gmtLabel: string }>(
+        `/restaurants/${restaurantId}/timezone-suggestion?lat=${lat}&lng=${lng}`, { token: token() },
+      );
+      await saveOffset(sug.offsetMinutes, 'pin');
+      setGeoMsg(t('builder.offsetSuggested').replace('{tz}', sug.gmtLabel));
+    } catch {
+      // The point is saved; the owner can still pick the offset by hand.
+      setGeoMsg(t('builder.offsetNoSuggestion'));
+    }
+  };
+
+  const useMyLocation = () => {
+    if (!navigator.geolocation) { setGeoMsg(t('builder.geoUnsupported')); return; }
+    setGeoMsg(t('builder.geoLocating'));
+    navigator.geolocation.getCurrentPosition(
+      (pos) => void pickPoint(pos.coords.latitude, pos.coords.longitude),
+      () => setGeoMsg(t('builder.geoDenied')),
+      { enableHighAccuracy: true, timeout: 10000 },
+    );
+  };
+
   async function saveInfo(e: React.FormEvent) {
     e.preventDefault();
     setInfoMsg('');
@@ -263,7 +332,7 @@ export default function MenuBuilderPage() {
           description: info.description || undefined,
           descriptionEn: info.descriptionEn || undefined,
           descriptionFr: info.descriptionFr || undefined,
-          timezone: info.timezone || undefined,
+          timezoneOffsetMinutes: info.timezoneOffsetMinutes,
           courierDelayMinutes: Number(info.courierDelayMinutes) || undefined,
         }),
       });
@@ -352,10 +421,24 @@ export default function MenuBuilderPage() {
               placeholder={`${t('builder.description')} · EN`} dir="ltr" />
             <input value={info.descriptionFr} onChange={(e) => setInfo({ ...info, descriptionFr: e.target.value })}
               placeholder={`${t('builder.description')} · FR`} dir="ltr" />
-            <select value={info.timezone} onChange={(e) => setInfo({ ...info, timezone: e.target.value })}
-              dir="ltr" title={t('builder.timezone')} aria-label={t('builder.timezone')}>
-              {TIMEZONES.map((tz) => <option key={tz} value={tz}>{tz}</option>)}
-            </select>
+            <div style={{ display: 'grid', gap: '0.5rem', gridColumn: '1 / -1' }} data-testid="location-settings">
+              <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
+                <label className="small muted" htmlFor="tz-offset">{t('builder.timezone')}</label>
+                <select id="tz-offset" dir="ltr" value={info.timezoneOffsetMinutes}
+                  onChange={(e) => void saveOffset(Number(e.target.value), 'manual')}
+                  title={t('builder.timezone')} aria-label={t('builder.timezone')}>
+                  {OFFSETS.map((m) => <option key={m} value={m}>{gmt(m)}</option>)}
+                </select>
+                <button type="button" className="btn" onClick={useMyLocation}>{t('builder.useMyLocation')}</button>
+                <span className="small muted" data-testid="offset-source">
+                  {t('builder.offsetFrom').replace('{src}', offsetSource === 'pin'
+                    ? t('builder.offsetPin')
+                    : offsetSource === 'manual' ? t('builder.offsetManual') : t('builder.offsetUnset'))}
+                </span>
+              </div>
+              {geoMsg && <p className="small" style={{ margin: 0 }} role="status">{geoMsg}</p>}
+              <LocationMap latitude={pin.lat} longitude={pin.lng} onPick={(lat, lng) => void pickPoint(lat, lng)} />
+            </div>
             <label className="small" style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
               {t('builder.courierDelayMinutes')}
               <input type="number" min={1} max={240} value={info.courierDelayMinutes}

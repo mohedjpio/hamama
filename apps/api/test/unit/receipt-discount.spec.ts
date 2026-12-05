@@ -6,7 +6,7 @@ import { composeReceipt } from '../../src/printing/receipt';
  * With no discount the slip is exactly what it was before: no line, no zero.
  */
 const base = {
-  restaurantName: 'Hamama Demo', timezone: 'Africa/Cairo', orderNumber: 244,
+  restaurantName: 'Hamama Demo', timezoneOffsetMinutes: 120, orderNumber: 244,
   customerName: 'سلمى', courierName: null, createdAt: new Date('2026-12-04T22:00:00Z'),
   currency: 'EGP', paymentMethod: 'CASH' as const, paymentStatus: 'PAID', collectedMethod: 'CASH',
   items: [{ productName: 'قهوة تركي', variantName: null, quantity: 2, lineTotal: '90' }],

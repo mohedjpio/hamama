@@ -27,7 +27,7 @@ interface CourierSummary {
   orders: Row[];
 }
 interface Summary {
-  date: string; timezone: string; currency: string; delayLimitMinutes: number;
+  date: string; timezoneOffsetMinutes: number; currency: string; delayLimitMinutes: number;
   totals: { couriers: number; assigned: number; delivered: number; collected: number; unassignedToday: number };
   couriers: CourierSummary[];
 }
@@ -38,7 +38,8 @@ interface CollectedReport {
   totalCollected: number; paidOnline: { count: number; amount: number };
 }
 
-const todayIn = (tz: string) => new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(new Date());
+// Today at the restaurant's own offset: shift the instant, read the UTC date.
+const todayIn = (offsetMinutes: number) => new Date(Date.now() + offsetMinutes * 60_000).toISOString().slice(0, 10);
 
 export default function CouriersPage() {
   const { id: restaurantId } = useParams<{ id: string }>();
@@ -82,7 +83,7 @@ export default function CouriersPage() {
         </div>
         <label className="team-field" style={{ maxWidth: 200 }}>
           {t('couriers.day')}
-          <input type="date" dir="ltr" value={date} max={data ? todayIn(data.timezone) : undefined}
+          <input type="date" dir="ltr" value={date} max={data ? todayIn(data.timezoneOffsetMinutes) : undefined}
             onChange={(e) => setDate(e.target.value)} />
         </label>
       </div>

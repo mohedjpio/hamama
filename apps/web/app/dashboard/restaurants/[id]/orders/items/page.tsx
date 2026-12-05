@@ -6,7 +6,7 @@ import { formatPrice } from '../../../../../../lib/format';
 import { useI18n } from '../../../../../../components/I18n';
 
 interface ItemsReport {
-  date: string; timezone: string; currency: string;
+  date: string; timezoneOffsetMinutes: number; currency: string;
   items: { name: string; variant: string | null; quantity: number; amount: number }[];
   totalQuantity: number; totalAmount: number;
   deliveryFees: { count: number; amount: number };

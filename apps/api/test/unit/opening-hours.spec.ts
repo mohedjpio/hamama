@@ -3,7 +3,8 @@ import type { OpeningHours } from '../../src/common/opening-hours';
 
 describe('opening hours', () => {
   // Egypt reinstated DST in 2023, so June local time is UTC+3.
-  const tz = 'Africa/Cairo';
+  // A fixed +3h offset: the hours are read at the number, not at a zone.
+  const tz = 180;
 
   describe('isValidOpeningHours', () => {
     it('accepts null/undefined and well-formed maps', () => {

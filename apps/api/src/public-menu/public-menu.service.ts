@@ -32,7 +32,7 @@ export class PublicMenuService {
     // Bypass client: slug resolution happens before any tenant context exists.
     const restaurant = await this.adminDb.restaurant.findUnique({
       where: { slug },
-      select: { id: true, name: true, nameEn: true, nameFr: true, description: true, descriptionEn: true, descriptionFr: true, slug: true, currency: true, locale: true, timezone: true, settings: true,
+      select: { id: true, name: true, nameEn: true, nameFr: true, description: true, descriptionEn: true, descriptionFr: true, slug: true, currency: true, locale: true, timezoneOffsetMinutes: true, settings: true,
         deliveryZones: { where: { isActive: true }, orderBy: [{ sortOrder: 'asc' as const }, { createdAt: 'asc' as const }], select: { id: true, name: true, fee: true, minOrder: true, etaMinutes: true } } },
     });
     if (!restaurant) throw errors.publicMenuNotFound();
@@ -90,7 +90,7 @@ export class PublicMenuService {
         logoUrl: restaurant.settings?.logoUrl ?? null,
         prepMinutes: restaurant.settings?.prepMinutes ?? null,
         openingHours: (restaurant.settings?.openingHours as OpeningHours | null) ?? null,
-        timezone: restaurant.timezone,
+        timezoneOffsetMinutes: restaurant.timezoneOffsetMinutes,
         // Online payment is offered at checkout only when Paymob is configured.
         onlinePayment: this.paymob.configured,
         deliveryZones: restaurant.deliveryZones.map((z) => ({
@@ -148,15 +148,15 @@ export class PublicMenuService {
   }
 
   /** openNow changes with the clock, so it is computed on every read from
-   *  the cached payload's hours+zone, never cached. The zone itself is an
+   *  the cached payload's hours+offset, never cached. The offset itself is an
    *  internal detail and is stripped from the response. */
   private withOpenNow<T extends object>(payload: T): T & { openNow: boolean; nextOpen: NextOpening | null } {
-    const restaurant = (payload as { restaurant?: { openingHours?: OpeningHours | null; timezone?: string } }).restaurant;
+    const restaurant = (payload as { restaurant?: { openingHours?: OpeningHours | null; timezoneOffsetMinutes?: number } }).restaurant;
     const hours = restaurant?.openingHours ?? null;
-    const tz = restaurant?.timezone ?? 'Africa/Cairo';
-    if (restaurant) delete restaurant.timezone;
+    const offset = restaurant?.timezoneOffsetMinutes ?? 120;
+    if (restaurant) delete restaurant.timezoneOffsetMinutes;
     const now = new Date();
-    const openNow = isOpenAt(hours, now, tz);
-    return { ...payload, openNow, nextOpen: openNow ? null : nextOpening(hours, now, tz) };
+    const openNow = isOpenAt(hours, now, offset);
+    return { ...payload, openNow, nextOpen: openNow ? null : nextOpening(hours, now, offset) };
   }
 }

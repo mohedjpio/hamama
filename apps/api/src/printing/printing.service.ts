@@ -61,11 +61,11 @@ export class PrintingService implements OnModuleInit, OnModuleDestroy {
     if (setting && !setting.autoPrint) return;
     const order = await c.order.findUnique({
       where: { id: orderId },
-      include: { items: true, restaurant: { select: { name: true, timezone: true } } },
+      include: { items: true, restaurant: { select: { name: true, timezoneOffsetMinutes: true } } },
     });
     if (!order) return;
     const payload = composeReceipt({
-      restaurantName: order.restaurant.name, timezone: order.restaurant.timezone, orderNumber: order.orderNumber,
+      restaurantName: order.restaurant.name, timezoneOffsetMinutes: order.restaurant.timezoneOffsetMinutes, orderNumber: order.orderNumber,
       type: order.type, customerName: order.customerName, tableLabel: order.tableLabel, courierName: order.courierName, createdAt: order.createdAt,
       subtotal: order.subtotal, deliveryFee: order.deliveryFee, discountAmount: order.discountAmount, total: order.total, currency: order.currency,
       paymentMethod: order.paymentMethod, paymentStatus: order.paymentStatus, collectedMethod: order.collectedMethod,

@@ -19,7 +19,7 @@ interface ItemsReport {
 type Report = { kind: 'income' | 'drawer' } | ItemsReport;
 interface Shift {
   id: string; userId: string; deviceId: string; cashierName: string | null; cashierEmail: string | null;
-  status: 'OPEN' | 'CLOSED'; openedAt: string; closedAt: string | null;
+  status: 'OPEN' | 'CLOSED'; openedAt: string; closedAt: string | null; day?: string; timezoneOffsetMinutes?: number | null;
   openingCash: number; countedCash: number | null; closeNote: string | null; money?: Money; reports?: Report[];
 }
 
@@ -139,7 +139,7 @@ export default function ShiftsPage() {
                   {log.map((s) => (
                     <tr key={s.id} onClick={() => void openDetail(s)} style={{ cursor: 'pointer', borderTop: '1px solid #00000010' }}>
                       <td style={{ padding: '0.4rem', fontWeight: 700 }}>{s.cashierName ?? '—'}</td>
-                      <td style={{ padding: '0.4rem' }}>{when(s.openedAt)}</td>
+                      <td style={{ padding: '0.4rem' }}>{s.day ? `${s.day} · ` : ''}{when(s.openedAt)}</td>
                       <td style={{ padding: '0.4rem' }}>{when(s.closedAt)}</td>
                       <td style={{ padding: '0.4rem' }}>{money(s.money?.collected ?? 0)}</td>
                       <td style={{ padding: '0.4rem' }}>{money(s.countedCash)}</td>

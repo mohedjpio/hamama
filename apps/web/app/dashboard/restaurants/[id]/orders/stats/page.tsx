@@ -6,7 +6,7 @@ import { formatPrice } from '../../../../../../lib/format';
 import { useI18n } from '../../../../../../components/I18n';
 
 interface DayReport {
-  date: string; timezone: string; currency: string;
+  date: string; timezoneOffsetMinutes: number; currency: string;
   orders: number; amount: number;
   byType: { type: 'DELIVERY' | 'PICKUP' | 'DINE_IN'; count: number; amount: number }[];
   channels?: { channel: 'DELIVERY' | 'PICKUP' | 'DINE_IN'; count: number; amount: number; share: number }[];

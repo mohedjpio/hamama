@@ -45,7 +45,7 @@ export class RestaurantsService {
         slug,
         currency: dto.currency ?? 'EGP',
         locale: dto.locale ?? 'ar',
-        timezone: dto.timezone ?? 'Africa/Cairo',
+        timezoneOffsetMinutes: dto.timezoneOffsetMinutes ?? 120,
         createdById: ownerId,
       },
     });
@@ -127,9 +127,9 @@ export class RestaurantsService {
   }
 
   /**
-   * The timezone offset a dropped pin suggests. A suggestion only: the screen
-   * prefills the owner's picker with it, and whatever the owner saves is what
-   * the restaurant runs on. Offline: tz-lookup is bundled, no key, no call out.
+   * The offset a dropped pin suggests. A suggestion only: the screen prefills
+   * the owner's picker with it, and whatever the owner saves is what the
+   * restaurant runs on. Offline: tz-lookup is bundled, no key, no call out.
    */
   async suggestTimezone(latitude: number, longitude: number) {
     return suggestTimezone(latitude, longitude);
@@ -157,7 +157,7 @@ export class RestaurantsService {
         ...(dto.descriptionFr !== undefined ? { descriptionFr: dto.descriptionFr } : {}),
         ...(dto.currency !== undefined ? { currency: dto.currency } : {}),
         ...(dto.locale !== undefined ? { locale: dto.locale } : {}),
-        ...(dto.timezone !== undefined ? { timezone: dto.timezone } : {}),
+        ...(dto.timezoneOffsetMinutes !== undefined ? { timezoneOffsetMinutes: dto.timezoneOffsetMinutes } : {}),
         ...(dto.courierDelayMinutes !== undefined ? { courierDelayMinutes: dto.courierDelayMinutes } : {}),
         ...(dto.latitude !== undefined ? { latitude: dto.latitude } : {}),
         ...(dto.longitude !== undefined ? { longitude: dto.longitude } : {}),

@@ -32,7 +32,7 @@ describe('Restaurant location pin (e2e)', () => {
     expect(Number(row.latitude)).toBeCloseTo(30.0444, 4);
     expect(row.timezoneSource).toBe('pin');
     // The pin does not change the stored zone on its own: it is a suggestion.
-    expect(row.timezone).toBe('Africa/Cairo');
+    expect(row.timezoneOffsetMinutes).toBe(120);
 
     const suggestion = await t.http
       .get(`/api/v1/restaurants/${rest.id}/timezone-suggestion?lat=30.0444&lng=31.2357`)

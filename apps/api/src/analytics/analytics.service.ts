@@ -30,7 +30,8 @@ export interface CurrenciesBreakdown {
 
 export interface CollectedReport {
   date: string;
-  timezone: string;
+  /** Minutes east of UTC the day was cut in. */
+  timezoneOffsetMinutes: number;
   currency: string;
   methods: { method: CollectedMethod; count: number; amount: number }[];
   totalCollected: number;
@@ -39,10 +40,13 @@ export interface CollectedReport {
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
+/** The offset a restaurant falls back to when it has none stored (Cairo, +2h). */
+const DEFAULT_OFFSET = 120;
+
 /** End-of-day money for one local day: the cashier's "إحصائيات" tab. */
 export interface DayReport {
   date: string;
-  timezone: string;
+  timezoneOffsetMinutes: number;
   currency: string;
   orders: number;
   amount: number;
@@ -56,7 +60,7 @@ export interface DayReport {
 /** What sold today, per item: the cashier's "إحصائيات الأصناف" tab. */
 export interface ItemsReport {
   date: string;
-  timezone: string;
+  timezoneOffsetMinutes: number;
   currency: string;
   items: { name: string; variant: string | null; quantity: number; amount: number }[];
   totalQuantity: number;
@@ -72,8 +76,8 @@ export interface ItemsReport {
 /** The dashboard contract for GET /restaurants/:id/analytics/orders. */
 export interface OrdersStats {
   days: number;
-  /** IANA zone the hours and days are bucketed in. */
-  timezone?: string;
+  /** Minutes east of UTC the hours and days are bucketed in. */
+  timezoneOffsetMinutes?: number;
   currency: string;
   totals: { orders: number; cancelled: number; revenue: number; avgOrderValue: number };
   statusBreakdown: Record<string, number>;
@@ -89,12 +93,11 @@ interface TopEntry {
   views: number;
 }
 
-/** Calendar date (YYYY-MM-DD) of an instant in an IANA zone, via formatToParts
- *  so the result does not depend on any locale's date pattern. */
-function localDateStr(instant: Date, tz: string): string {
-  const parts = new Intl.DateTimeFormat('en-US', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(instant);
-  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
-  return `${get('year')}-${get('month')}-${get('day')}`;
+/** Calendar date (YYYY-MM-DD) of an instant at a fixed offset in minutes east
+ *  of UTC: shift the instant, then read the UTC date. No zone name involved. */
+function localDateStr(instant: Date, offsetMinutes: number): string {
+  const shifted = new Date(instant.getTime() + offsetMinutes * 60_000);
+  return shifted.toISOString().slice(0, 10);
 }
 
 @Injectable()
@@ -166,21 +169,21 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
   /**
    * Aggregates raw MenuEvent rows for one restaurant-local day into
    * DailyAnalytics (one row per restaurant). Idempotent: re-running
-   * re-computes the day. Each restaurant's day window is computed in its
-   * own IANA timezone; the stored date is that local date at UTC midnight.
+   * re-computes the day. Each restaurant's day window is computed at its own
+   * stored offset; the stored date is that local date at UTC midnight.
    */
   async rollupDay(day: Date): Promise<{ restaurants: number }> {
-    const restaurants = await this.adminDb.restaurant.findMany({ select: { id: true, timezone: true } });
-    const byTz = new Map<string, string[]>();
+    const restaurants = await this.adminDb.restaurant.findMany({ select: { id: true, timezoneOffsetMinutes: true } });
+    const byOffset = new Map<number, string[]>();
     for (const r of restaurants) {
-      const ids = byTz.get(r.timezone) ?? [];
+      const ids = byOffset.get(r.timezoneOffsetMinutes) ?? [];
       ids.push(r.id);
-      byTz.set(r.timezone, ids);
+      byOffset.set(r.timezoneOffsetMinutes, ids);
     }
 
     let rolledUp = 0;
-    for (const [tz, ids] of byTz) {
-      const { start, end, key } = await this.localDayWindow(day, tz);
+    for (const [offset, ids] of byOffset) {
+      const { start, end, key } = await this.localDayWindow(day, offset);
       const events = await this.adminDb.menuEvent.findMany({
         where: { restaurantId: { in: ids }, occurredAt: { gte: start, lt: end } },
         select: { restaurantId: true, type: true, productId: true, categoryId: true, visitorKey: true },
@@ -199,16 +202,15 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
     return { restaurants: rolledUp };
   }
 
-  /** UTC window [start, end) of the calendar day containing `instant` in
-   *  `tz`, plus the storage key (that local date at UTC midnight). Computed
-   *  in Postgres, whose tz database is the same IANA data the DTO validates
-   *  against. */
-  private async localDayWindow(instant: Date, tz: string): Promise<{ start: Date; end: Date; key: Date }> {
+  /** UTC window [start, end) of the calendar day containing `instant` at a
+   *  fixed offset, plus the storage key (that local date at UTC midnight).
+   *  Computed in Postgres: AT TIME ZONE with an interval is a plain shift. */
+  private async localDayWindow(instant: Date, offset: number): Promise<{ start: Date; end: Date; key: Date }> {
     const [row] = await this.adminDb.$queryRaw<{ start: Date; end: Date; key: Date }[]>`
-      SELECT (d::timestamp AT TIME ZONE ${tz}) AS "start",
-             ((d + 1)::timestamp AT TIME ZONE ${tz}) AS "end",
+      SELECT (d::timestamp AT TIME ZONE make_interval(mins => ${offset}::int)) AS "start",
+             ((d + 1)::timestamp AT TIME ZONE make_interval(mins => ${offset}::int)) AS "end",
              d::timestamp AT TIME ZONE 'UTC' AS "key"
-      FROM (SELECT to_char(${instant}::timestamptz AT TIME ZONE ${tz}, 'YYYY-MM-DD')::date AS d) s`;
+      FROM (SELECT to_char(${instant}::timestamptz AT TIME ZONE make_interval(mins => ${offset}::int), 'YYYY-MM-DD')::date AS d) s`;
     return row;
   }
 
@@ -233,8 +235,8 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
   /** Dashboards read right after events land; roll up just this restaurant's
    *  today first so the owner is never looking at hour-old zeros. Idempotent. */
   private async rollupTodayFor(restaurantId: string): Promise<void> {
-    const restaurant = await this.adminDb.restaurant.findUnique({ where: { id: restaurantId }, select: { timezone: true } });
-    const { start, key } = await this.localDayWindow(new Date(), restaurant?.timezone ?? 'Africa/Cairo');
+    const restaurant = await this.adminDb.restaurant.findUnique({ where: { id: restaurantId }, select: { timezoneOffsetMinutes: true } });
+    const { start, key } = await this.localDayWindow(new Date(), restaurant?.timezoneOffsetMinutes ?? DEFAULT_OFFSET);
     const events = await this.adminDb.menuEvent.findMany({
       where: { restaurantId, occurredAt: { gte: start } },
       select: { type: true, productId: true, categoryId: true, visitorKey: true },
@@ -275,14 +277,14 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
   async collectedByMethod(restaurantId: string, date?: string, onlyUserId?: string): Promise<CollectedReport> {
     const restaurant = await this.adminDb.restaurant.findUnique({
       where: { id: restaurantId },
-      select: { timezone: true, currency: true },
+      select: { timezoneOffsetMinutes: true, currency: true },
     });
-    const tz = restaurant?.timezone ?? 'Africa/Cairo';
+    const offset = restaurant?.timezoneOffsetMinutes ?? DEFAULT_OFFSET;
     const [window] = await this.adminDb.$queryRaw<{ date: string; start: Date; end: Date }[]>`
       SELECT d::text AS "date",
-             (d::timestamp AT TIME ZONE ${tz}) AS "start",
-             ((d + 1)::timestamp AT TIME ZONE ${tz}) AS "end"
-      FROM (SELECT COALESCE(${date ?? null}::date, (now() AT TIME ZONE ${tz})::date) AS d) s`;
+             (d::timestamp AT TIME ZONE make_interval(mins => ${offset}::int)) AS "start",
+             ((d + 1)::timestamp AT TIME ZONE make_interval(mins => ${offset}::int)) AS "end"
+      FROM (SELECT COALESCE(${date ?? null}::date, (now() AT TIME ZONE make_interval(mins => ${offset}::int))::date) AS d) s`;
 
     const currency = restaurant?.currency ?? 'EGP';
     const where = {
@@ -320,7 +322,7 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
       .sort((a, b) => b.amount - a.amount);
     return {
       date: window.date,
-      timezone: tz,
+      timezoneOffsetMinutes: offset,
       currency: restaurant?.currency ?? 'EGP',
       methods,
       totalCollected: round2(methods.reduce((sum, m) => sum + m.amount, 0)),
@@ -340,14 +342,14 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
     const manager = role === undefined || role === 'OWNER' || role === 'MANAGER';
     const restaurant = await this.adminDb.restaurant.findUnique({
       where: { id: restaurantId },
-      select: { timezone: true, currency: true },
+      select: { timezoneOffsetMinutes: true, currency: true },
     });
-    const tz = restaurant?.timezone ?? 'Africa/Cairo';
+    const offset = restaurant?.timezoneOffsetMinutes ?? DEFAULT_OFFSET;
     const [window] = await this.adminDb.$queryRaw<{ date: string; start: Date; end: Date }[]>`
       SELECT d::text AS "date",
-             (d::timestamp AT TIME ZONE ${tz}) AS "start",
-             ((d + 1)::timestamp AT TIME ZONE ${tz}) AS "end"
-      FROM (SELECT COALESCE(${date ?? null}::date, (now() AT TIME ZONE ${tz})::date) AS d) s`;
+             (d::timestamp AT TIME ZONE make_interval(mins => ${offset}::int)) AS "start",
+             ((d + 1)::timestamp AT TIME ZONE make_interval(mins => ${offset}::int)) AS "end"
+      FROM (SELECT COALESCE(${date ?? null}::date, (now() AT TIME ZONE make_interval(mins => ${offset}::int))::date) AS d) s`;
 
     const [collected, online] = await Promise.all([
       this.prisma.client.order.groupBy({
@@ -413,7 +415,7 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
 
     return {
       date: window.date,
-      timezone: tz,
+      timezoneOffsetMinutes: offset,
       currency: restaurant?.currency ?? 'EGP',
       orders: byType.reduce((n, t) => n + t.count, 0),
       amount,
@@ -432,14 +434,14 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
   async itemsReport(restaurantId: string, date?: string): Promise<ItemsReport> {
     const restaurant = await this.adminDb.restaurant.findUnique({
       where: { id: restaurantId },
-      select: { timezone: true, currency: true },
+      select: { timezoneOffsetMinutes: true, currency: true },
     });
-    const tz = restaurant?.timezone ?? 'Africa/Cairo';
+    const offset = restaurant?.timezoneOffsetMinutes ?? DEFAULT_OFFSET;
     const [window] = await this.adminDb.$queryRaw<{ date: string; start: Date; end: Date }[]>`
       SELECT d::text AS "date",
-             (d::timestamp AT TIME ZONE ${tz}) AS "start",
-             ((d + 1)::timestamp AT TIME ZONE ${tz}) AS "end"
-      FROM (SELECT COALESCE(${date ?? null}::date, (now() AT TIME ZONE ${tz})::date) AS d) s`;
+             (d::timestamp AT TIME ZONE make_interval(mins => ${offset}::int)) AS "start",
+             ((d + 1)::timestamp AT TIME ZONE make_interval(mins => ${offset}::int)) AS "end"
+      FROM (SELECT COALESCE(${date ?? null}::date, (now() AT TIME ZONE make_interval(mins => ${offset}::int))::date) AS d) s`;
 
     const fees = await this.prisma.client.order.aggregate({
       where: {
@@ -492,7 +494,7 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
     const discountTotal = round2(Number(discounts._sum.discountAmount ?? 0));
     return {
       date: window.date,
-      timezone: tz,
+      timezoneOffsetMinutes: offset,
       currency: restaurant?.currency ?? 'EGP',
       items,
       totalQuantity: items.reduce((n, i) => n + i.quantity, 0),
@@ -547,13 +549,13 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
   ): Promise<CurrenciesBreakdown> {
     const restaurant = await this.adminDb.restaurant.findUnique({
       where: { id: restaurantId },
-      select: { timezone: true },
+      select: { timezoneOffsetMinutes: true },
     });
-    const tz = restaurant?.timezone ?? 'Africa/Cairo';
-    const range = this.periodRange(period, from, to, tz);
+    const offset = restaurant?.timezoneOffsetMinutes ?? DEFAULT_OFFSET;
+    const range = this.periodRange(period, from, to, offset);
     const [window] = await this.adminDb.$queryRaw<{ start: Date; end: Date }[]>`
-      SELECT (${range.from}::date::timestamp AT TIME ZONE ${tz}) AS "start",
-             ((${range.to}::date + 1)::timestamp AT TIME ZONE ${tz}) AS "end"`;
+      SELECT (${range.from}::date::timestamp AT TIME ZONE make_interval(mins => ${offset}::int)) AS "start",
+             ((${range.to}::date + 1)::timestamp AT TIME ZONE make_interval(mins => ${offset}::int)) AS "end"`;
 
     const rows = await this.prisma.client.order.findMany({
       where: {
@@ -596,13 +598,11 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
     return { period: { kind: period, from: range.from, to: range.to }, currencies };
   }
 
-  /** The calendar range for a period, in the restaurant's own timezone. */
-  private periodRange(period: 'today' | 'week' | 'month' | 'custom', from: string | undefined, to: string | undefined, tz: string) {
+  /** The calendar range for a period, at the restaurant's own offset. */
+  private periodRange(period: 'today' | 'week' | 'month' | 'custom', from: string | undefined, to: string | undefined, offset: number) {
     // An explicit range wins, and ?period=custom always carries one.
     if (from && to) return { from, to };
-    const today = new Intl.DateTimeFormat('en-CA', {
-      timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit',
-    }).format(new Date()); // YYYY-MM-DD in the restaurant's zone
+    const today = localDateStr(new Date(), offset); // YYYY-MM-DD where the restaurant is
     const d = new Date(`${today}T00:00:00Z`);
     if (period === 'week') {
       // Monday-based, the same week boundary the database uses.
@@ -620,8 +620,8 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
     const db = this.prisma.client;
     const round = (n: number) => Math.round(n * 100) / 100;
 
-    const restaurant = await db.restaurant.findUnique({ where: { id: restaurantId }, select: { currency: true, timezone: true } });
-    const tz = restaurant?.timezone ?? 'Africa/Cairo';
+    const restaurant = await db.restaurant.findUnique({ where: { id: restaurantId }, select: { currency: true, timezoneOffsetMinutes: true } });
+    const offset = restaurant?.timezoneOffsetMinutes ?? DEFAULT_OFFSET;
     // Every figure below is one currency: orders taken under another are not
     // added to these totals.
     const currency = restaurant?.currency ?? 'EGP';
@@ -630,13 +630,13 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
       db.order.groupBy({ by: ['status'], where, _count: { _all: true }, _sum: { total: true } }),
       db.order.groupBy({ by: ['type'], where, _count: { _all: true } }),
       db.$queryRaw<{ hour: number; count: number }[]>`
-        SELECT EXTRACT(HOUR FROM ("createdAt" AT TIME ZONE ${tz}))::int AS hour,
+        SELECT EXTRACT(HOUR FROM ("createdAt" AT TIME ZONE make_interval(mins => ${offset}::int)))::int AS hour,
                COUNT(*)::int AS count
         FROM "Order"
         WHERE "restaurantId" = ${restaurantId}::uuid AND "currency" = ${currency} AND "createdAt" >= ${since}
         GROUP BY 1`,
       db.$queryRaw<{ date: string; orders: number; revenue: string }[]>`
-        SELECT to_char("createdAt" AT TIME ZONE ${tz}, 'YYYY-MM-DD') AS date,
+        SELECT to_char("createdAt" AT TIME ZONE make_interval(mins => ${offset}::int), 'YYYY-MM-DD') AS date,
                COUNT(*) FILTER (WHERE status <> 'CANCELLED')::int AS orders,
                COALESCE(SUM(total) FILTER (WHERE status <> 'CANCELLED'), 0)::text AS revenue
         FROM "Order"
@@ -689,8 +689,8 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
     const byDay = new Map<string, { orders: number; revenue: number }>();
     for (const row of dayRows) byDay.set(row.date, { orders: row.orders, revenue: Number(row.revenue) });
     const series: { date: string; orders: number; revenue: number }[] = [];
-    // "Today" and the series dates are calendar days in the restaurant's zone.
-    const todayUtcMidnight = Date.parse(`${localDateStr(new Date(), tz)}T00:00:00Z`);
+    // "Today" and the series dates are calendar days at the restaurant's offset.
+    const todayUtcMidnight = Date.parse(`${localDateStr(new Date(), offset)}T00:00:00Z`);
     for (let i = days - 1; i >= 0; i--) {
       const d = new Date(todayUtcMidnight - i * 86400000).toISOString().slice(0, 10);
       const cur = byDay.get(d) ?? { orders: 0, revenue: 0 };
@@ -699,7 +699,7 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
 
     return {
       days,
-      timezone: tz,
+      timezoneOffsetMinutes: offset,
       currency: restaurant?.currency ?? 'EGP',
       totals: {
         orders: counted,

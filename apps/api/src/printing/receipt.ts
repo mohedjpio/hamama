@@ -11,7 +11,8 @@ export type ReceiptLine =
 
 export interface ReceiptInput {
   restaurantName: string;
-  timezone: string;
+  /** Minutes east of UTC the receipt prints the order time in. */
+  timezoneOffsetMinutes: number;
   orderNumber: number;
   type: 'DELIVERY' | 'PICKUP' | 'DINE_IN';
   customerName: string;
@@ -40,7 +41,10 @@ export function money(v: unknown, currency: string): string {
 }
 
 export function composeReceipt(o: ReceiptInput): { lines: ReceiptLine[] } {
-  const when = new Intl.DateTimeFormat('ar-EG', { timeZone: o.timezone, dateStyle: 'short', timeStyle: 'short' }).format(o.createdAt);
+  // Shift the instant by the restaurant's offset and print it as UTC, so the
+  // receipt shows the shop's clock without naming a zone.
+  const when = new Intl.DateTimeFormat('ar-EG', { timeZone: 'UTC', dateStyle: 'short', timeStyle: 'short' })
+    .format(new Date(o.createdAt.getTime() + o.timezoneOffsetMinutes * 60_000));
   const paidOnline = o.paymentMethod === 'ONLINE' && o.paymentStatus === 'PAID';
   const paidBy = paidOnline ? METHOD.ONLINE : o.collectedMethod ? METHOD[o.collectedMethod] ?? o.collectedMethod : 'لم يُدفع';
   const lines: ReceiptLine[] = [

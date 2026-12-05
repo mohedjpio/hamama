@@ -884,13 +884,13 @@ export class OrdersService {
       select: { phone: true, sharePhone: true, photoUrl: true, user: { select: { name: true } } },
     });
     const restaurant = await this.adminDb.restaurant.findUnique({
-      where: { id: restaurantId }, select: { timezone: true },
+      where: { id: restaurantId }, select: { timezoneOffsetMinutes: true },
     });
-    const tz = restaurant?.timezone ?? 'Africa/Cairo';
+    const offset = restaurant?.timezoneOffsetMinutes ?? 120;
     const [window] = await this.adminDb.$queryRaw<{ start: Date; end: Date }[]>`
-      SELECT (d::timestamp AT TIME ZONE ${tz}) AS "start",
-             ((d + 1)::timestamp AT TIME ZONE ${tz}) AS "end"
-      FROM (SELECT (now() AT TIME ZONE ${tz})::date AS d) s`;
+      SELECT (d::timestamp AT TIME ZONE make_interval(mins => ${offset}::int)) AS "start",
+             ((d + 1)::timestamp AT TIME ZONE make_interval(mins => ${offset}::int)) AS "end"
+      FROM (SELECT (now() AT TIME ZONE make_interval(mins => ${offset}::int))::date AS d) s`;
     const [delivered, cash] = await Promise.all([
       this.prisma.client.orderStatusLog.count({
         where: {

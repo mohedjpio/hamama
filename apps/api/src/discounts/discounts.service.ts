@@ -70,14 +70,14 @@ export class DiscountsService {
    */
   async applied(restaurantId: string, from?: string, to?: string) {
     const restaurant = await this.adminDb.restaurant.findUnique({
-      where: { id: restaurantId }, select: { timezone: true, currency: true },
+      where: { id: restaurantId }, select: { timezoneOffsetMinutes: true, currency: true },
     });
-    const tz = restaurant?.timezone ?? 'Africa/Cairo';
+    const offset = restaurant?.timezoneOffsetMinutes ?? 120;
     const [window] = await this.adminDb.$queryRaw<{ start: Date; end: Date; from: string; to: string }[]>`
-      SELECT (COALESCE(${from ?? null}::date, (now() AT TIME ZONE ${tz})::date)::timestamp AT TIME ZONE ${tz}) AS "start",
-             ((COALESCE(${to ?? null}::date, (now() AT TIME ZONE ${tz})::date) + 1)::timestamp AT TIME ZONE ${tz}) AS "end",
-             COALESCE(${from ?? null}::date, (now() AT TIME ZONE ${tz})::date)::text AS "from",
-             COALESCE(${to ?? null}::date, (now() AT TIME ZONE ${tz})::date)::text AS "to"`;
+      SELECT (COALESCE(${from ?? null}::date, (now() AT TIME ZONE make_interval(mins => ${offset}::int))::date)::timestamp AT TIME ZONE make_interval(mins => ${offset}::int)) AS "start",
+             ((COALESCE(${to ?? null}::date, (now() AT TIME ZONE make_interval(mins => ${offset}::int))::date) + 1)::timestamp AT TIME ZONE make_interval(mins => ${offset}::int)) AS "end",
+             COALESCE(${from ?? null}::date, (now() AT TIME ZONE make_interval(mins => ${offset}::int))::date)::text AS "from",
+             COALESCE(${to ?? null}::date, (now() AT TIME ZONE make_interval(mins => ${offset}::int))::date)::text AS "to"`;
 
     const rows = await this.prisma.client.order.findMany({
       where: {
@@ -112,7 +112,8 @@ export class DiscountsService {
       collected: !!r.collectedAt,
     }));
 
-    const dayOf = (d: Date | null) => (d ? new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(d) : '');
+    // The calendar day at the restaurant's own offset: shift, then read UTC.
+    const dayOf = (d: Date | null) => (d ? new Date(d.getTime() + offset * 60_000).toISOString().slice(0, 10) : '');
     const byDayMap = new Map<string, { date: string; count: number; amount: number }>();
     for (const r of list) {
       const date = dayOf(r.at);
@@ -125,7 +126,7 @@ export class DiscountsService {
     return {
       from: window.from,
       to: window.to,
-      timezone: tz,
+      timezoneOffsetMinutes: offset,
       currency: restaurant?.currency ?? 'EGP',
       count: list.length,
       totalDiscount: round2(list.reduce((n, r) => n + r.amount, 0)),

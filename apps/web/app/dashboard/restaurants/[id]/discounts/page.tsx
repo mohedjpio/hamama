@@ -15,7 +15,7 @@ interface AppliedRow {
   value: number; amount: number; reason: string | null; collected: boolean;
 }
 interface Report {
-  from: string; to: string; timezone: string; currency: string;
+  from: string; to: string; timezoneOffsetMinutes: number; currency: string;
   count: number; totalDiscount: number;
   byDay: { date: string; count: number; amount: number }[];
   rows: AppliedRow[];

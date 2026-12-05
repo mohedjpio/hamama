@@ -69,10 +69,10 @@ describe('Analytics: event ingestion + daily aggregates (e2e)', () => {
     const auth = { Authorization: `Bearer ${accessToken}` };
 
     // Invalid zones are rejected; a valid one persists.
-    await t.http.patch(`/api/v1/restaurants/${rest.id}`).set(auth).send({ timezone: 'Mars/Olympus_Mons' }).expect(400);
-    await t.http.patch(`/api/v1/restaurants/${rest.id}`).set(auth).send({ timezone: 'America/New_York' }).expect(200);
+    await t.http.patch(`/api/v1/restaurants/${rest.id}`).set(auth).send({ timezoneOffsetMinutes: 9000 }).expect(400);
+    await t.http.patch(`/api/v1/restaurants/${rest.id}`).set(auth).send({ timezoneOffsetMinutes: -300 }).expect(200);
     const got = await t.http.get(`/api/v1/restaurants/${rest.id}`).set(auth).expect(200);
-    expect(got.body.timezone).toBe('America/New_York');
+    expect(got.body.timezoneOffsetMinutes).toBe(-300);
 
     await t.http.post(`/api/v1/public/menus/${rest.slug}/orders`).send({
       type: 'PICKUP', customerName: 'Cu', customerPhone: '01011110009', items: [{ productId, quantity: 1 }],
@@ -121,10 +121,10 @@ describe('Analytics: event ingestion + daily aggregates (e2e)', () => {
   it('rolls menu events into restaurant-local days, not UTC days', async () => {
     const { accessToken, rest } = await publishedMenu();
     const auth = { Authorization: `Bearer ${accessToken}` };
-    await t.http.patch(`/api/v1/restaurants/${rest.id}`).set(auth).send({ timezone: 'America/New_York' }).expect(200);
+    await t.http.patch(`/api/v1/restaurants/${rest.id}`).set(auth).send({ timezoneOffsetMinutes: -300 }).expect(200);
 
-    // 2026-12-01T02:00Z is 2026-11-30 21:00 in New York (EST, UTC-5): the
-    // event belongs to Nov 30 locally but Dec 1 in UTC.
+    // 2026-12-01T02:00Z is 2026-11-30 21:00 at UTC-5: the event belongs to
+    // Nov 30 locally but Dec 1 in UTC.
     const instant = new Date('2026-12-01T02:00:00.000Z');
     await t.prisma.menuEvent.create({ data: { restaurantId: rest.id, type: 'view', occurredAt: instant } });
 
