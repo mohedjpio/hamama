@@ -7,7 +7,7 @@ export interface NewOrderEvent {
   total: string;
   currency: string;
   customerName: string;
-  type: 'DELIVERY' | 'PICKUP';
+  type: 'DELIVERY' | 'PICKUP' | 'DINE_IN';
   createdAt: string;
 }
 
@@ -16,7 +16,7 @@ export interface OrderStatusEvent {
   orderId: string;
   orderNumber: number;
   status: string;
-  type: 'DELIVERY' | 'PICKUP';
+  type: 'DELIVERY' | 'PICKUP' | 'DINE_IN';
 }
 
 /**

@@ -7,8 +7,9 @@ present. Nothing here is committed — set these in your hosting environment.
 ## Email — Resend
 - `RESEND_API_KEY` — API key from resend.com. Sender domain must be verified
   there first (DNS records for the domain), then set:
-- `EMAIL_FROM` — e.g. `MenuSaaS <orders@yourdomain.com>`
-Without these, mail is logged to the API console (dev mode).
+- `MAIL_FROM` — e.g. `MenuSaaS <orders@yourdomain.com>` (same name as in
+  `.env.example` and `docker-compose.yml`; earlier drafts called it `EMAIL_FROM`)
+Without these, dev logs the envelope only. Production refuses to boot.
 
 ## Online payments — Paymob (Egypt)
 - `PAYMOB_API_KEY` — secret API key (Paymob dashboard → Developers)

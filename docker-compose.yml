@@ -55,8 +55,8 @@ services:
       WEB_BASE_URL: ${WEB_BASE_URL:?}
       TRUST_PROXY: ${TRUST_PROXY:-1}
       REDIS_URL: ${REDIS_URL:-}
-      RESEND_API_KEY: ${RESEND_API_KEY:-}
-      MAIL_FROM: ${MAIL_FROM:-}
+      RESEND_API_KEY: "${RESEND_API_KEY:?set in .env - production refuses to boot without it}"
+      MAIL_FROM: "${MAIL_FROM:?set in .env - sender on a verified Resend domain}"
       CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME:-}
       CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY:-}
       CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET:-}
@@ -68,6 +68,11 @@ services:
       TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-}
       TWILIO_WHATSAPP_FROM: ${TWILIO_WHATSAPP_FROM:-}
       TWILIO_SMS_FROM: ${TWILIO_SMS_FROM:-}
+      # Local upload storage lives on the uploads volume; without it every image
+      # disappears when the container is recreated (the API refuses to boot).
+      UPLOAD_DIR: ${UPLOAD_DIR:-/data/uploads}
+    volumes:
+      - uploads:/data/uploads
     ports:
       - "3001:3001"
 
@@ -87,3 +92,4 @@ services:
 
 volumes:
   pgdata:
+  uploads:

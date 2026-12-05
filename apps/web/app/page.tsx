@@ -52,6 +52,7 @@ export default async function LandingPage() {
               <TypingText phrases={typingPhrases} locale={locale} className="hero-typing" />
             </h1>
             <p className="lead">{t('home.lead')}</p>
+            <p className="hero-tagline">{t('nav.tagline')}</p>
             <div className="hero-actions">
               <Magnetic><a className="btn btn-primary btn-shine" href="/register">{t('home.ctaStart')}</a></Magnetic>
               <Magnetic><a className="btn btn-ghost" href="/pricing">{t('home.ctaPricing')}</a></Magnetic>

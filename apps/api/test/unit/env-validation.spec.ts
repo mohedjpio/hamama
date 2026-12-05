@@ -13,6 +13,9 @@ const prodBase: NodeJS.ProcessEnv = {
   APP_DATABASE_URL: 'postgresql://menusaas_app:S3cure-App-Pass@db.internal:5432/menusaas',
   CORS_ORIGINS: 'https://app.example.com',
   WEB_BASE_URL: 'https://app.example.com',
+  PUBLIC_WEB_BASE_URL: 'https://menu.hamama.app',
+  RESEND_API_KEY: 're_live_key',
+  MAIL_FROM: 'MenuSaaS <no-reply@hamama.app>',
 };
 
 describe('validateEnv', () => {
@@ -48,6 +51,18 @@ describe('validateEnv', () => {
     expect(validateEnv(prodBase)).toEqual([]);
   });
 
+  it('production without PUBLIC_WEB_BASE_URL fails (QR and printed links would point at localhost)', () => {
+    const { PUBLIC_WEB_BASE_URL, ...rest } = prodBase;
+    expect(validateEnv(rest).join()).toContain('PUBLIC_WEB_BASE_URL is required in production');
+  });
+
+  it('production rejects a localhost PUBLIC_WEB_BASE_URL', () => {
+    expect(validateEnv({ ...prodBase, PUBLIC_WEB_BASE_URL: 'http://localhost:3000' }).join())
+      .toContain('PUBLIC_WEB_BASE_URL must not point at localhost');
+    expect(validateEnv({ ...prodBase, PUBLIC_WEB_BASE_URL: 'http://127.0.0.1:3000' }).join())
+      .toContain('PUBLIC_WEB_BASE_URL must not point at localhost');
+  });
+
   it('production without APP_DATABASE_URL fails (would bypass RLS)', () => {
     const { APP_DATABASE_URL, ...rest } = prodBase;
     expect(validateEnv(rest).join()).toContain('APP_DATABASE_URL is required in production');
@@ -72,9 +87,20 @@ describe('validateEnv', () => {
     expect(problems).toContain('WEB_BASE_URL is required in production');
   });
 
-  it('does not require optional integration keys (they degrade to feature-off)', () => {
+  it('production requires a working mailer: RESEND_API_KEY and a real MAIL_FROM', () => {
+    const { RESEND_API_KEY, ...noKey } = prodBase;
+    expect(validateEnv(noKey).join()).toContain('RESEND_API_KEY is required in production');
+    const { MAIL_FROM, ...noFrom } = prodBase;
+    expect(validateEnv(noFrom).join()).toContain('MAIL_FROM is required in production');
+    expect(validateEnv({ ...prodBase, MAIL_FROM: 'MenuSaaS <onboarding@resend.dev>' }).join())
+      .toContain('MAIL_FROM still holds a placeholder or shared test sender');
+    expect(validateEnv({ ...prodBase, MAIL_FROM: 'MenuSaaS <no-reply@your-domain.com>' }).join())
+      .toContain('MAIL_FROM still holds a placeholder');
+  });
+
+  it('does not require the other optional integration keys (they degrade to feature-off)', () => {
     const problems = validateEnv(prodBase).join();
-    for (const optional of ['PAYMOB', 'TWILIO', 'RESEND', 'CLOUDINARY', 'REDIS']) {
+    for (const optional of ['PAYMOB', 'TWILIO', 'CLOUDINARY', 'REDIS']) {
       expect(problems).not.toContain(optional);
     }
   });

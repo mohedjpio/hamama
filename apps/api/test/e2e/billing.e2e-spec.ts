@@ -236,7 +236,7 @@ describe('Billing: plans, subscriptions, Paymob webhook (e2e, real DB + mock Pay
       .set('Authorization', `Bearer ${staff.accessToken}`).expect(403);
   });
 
-  it('subscription limits are enforced for products, menus, team members', async () => {
+  it('subscription limits refuse the next product and the next menu, and lift on upgrade', async () => {
     const { rest, auth } = await ownerWithRestaurant();
     const starter = await t.prisma.plan.findUniqueOrThrow({ where: { code: 'starter' } });
     await t.prisma.plan.update({

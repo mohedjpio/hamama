@@ -1,4 +1,5 @@
 import Nav from '../../components/Nav';
+import Footer from '../../components/Footer';
 import AuthStage from '../../components/AuthStage';
 
 export default function LoginPage() {
@@ -8,6 +9,7 @@ export default function LoginPage() {
       <main>
         <AuthStage initial="login" />
       </main>
+      <Footer />
     </>
   );
 }

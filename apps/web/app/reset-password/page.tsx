@@ -2,6 +2,7 @@
 import { Suspense, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Nav from '../../components/Nav';
+import Footer from '../../components/Footer';
 import AuthCard from '../../components/AuthCard';
 import { Field, PasswordInput, P } from '../../components/AuthStage';
 import { apiFetch } from '../../lib/api';
@@ -65,6 +66,7 @@ export default function ResetPasswordPage() {
           <p className="af-foot"><a href="/forgot-password">{t('auth.newLink')}</a></p>
         </AuthCard>
       </main>
+      <Footer />
     </>
   );
 }

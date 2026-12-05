@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
 import { RestaurantRole } from '@prisma/client';
 import { RestaurantsService } from './restaurants.service';
-import { CreateRestaurantDto, UpdateRestaurantDto, UpdateSettingsDto } from './dto/restaurant.dto';
+import { CreateRestaurantDto, UpdateAutoPrintDto, UpdateRestaurantDto, UpdateSettingsDto } from './dto/restaurant.dto';
 import { CurrentUser, AuthUser, RestaurantRoles } from '../common/decorators';
 import { RestaurantGuard } from '../common/guards/restaurant.guard';
 import { ParseUUIDPipe } from '@nestjs/common';
@@ -25,6 +25,16 @@ export class RestaurantsController {
   @RestaurantRoles(RestaurantRole.KITCHEN)
   getOne(@Param('restaurantId', ParseUUIDPipe) restaurantId: string) {
     return this.restaurants.getById(restaurantId);
+  }
+
+  @Patch(':restaurantId/settings/auto-print')
+  @UseGuards(RestaurantGuard)
+  @RestaurantRoles(RestaurantRole.CASHIER)
+  setAutoPrint(
+    @Param('restaurantId', ParseUUIDPipe) restaurantId: string,
+    @Body() dto: UpdateAutoPrintDto,
+  ) {
+    return this.restaurants.setAutoPrint(restaurantId, dto.autoPrint);
   }
 
   @Patch(':restaurantId/settings')

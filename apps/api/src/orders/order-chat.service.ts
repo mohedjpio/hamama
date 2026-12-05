@@ -219,7 +219,7 @@ export class OrderChatService {
     if (!order) throw errors.orderNotFound();
     const updated = await this.prisma.client.order.update({
       where: { id: order.id },
-      data: side === 'CUSTOMER' ? { chatCustomerMuted: muted } : { chatCourierMuted: muted },
+      data: side === 'CUSTOMER' ? { chatCustomerMuted: muted, version: { increment: 1 } } : { chatCourierMuted: muted, version: { increment: 1 } },
       select: { chatCustomerMuted: true, chatCourierMuted: true },
     });
     return { muted: { customer: updated.chatCustomerMuted, courier: updated.chatCourierMuted } };

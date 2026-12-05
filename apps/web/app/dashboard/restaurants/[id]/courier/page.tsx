@@ -264,6 +264,15 @@ export default function CourierPage() {
 
         {withActions && timeline(o)}
 
+        {withActions && next && (
+          <div className="c-next" data-testid="courier-next-step" role="note">
+            <span className="c-next-n">{next.to === 'OUT_FOR_DELIVERY' ? '1/2' : '2/2'}</span>
+            <span>{next.to === 'OUT_FOR_DELIVERY'
+              ? t('courier.nextPickup')
+              : o.amountToCollect ? t('courier.nextDeliverCash') : t('courier.nextDeliverPaid')}</span>
+          </div>
+        )}
+
         <div className={'c-money' + (o.amountToCollect ? ' due' : ' paid')}>
           {o.amountToCollect
             ? <><span className="c-money-label">{t('courier.collect')}</span><strong>{money(o.amountToCollect)}</strong></>

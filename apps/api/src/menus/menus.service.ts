@@ -63,9 +63,13 @@ export class MenusService {
   }
 
   async create(restaurantId: string, dto: CreateMenuDto) {
-    await this.subscriptions.assertWithinLimit(restaurantId, 'menus');
-    const menu = await this.prisma.client.menu.create({
-      data: { restaurantId, name: dto.name, nameEn: dto.nameEn, nameFr: dto.nameFr },
+    // Count and insert under the restaurant row lock: two menus created at the
+    // same moment cannot both pass the plan cap.
+    const menu = await this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+      await this.subscriptions.assertWithinLimitTx(tx, restaurantId, 'menus');
+      return tx.menu.create({
+        data: { restaurantId, name: dto.name, nameEn: dto.nameEn, nameFr: dto.nameFr },
+      });
     });
     await this.invalidate(restaurantId);
     return menu;

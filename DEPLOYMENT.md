@@ -83,8 +83,8 @@ Set these on the API host (every value from `.env.example`, production values):
 - Email: `RESEND_API_KEY` (free tier: 3,000/month, 100/day; verify YOUR
   domain in Resend or mail only reaches your own address), `MAIL_FROM`
   (sender on that domain), `WEB_BASE_URL` (https origin of the web app,
-  used for links inside emails). Without RESEND_API_KEY the API logs
-  emails instead of sending - never launch like that.
+  used for links inside emails). Both are required in production: the API
+  refuses to boot without RESEND_API_KEY and a non-placeholder MAIL_FROM.
 - Optional: `PUBLIC_MENU_CACHE_TTL_MS`, `CACHE_MEMORY_MAX_ENTRIES`,
   `RATE_LIMIT_MEMORY_MAX_KEYS` (defaults are fine)
 
@@ -146,8 +146,9 @@ Paymob:
 - Jest runs in ESM mode (Nest 12 ships ESM-only). The API itself is
   compiled to CJS and runs on Node >= 22.12 (require(esm)). Pin Node 22+.
 - The mailer is wired for Resend (src/auth/mailer.service.ts): set
-  RESEND_API_KEY and MAIL_FROM for real sends; with no key it falls back to
-  the dev log transport. The remaining blocker is account-level: a verified
+  RESEND_API_KEY and MAIL_FROM for real sends. Production refuses to boot
+  without them; dev falls back to the log transport (envelope at info level,
+  message body at debug). The remaining blocker is account-level: a verified
   sending domain in the owner's Resend account.
 - Paymob live keys require their launch review; sandbox until approved.
 - Single-box load numbers are in PERFORMANCE.md; re-measure on production

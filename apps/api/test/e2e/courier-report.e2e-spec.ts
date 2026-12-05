@@ -11,7 +11,11 @@ describe('Courier report (e2e)', () => {
   beforeEach(async () => { await cleanAll(t); });
 
   const bearer = (u: { accessToken: string }) => `Bearer ${u.accessToken}`;
-  const base = Date.now();
+  // The report windows on one local day, so the fixtures are anchored inside that
+  // day instead of to load time: at 00:30, "300 minutes ago" is yesterday and the
+  // report rightly leaves it out. Midday of the current local day keeps every
+  // offset used here inside the same window.
+  const base = new Date(new Date().setHours(12, 0, 0, 0)).getTime();
   const ago = (min: number) => new Date(base - min * 60000);
 
   async function setup() {

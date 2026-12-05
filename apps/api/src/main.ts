@@ -2,6 +2,8 @@ import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { APP_CONFIG, AppConfig } from './config';
+import { statSync } from 'node:fs';
+import path from 'node:path';
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule);
@@ -24,6 +26,11 @@ async function bootstrap(): Promise<void> {
       ? { origin: origins, credentials: true }
       : { origin: true, credentials: true },
   );
+  // Production with local storage: the uploads must sit on a mounted volume, or
+  // every image is lost the next time the container is recreated.
+  if (config.nodeEnv === 'production' && !process.env.CLOUDINARY_CLOUD_NAME) {
+    assertUploadsOnVolume(process.env.UPLOAD_DIR ?? '');
+  }
   // Dev only: serve locally-stored uploads. Production uses Cloudinary URLs.
   if (!process.env.CLOUDINARY_CLOUD_NAME) {
     const express = await import('express');
@@ -37,4 +44,24 @@ async function bootstrap(): Promise<void> {
   process.stdout.write(`API listening on :${config.port}/${config.prefix}\n`);
 }
 
-void bootstrap();
+void bootstrap().catch((e: unknown) => {
+  // A refused boot must say why, once, without a stack trace nobody reads.
+  process.stderr.write(`API refused to start: ${(e as Error).message}\n`);
+  process.exit(1);
+});
+
+/** UPLOAD_DIR must be an absolute path on a filesystem that is not the container's own. */
+function assertUploadsOnVolume(dir: string): void {
+  if (!dir || !path.isAbsolute(dir)) {
+    throw new Error('UPLOAD_DIR must be an absolute path in production when Cloudinary is not configured (mount a volume there, e.g. /data/uploads)');
+  }
+  let device: number;
+  try {
+    device = statSync(dir).dev;
+  } catch {
+    throw new Error(`UPLOAD_DIR ${dir} does not exist; mount the uploads volume there before starting`);
+  }
+  if (device === statSync(process.cwd()).dev && process.env.UPLOAD_DIR_ALLOW_SAME_FS !== '1') {
+    throw new Error(`UPLOAD_DIR ${dir} is on the container filesystem, not a mounted volume, so uploads are lost on redeploy. Mount a volume at that path, configure CLOUDINARY_*, or set UPLOAD_DIR_ALLOW_SAME_FS=1 if it really is a bind mount on the same device`);
+  }
+}

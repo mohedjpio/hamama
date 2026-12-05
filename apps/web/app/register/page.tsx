@@ -1,4 +1,5 @@
 import Nav from '../../components/Nav';
+import Footer from '../../components/Footer';
 import AuthStage from '../../components/AuthStage';
 
 export default function RegisterPage() {
@@ -8,6 +9,7 @@ export default function RegisterPage() {
       <main>
         <AuthStage initial="register" />
       </main>
+      <Footer />
     </>
   );
 }

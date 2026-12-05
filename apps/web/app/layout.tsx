@@ -8,7 +8,7 @@ import { I18nProvider } from '../components/I18n';
 const readex = Readex_Pro({ subsets: ['arabic', 'latin'], weight: ['400', '500', '600'] });
 
 export const metadata: Metadata = {
-  title: 'منيو SaaS - قوائم طعام رقمية للمطاعم والكافيهات',
+  title: 'Hamama - قوائم طعام رقمية للمطاعم والكافيهات',
   description:
     'أنشئ منيو رقمي احترافي لمطعمك، خصّص تصميمه، وانشره برمز QR. عربي وإنجليزي وفرنسي، وعملاؤك يتصفحون من المتصفح مباشرة.',
 };

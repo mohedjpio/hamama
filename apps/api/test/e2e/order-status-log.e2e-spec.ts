@@ -24,7 +24,7 @@ describe('Order status log (e2e)', () => {
   }
 
   it('records every status change with its actor, in order, and keeps earlier rows untouched', async () => {
-    const { rest, cashier, courier } = await setup();
+    const { owner, rest, cashier, courier } = await setup();
     const order = await t.prisma.order.create({
       data: {
         restaurantId: rest.id, orderNumber: 1, type: 'DELIVERY', status: 'NEW', customerName: 'Mona Adel',
@@ -32,7 +32,7 @@ describe('Order status log (e2e)', () => {
       } as never,
     });
     await t.http.patch(`/api/v1/restaurants/${rest.id}/orders/${order.id}/courier-assignment`)
-      .set('Authorization', bearer(cashier)).send({ courierUserId: courier.userId }).expect(200);
+      .set('Authorization', bearer(owner)).send({ courierUserId: courier.userId }).expect(200);
 
     const staff = (status: string) =>
       t.http.patch(`/api/v1/restaurants/${rest.id}/orders/${order.id}/status`).set('Authorization', bearer(cashier)).send({ status });
@@ -88,7 +88,7 @@ describe('Order status log (e2e)', () => {
       } as never,
     });
     await t.http.patch(`/api/v1/restaurants/${rest.id}/orders/${order.id}/courier-assignment`)
-      .set('Authorization', bearer(cashier)).send({ courierUserId: courier.userId }).expect(200);
+      .set('Authorization', bearer(owner)).send({ courierUserId: courier.userId }).expect(200);
     await t.http.patch(`/api/v1/restaurants/${rest.id}/orders/${order.id}/status`)
       .set('Authorization', bearer(owner)).send({ status: 'CANCELLED' }).expect(200);
     const rows = await t.prisma.orderStatusLog.findMany({ where: { orderId: order.id }, orderBy: { at: 'asc' } });

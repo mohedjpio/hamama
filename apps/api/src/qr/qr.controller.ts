@@ -6,6 +6,7 @@ import { RestaurantGuard } from '../common/guards/restaurant.guard';
 import { CurrentMembership, MembershipInfo, RestaurantRoles } from '../common/decorators';
 import { PrismaService } from '../prisma/prisma.service';
 import { errors } from '../common/errors';
+import { resolvePublicBase } from '../common/public-base';
 
 @Controller('restaurants/:restaurantId/qr')
 @UseGuards(RestaurantGuard)
@@ -26,7 +27,7 @@ export class QrController {
     });
     if (!restaurant) throw errors.restaurantNotFound();
 
-    const base = (process.env.PUBLIC_WEB_BASE_URL ?? 'http://localhost:3000').replace(/\/$/, '');
+    const base = resolvePublicBase();
     const url = `${base}/m/${restaurant.slug}?ref=qr`;
 
     if (format === 'svg') {

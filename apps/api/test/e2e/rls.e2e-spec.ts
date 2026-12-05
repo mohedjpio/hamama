@@ -72,6 +72,55 @@ describe('row-level security tenant isolation', () => {
     expect(raw.map((r) => r.id)).toEqual([menuA]);
   });
 
+  it('covers the tables added after the RLS migration: shift, status log, edit log, chat', async () => {
+    // These four were created by later migrations and had no policy at all, so
+    // the app role could read them across tenants. They are isolated through
+    // their own restaurantId or through the parent order, like OrderItem.
+    const staff = await su.user.create({
+      data: { email: `rls-staff-${Date.now()}@shop.test`, passwordHash: 'x', name: 'Staff' },
+    });
+    const shiftB = await su.shift.create({
+      data: { restaurantId: tenantB, userId: staff.id, deviceId: 'rls-till', openingCash: 0 },
+    });
+    const statusB = await su.orderStatusLog.create({ data: { orderId: orderB, status: 'CONFIRMED' } });
+    const editB = await su.orderEditLog.create({ data: { orderId: orderB, changes: [] } });
+    const chatB = await su.orderChatMessage.create({ data: { orderId: orderB, side: 'CUSTOMER', body: 'hello' } });
+
+    const ids = async (rid: string) => {
+      const [shifts, statuses, edits, chats] = await Promise.all([
+        asTenant(rid, (tx) => tx.$queryRaw<{ id: string }[]>`SELECT id FROM "Shift"`),
+        asTenant(rid, (tx) => tx.$queryRaw<{ id: string }[]>`SELECT id FROM "OrderStatusLog"`),
+        asTenant(rid, (tx) => tx.$queryRaw<{ id: string }[]>`SELECT id FROM "OrderEditLog"`),
+        asTenant(rid, (tx) => tx.$queryRaw<{ id: string }[]>`SELECT id FROM "OrderChatMessage"`),
+      ]);
+      return {
+        shifts: shifts.map((r) => r.id), statuses: statuses.map((r) => r.id),
+        edits: edits.map((r) => r.id), chats: chats.map((r) => r.id),
+      };
+    };
+
+    // tenant A sees none of tenant B's rows, even with no WHERE clause
+    expect(await ids(tenantA)).toEqual({ shifts: [], statuses: [], edits: [], chats: [] });
+    // tenant B sees its own
+    const b = await ids(tenantB);
+    expect(b.shifts).toEqual([shiftB.id]);
+    expect(b.statuses).toEqual([statusB.id]);
+    expect(b.edits).toEqual([editB.id]);
+    expect(b.chats).toEqual([chatB.id]);
+
+    // and cannot write into tenant B's order from tenant A's context
+    await expect(
+      asTenant(tenantA, (tx) => tx.orderStatusLog.create({ data: { orderId: orderB, status: 'READY' } })),
+    ).rejects.toThrow();
+    await expect(
+      asTenant(tenantA, (tx) => tx.shift.create({ data: { restaurantId: tenantB, userId: staff.id, deviceId: 'forged' } })),
+    ).rejects.toThrow();
+
+    // no tenant context at all: still nothing
+    const none = await app.$queryRaw<{ id: string }[]>`SELECT id FROM "OrderStatusLog"`;
+    expect(none).toHaveLength(0);
+  });
+
   it('blocks cross-tenant writes even when the query targets the other tenant', async () => {
     // INSERT with someone else's restaurantId violates the WITH CHECK.
     await expect(

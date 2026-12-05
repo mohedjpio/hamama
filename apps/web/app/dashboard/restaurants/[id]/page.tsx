@@ -9,6 +9,7 @@ import ProductOptionsEditor from '../../../../components/builder/ProductOptionsE
 import DeliveryCard from '../../../../components/builder/DeliveryCard';
 import { useI18n } from '../../../../components/I18n';
 import SpotArt from '../../../../components/SpotArt';
+import { HamamaFlyLoader } from '../../../../components/Brand';
 
 interface Menu { id: string; name: string; nameEn?: string | null; nameFr?: string | null; status: string; }
 interface MenuDetail extends Menu { themeId: string | null; theme: { id: string; settings: Record<string, string> } | null; }
@@ -330,9 +331,10 @@ export default function MenuBuilderPage() {
           </div>
         </div>
         {!restaurant && (
-          <p className="muted" style={{ marginTop: '1.25rem' }}>
-            <span className="spinner" aria-hidden="true" /> {t('common.loading')}
-          </p>
+          <div className="muted" style={{ marginTop: '1.25rem', display: 'grid', justifyItems: 'center', gap: '0', padding: '1rem 0' }}>
+            <HamamaFlyLoader width={340} />
+            <span>{t('common.loading')}</span>
+          </div>
         )}
 
         <section className="card" style={{ marginTop: "1.25rem" }}>
@@ -530,15 +532,18 @@ export default function MenuBuilderPage() {
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))', gap: '0.6rem' }}>
               {MENU_TEMPLATES.map((tpl) => (
-                <button key={tpl.id} onClick={() => setDesign({ ...design, template: tpl.id })}
+                <div key={tpl.id} role="button" tabIndex={0} aria-pressed={design.template === tpl.id}
+                  onClick={() => setDesign({ ...design, template: tpl.id })}
+                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setDesign({ ...design, template: tpl.id }); } }}
                   style={{
                     border: design.template === tpl.id ? `2px solid ${getTemplate(tpl.id).accent}` : '1px solid var(--border)',
                     borderRadius: 10, padding: '0.5rem', cursor: 'pointer', textAlign: 'center',
                     background: tpl.bg, color: tpl.fg,
                   }}>
-                  <TemplatePreview tpl={tpl} lang={locale} />
+                  {/* The preview is a picture of a menu: its own buttons and links must not be reachable inside this one. */}
+                  <div inert aria-hidden="true" style={{ pointerEvents: 'none' }}><TemplatePreview tpl={tpl} lang={locale} /></div>
                   <span style={{ fontSize: '0.82rem', fontWeight: 700 }}>{locale === 'en' ? tpl.nameEn : locale === 'fr' ? (tpl.nameFr ?? tpl.nameEn) : tpl.nameAr}</span>
-                </button>
+                </div>
               ))}
             </div>
 

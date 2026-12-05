@@ -12,10 +12,22 @@ export function dirOf(locale: Locale): 'rtl' | 'ltr' {
   return locale === 'ar' ? 'rtl' : 'ltr';
 }
 
-/** Dot-path lookup in ONE catalog. Returns undefined when missing. */
+const reported = new Set<string>();
+
+/**
+ * Dot-path lookup in ONE catalog. Returns undefined when missing, and says so
+ * once per key in development: a missing translation used to ship as a blank
+ * line with nothing pointing at the cause.
+ */
 export function lookup(cat: Record<string, unknown>, key: string): string | undefined {
   const v = key.split('.').reduce<unknown>((node, part) => (node && typeof node === 'object' ? (node as Record<string, unknown>)[part] : undefined), cat);
-  return typeof v === 'string' ? v : undefined;
+  if (typeof v === 'string') return v;
+  if (process.env.NODE_ENV !== 'production' && !reported.has(key)) {
+    reported.add(key);
+    // eslint-disable-next-line no-console
+    console.warn(`[i18n] missing translation: ${key}`);
+  }
+  return undefined;
 }
 
 /** Intl locale for numbers/currency. */

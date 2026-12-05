@@ -7,6 +7,7 @@ import { menuT as translate, registerMenuStrings, type MenuStrings } from '../..
 import MenuLanguageToggle from '../MenuLanguageToggle';
 import ThemeGlow from '../ThemeGlow';
 import { AddButton, OrderingLayer } from './ordering';
+import type { TableCtx } from './ordering';
 import ZoomableImage from './ZoomableImage';
 
 export interface PublicMenuData {
@@ -1182,10 +1183,12 @@ function LiquidCatNav({ categories, colors, lang, preview }: {
   );
 }
 
-export function MenuRenderer({ data, tpl, colors, lang, preview, strings }: {
+export function MenuRenderer({ data, tpl, colors, lang, preview, strings, table }: {
   data: PublicMenuData;
   tpl: MenuTemplate;
   colors: { bg: string; fg: string; card: string; accent: string };
+  /** Dine-in guest who scanned a table code: orders go to that table, no type picker, pay at the cashier. */
+  table?: TableCtx | null;
   /** Display language chosen by the customer (?lang=) or the restaurant default. */
   lang?: string;
   /** Non-interactive dashboard thumbnail; carousels auto-advance so owners see motion. */
@@ -1228,6 +1231,9 @@ export function MenuRenderer({ data, tpl, colors, lang, preview, strings }: {
   // plus interaction events; a daily-rotating anonymous visitor key, never an
   // identity. Dashboard previews (preview=true) never send events. Failures
   // are swallowed: analytics must never break the menu.
+/** Crawlers, link previewers and headless browsers: they run JS, but they are not a guest. */
+const BOT_UA = /bot|crawl|spider|headless|preview|facebookexternalhit|slackbot|whatsapp|telegram/i;
+
   const reportRef = useRef<(type: string, extra?: Record<string, string>) => void>(() => {});
   reportRef.current = (type, extra) => {
     try {
@@ -1246,14 +1252,40 @@ export function MenuRenderer({ data, tpl, colors, lang, preview, strings }: {
   };
   useEffect(() => {
     if (preview) return;
+    // A crawler or a link previewer is not a guest: it records nothing at all,
+    // so it cannot add a visit or a category view either.
+    if (BOT_UA.test(navigator.userAgent)) return;
     const type = new URLSearchParams(window.location.search).get('ref') === 'qr' ? 'qr_scan' : 'view';
-    reportRef.current(type);
+    // The page load counts once per visitor per day: a refresh, a back
+    // navigation or a reopened tab does not count again. Crawlers, link
+    // previewers and headless browsers run JS but are not guests, so they
+    // record nothing; a browser that blocks storage sends nothing either,
+    // because there would be no way to keep it from inflating the count.
+    const day = new Date().toISOString().slice(0, 10);
+    const seenKey = `menusaas_seen_${restaurant.slug}_${day}`;
+    let already = false;
+    let storageOk = true;
+    try { already = localStorage.getItem(seenKey) !== null; } catch { storageOk = false; }
+    if (storageOk && !already) {
+      try {
+        localStorage.setItem(seenKey, '1');
+        reportRef.current(type);
+      } catch { /* storage blocked between the two calls: send nothing */ }
+    }
     // category views: a category counts when its section scrolls into view
     const seen = new Set<string>();
     const obs = new IntersectionObserver((es) => es.forEach((e) => {
       if (!e.isIntersecting) return;
       const id = e.target.id.replace(/^cat-/, '');
-      if (id && !seen.has(id)) { seen.add(id); reportRef.current('category_view', { categoryId: id }); }
+      if (!id || seen.has(id)) return;
+      seen.add(id);
+      // A category counts once per visitor per day, like the page load.
+      const catKey = `menusaas_cat_${restaurant.slug}_${day}_${id}`;
+      try {
+        if (localStorage.getItem(catKey)) return;
+        localStorage.setItem(catKey, '1');
+      } catch { return; }
+      reportRef.current('category_view', { categoryId: id });
     }), { threshold: 0.25 });
     document.querySelectorAll('[id^="cat-"]').forEach((el) => obs.observe(el));
     return () => obs.disconnect();
@@ -1262,6 +1294,7 @@ export function MenuRenderer({ data, tpl, colors, lang, preview, strings }: {
   return (
     <OrderingLayer slug={restaurant.slug} lang={effectiveLang} currency={restaurant.currency} isRtl={isRtl} colors={colors}
       onlinePayment={restaurant.onlinePayment === true}
+      table={table ?? null}
       products={menu.categories.flatMap((c) => c.products)}
       closed={closed} closedLabel={closedLabel ?? undefined}
       delivery={{ prepMinutes: restaurant.prepMinutes ?? null, zones: restaurant.deliveryZones ?? [] }}>
@@ -1345,6 +1378,9 @@ export function MenuRenderer({ data, tpl, colors, lang, preview, strings }: {
 
         <footer style={{ textAlign: 'center', fontSize: '0.78rem', opacity: 0.55, marginTop: '2.5rem' }}>
           {translate(effectiveLang === 'fr' ? 'fr' : effectiveLang === 'en' ? 'en' : 'ar', 'menu.poweredBy')}
+          <div style={{ marginTop: '0.35rem' }}>
+            {translate(effectiveLang === 'fr' ? 'fr' : effectiveLang === 'en' ? 'en' : 'ar', 'menu.copyright').replace('{year}', String(new Date().getFullYear()))}
+          </div>
         </footer>
       </div>
     </main>

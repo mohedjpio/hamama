@@ -8,6 +8,8 @@
   --accent: #c14e1d;
   --accent-strong: #9d3d13;
   --accent-soft: #fbe9df;
+  --gold: #e0a526;
+  --gold-soft: #f3c969;
   --border: #e7dcc9;
   --success: #2e7d4f;
   --danger: #b3372a;
@@ -48,16 +50,42 @@ a { color: var(--accent); }
 a:hover { color: var(--accent-strong); }
 
 /* Buttons */
+/* Motion borrowed from UI Moments (github.com/guanmo-ai/ui-moments, MIT,
+   Copyright (c) 2026 guanmo-ai; full notice in THIRD-PARTY-NOTICES.md):
+   "Copy Button" for the press-and-settle, "Like Burst" for the press
+   compression. Short on purpose: a till is tapped in a rush, so nothing waits on
+   the motion. Only transform, colour and shadow move, never size or padding, so
+   no target slides under a finger. */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
   padding: 0.75rem 1.5rem; border-radius: var(--radius-sm);
   font-weight: 600; font-size: 0.98rem; text-decoration: none;
   border: 1px solid transparent; cursor: pointer; font-family: inherit;
   transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease),
-    color var(--dur-fast) var(--ease), transform 80ms var(--ease), box-shadow var(--dur-fast) var(--ease);
+    color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease),
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
   will-change: transform;
 }
-.btn:active { transform: translateY(1px) scale(0.985); }
+.btn:hover:not(:disabled) { transform: translateY(-1px); }
+.btn:active:not(:disabled) { transform: translateY(0) scale(0.96); transition-duration: 90ms; }
+.btn-ghost:hover:not(:disabled) { transform: none; }
+
+/* The till's own action buttons (collect, advance, cancel) are inline-styled
+   <button>s with no .btn class, so they opt in here. */
+.till-btn {
+  transition: background 140ms var(--ease), border-color 140ms var(--ease), color 140ms var(--ease),
+    box-shadow 160ms var(--ease), transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.till-btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 3px 10px rgba(0, 0, 0, 0.14); }
+.till-btn:active:not(:disabled) { transform: translateY(0) scale(0.96); transition-duration: 90ms; }
+/* money and destructive actions stay calm: they press, they do not lift */
+.till-btn-calm:hover:not(:disabled) { transform: none; box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.07); }
+.till-btn-calm:active:not(:disabled) { transform: scale(0.97); }
+
+@media (prefers-reduced-motion: reduce) {
+  .btn:hover:not(:disabled), .btn:active:not(:disabled),
+  .till-btn:hover:not(:disabled), .till-btn:active:not(:disabled) { transform: none; }
+}
 .btn-primary { background: var(--accent); color: #fff; box-shadow: 0 1px 2px rgba(157, 61, 19, 0.35); }
 .btn-primary:hover { background: var(--accent-strong); color: #fff; box-shadow: 0 4px 14px rgba(157, 61, 19, 0.30); }
 .btn-ghost { background: transparent; color: var(--ink); border-color: var(--border); }
@@ -680,6 +708,8 @@ body::after {
   border-bottom: 1px solid var(--border);
 }
 .nav { display: flex; align-items: center; gap: 0.9rem; padding: 0.65rem 1.2rem; max-width: 1200px; margin: 0 auto; }
+.brand-logo { display: block; border-radius: 26%; box-shadow: 0 4px 12px rgba(157, 61, 19, 0.22); }
+.hamama-loader { display: inline-block; vertical-align: -5px; }
 .brand-mark {
   width: 30px; height: 30px; border-radius: 10px; background: var(--accent);
   display: grid; place-items: center; box-shadow: 0 4px 12px rgba(157, 61, 19, 0.28);
@@ -1501,6 +1531,8 @@ body::after {
 .c-btn.primary { background: linear-gradient(180deg, #d15d26, #b8461a); color: #fff; width: 100%; min-height: 54px; font-size: 1rem; box-shadow: 0 8px 20px #c14e1d3d; }
 .c-btn.primary:disabled { opacity: 0.6; box-shadow: none; }
 
+.c-next { display: flex; align-items: center; gap: 0.6rem; margin: 0.6rem 0 0.2rem; padding: 0.6rem 0.75rem; background: #fff4e6; border: 1.5px solid #e0a526; border-radius: 12px; font-weight: 700; font-size: 0.92rem; color: #291f27; line-height: 1.5; }
+.c-next-n { flex: none; min-width: 2.4rem; text-align: center; padding: 0.15rem 0.4rem; border-radius: 999px; background: #c14e1d; color: #fff; font-size: 0.8rem; direction: ltr; }
 .c-methods-title { margin: 0 0 0.5rem; font-size: 0.82rem; font-weight: 700; color: #57534e; }
 .c-method-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
 .c-method {
@@ -1563,4 +1595,60 @@ main.menu-motif section[id^="cat-"] { scroll-margin-top: 84px; }
 @media (prefers-reduced-motion: reduce) {
   .flavio-card, .flavio-card:hover, .flavio-card:active { transform: none; transition: none; }
   .flavio-row, .flavio-pills { scroll-snap-type: none; }
+}
+
+/* Hamama brand: scale down on small screens */
+@media (max-width: 860px) {
+  .nav .brand-logo { width: 28px; height: 28px; }
+}
+@media (max-width: 480px) {
+  .nav .brand-logo { width: 26px; height: 26px; }
+  .dsplash-logo img { width: 48px; height: 48px; }
+}
+
+.copyright { margin: 0; font-size: 0.82rem; color: var(--muted); }
+.ofoot { text-align: center; padding: 0 1rem 1.6rem; }
+
+.social { display: inline-flex; gap: 0.5rem; }
+.social-i { width: 34px; height: 34px; display: inline-grid; place-items: center; border-radius: 50%; border: 1px solid var(--border); color: var(--muted); }
+span.social-i { cursor: default; }
+
+.hero-tagline { margin: 0.2rem 0 1.1rem; font-weight: 600; font-size: 1.05rem; color: var(--accent-dark, #9d3d13); }
+.hero-tagline::before { content: ''; display: inline-block; width: 22px; height: 3px; border-radius: 2px; background: var(--gold, #e0a526); vertical-align: middle; margin-inline-end: 0.55rem; }
+.footer-brand { display: inline-flex; flex-direction: column; gap: 0.15rem; }
+.footer-tagline { font-size: 0.82rem; color: var(--gold-deep, #9d6b00); font-weight: 500; }
+
+/* Counter (POS): menu grid with the cart beside it; the cart becomes a sheet on phones. */
+.pos-grid { grid-template-columns: minmax(0, 1fr) 360px; }
+@media (max-width: 1000px) {
+  .pos-grid { grid-template-columns: minmax(0, 1fr); }
+  .pos-cart { display: none; }
+  .pos-bar { display: flex !important; }
+}
+
+/* The receipt: invisible on screen, the only thing on paper. */
+.receipt-root { display: none; }
+/* Monospace is right for the Latin columns but it letter-spaces Arabic badly (DejaVu Sans Mono
+   has Arabic glyphs at a fixed advance, so words come out as "كنا فة"). This face claims only the
+   Arabic ranges, so Latin and digits keep the monospace look and Arabic gets a proportional,
+   properly joined font. */
+@font-face {
+  font-family: 'Receipt Arabic';
+  src: local('NotoSansArabic-Regular'), local('Noto Sans Arabic'), local('NotoSansArabicUI-Regular'), local('NotoNaskhArabic-Regular'), local('Noto Kufi Arabic'), local('SegoeUI'), local('Tahoma');
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF, U+200C-200F;
+}
+/* Laid out for one measurement only, so the print effect can size the roll page to the slip. */
+.receipt-measure { display: block !important; position: fixed !important; inset-block-start: 0; inset-inline-start: 0; visibility: hidden; pointer-events: none; }
+@media print {
+  /* Only pages that own a printable sheet hide the chrome. Receipt, report pages and shift sheets opt in. */
+  body:has(.receipt-root, .print-page, .shift-rep) * { visibility: hidden !important; }
+  /* Collapse (not just hide) everything else, so the sheet is the only thing that takes up paper. */
+  body:has(.receipt-root, .print-page, .shift-rep) *:not(:has(.receipt-root, .print-page, .shift-rep)):not(.receipt-root, .print-page, .shift-rep):not(.receipt-root *, .print-page *, .shift-rep *) { display: none !important; }
+  .receipt-root { display: block !important; position: absolute; inset-block-start: 0; inset-inline-start: 0; }
+  .print-page, .shift-rep { position: absolute; inset-block-start: 0; inset-inline-start: 0; width: 100%; margin: 0; padding: 0; }
+  html body .receipt-root, html body .receipt-root *, html body .print-page, html body .print-page *, html body .shift-rep, html body .shift-rep * { visibility: visible !important; }
+  .no-print { display: none !important; }
+  /* The receipt's page size is set at print time from the slip's own height: "size: 80mm auto"
+     is not valid CSS, so Chromium drops it and falls back to A4/Letter. Reports keep this default. */
+  @page { margin: 2mm; }
 }

@@ -52,7 +52,9 @@ describe('Collected by method report (e2e)', () => {
     expect(body.paidOnline).toEqual({ count: 1, amount: 400 });
 
     // an explicit date reaches the other day
-    const otherDay = new Date(twoDaysAgo.getTime()).toISOString().slice(0, 10);
+    // The report windows by the restaurant's timezone, so the date asked for must
+    // be that local date - not the UTC one, which is a day behind after midnight.
+    const otherDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(twoDaysAgo);
     const older = await t.http.get(`/api/v1/restaurants/${rest.id}/reports/collected?date=${otherDay}`)
       .set('Authorization', bearer(owner)).expect(200);
     expect(older.body.methods).toEqual([{ method: 'CARD', count: 1, amount: 90 }]);

@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
 import Nav from '../../components/Nav';
+import Footer from '../../components/Footer';
 import AuthCard from '../../components/AuthCard';
 import { Field, P } from '../../components/AuthStage';
 import { apiFetch } from '../../lib/api';
@@ -47,6 +48,7 @@ export default function ForgotPasswordPage() {
           <p className="af-foot">{t('auth.remembered')} <a href="/login">{t('auth.loginBtn')}</a></p>
         </AuthCard>
       </main>
+      <Footer />
     </>
   );
 }

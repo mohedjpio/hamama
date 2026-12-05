@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { TestApp, cleanAll, createRestaurant, createTestApp, registerAndLogin } from './app.helper';
 
 /**
@@ -207,6 +208,44 @@ describe('Customer orders (e2e)', () => {
     await t.http.patch(`/api/v1/restaurants/${rest.id}/orders/${o2.id}/status`).set(auth).send({ status: 'CANCELLED' }).expect(200);
     const final = await t.http.get(`/api/v1/restaurants/${rest.id}/orders?status=CANCELLED`).set(auth).expect(200);
     expect(final.body.map((o: { id: string }) => o.id)).toContain(o2.id);
+  });
+
+  it('two concurrent orders get distinct numbers; a number taken mid-flight is retried, not failed', async () => {
+    const { rest, plain } = await setup();
+    const body = { ...base, items: [{ productId: plain.id, quantity: 1 }] };
+    const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+    // 1. two placements at the same moment
+    const [a, b] = await Promise.all([postOrder(rest.slug, body), postOrder(rest.slug, body)]);
+    expect([a.status, b.status]).toEqual([201, 201]);
+    const numbers = [a.body.orderNumber as number, b.body.orderNumber as number].sort((x, y) => x - y);
+    expect(numbers[1] - numbers[0]).toBe(1);
+    expect(await t.prisma.order.count({ where: { restaurantId: rest.id } })).toBe(2);
+
+    // 2. the number is taken by a transaction that has not committed yet: the
+    // insert waits, loses the unique index, and the create retries with the next
+    // number instead of failing the order.
+    const taken = numbers[1] + 1;
+    let release!: () => void;
+    const held = new Promise<void>((r) => { release = r; });
+    const holder = t.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+      await tx.order.create({
+        data: {
+          restaurantId: rest.id, orderNumber: taken, type: 'DELIVERY', status: 'CONFIRMED',
+          customerName: 'Holder', customerPhone: '01000000000', subtotal: 10, total: 10, currency: 'EGP',
+        } as never,
+      });
+      await held;
+    });
+    await sleep(200);
+    const pending = postOrder(rest.slug, body).then((r) => r);
+    await sleep(400);
+    release();
+    await holder;
+    const res = await pending;
+    expect(res.status).toBe(201);
+    expect(res.body.orderNumber).toBe(taken + 1);
+    expect(await t.prisma.order.count({ where: { restaurantId: rest.id } })).toBe(4);
   });
 
   it('a suspended restaurant takes no new orders', async () => {

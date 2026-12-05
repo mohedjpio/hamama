@@ -108,6 +108,41 @@ describe('Public menu, cache, QR, themes, uploads (e2e, real PostgreSQL)', () =>
     await t.http.get(`/api/v1/restaurants/${rest.id}/qr`).expect(401);
   });
 
+  it('QR refuses a local host in production and encodes the real base when it is set', async () => {
+    const { rest, auth } = await publishMenuWithContent();
+    const savedEnv = process.env.NODE_ENV;
+    const savedBase = process.env.PUBLIC_WEB_BASE_URL;
+    const readPng = (res: { on: (e: string, f: (c: Buffer) => void) => void }, cb: (e: Error | null, b?: Buffer) => void) => {
+      const chunks: Buffer[] = [];
+      res.on('data', (c: Buffer) => chunks.push(c));
+      res.on('end', () => cb(null, Buffer.concat(chunks)));
+    };
+    try {
+      process.env.NODE_ENV = 'production';
+      delete process.env.PUBLIC_WEB_BASE_URL;
+      const missing = await t.http.get(`/api/v1/restaurants/${rest.id}/qr`)
+        .set('Authorization', auth).expect(503);
+      expect(missing.body.code).toBe('PUBLIC_BASE_URL_UNCONFIGURED');
+
+      process.env.PUBLIC_WEB_BASE_URL = 'http://localhost:3000';
+      const local = await t.http.get(`/api/v1/restaurants/${rest.id}/qr`)
+        .set('Authorization', auth).expect(503);
+      expect(local.body.code).toBe('PUBLIC_BASE_URL_LOCAL');
+
+      process.env.PUBLIC_WEB_BASE_URL = 'https://menu.hamama.app';
+      const ok = await t.http.get(`/api/v1/restaurants/${rest.id}/qr`)
+        .set('Authorization', auth).buffer(true).parse(readPng).expect(200);
+      const QRCode = await import('qrcode');
+      const expected = await QRCode.toBuffer(`https://menu.hamama.app/m/${rest.slug}?ref=qr`, {
+        type: 'png', margin: 2, width: 512,
+      });
+      expect((ok.body as Buffer).equals(expected)).toBe(true);
+    } finally {
+      if (savedEnv === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = savedEnv;
+      if (savedBase === undefined) delete process.env.PUBLIC_WEB_BASE_URL; else process.env.PUBLIC_WEB_BASE_URL = savedBase;
+    }
+  });
+
   it('upload accepts a real PNG via the local driver and rejects bad types', async () => {
     const { rest, auth } = await publishMenuWithContent();
     // 1x1 transparent PNG

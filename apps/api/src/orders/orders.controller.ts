@@ -1,6 +1,7 @@
 import {
-  Body, Controller, Get, MessageEvent, Param, ParseIntPipe, ParseUUIDPipe, Patch, Post, Query, Sse, UseGuards,
+  Body, Controller, Get, Put, MessageEvent, Param, ParseIntPipe, ParseUUIDPipe, Patch, Post, Query, Sse, UseGuards,
 } from '@nestjs/common';
+import { IsString, Length } from 'class-validator';
 import { Observable } from 'rxjs';
 import { OrderStatus, RestaurantRole } from '@prisma/client';
 import { errors } from '../common/errors';
@@ -8,8 +9,8 @@ import { KITCHEN_TARGETS, kitchenStatusEvent } from './orders.service';
 import { OrdersService } from './orders.service';
 import { PublicOrdersService } from './public-orders.service';
 import {
-  AssignCourierDto, ChatMessageDto, ChatMuteDto, CourierProfileDto, CourierStatusDto, CreateOrderDto, ListOrdersQueryDto,
-  UpdateCourierDto, UpdateOrderStatusDto,
+  ApplyDiscountDto, AssignCourierDto, RemoveDiscountDto, ChatMessageDto, ChatMuteDto, CollectOrderDto, CourierProfileDto, CourierStatusDto, CreateCounterOrderDto, CreateOrderDto, CreateTableOrderDto, ListOrdersQueryDto,
+  EditOrderDto, UpdateCourierDto, UpdateOrderStatusDto,
 } from './dto/orders.dto';
 import { RestaurantGuard } from '../common/guards/restaurant.guard';
 import { OrderEventsService } from './order-events.service';
@@ -27,6 +28,7 @@ export class OrdersController {
     private readonly orders: OrdersService,
     private readonly orderEvents: OrderEventsService,
     private readonly chatService: OrderChatService,
+    private readonly publicOrders: PublicOrdersService,
   ) {}
 
   /**
@@ -63,30 +65,100 @@ export class OrdersController {
     });
   }
 
+  /** Counter order: staff key in a walk-in or phone order. Cashier and up. */
+  @Post()
+  @RestaurantRoles(RestaurantRole.CASHIER)
+  async createCounter(@CurrentMembership() m: MembershipInfo, @Body() dto: CreateCounterOrderDto) {
+    const order = await this.publicOrders.createCounter(m.restaurantId, m.userId, dto);
+    // The creator sees the customer's phone on the order they keyed in.
+    return (await this.orders.decorate(m.restaurantId, [order], m.role, m.userId))[0];
+  }
+
   @Get()
   @RestaurantRoles(RestaurantRole.KITCHEN)
   list(@CurrentMembership() m: MembershipInfo, @Query() q: ListOrdersQueryDto) {
     if (m.role === RestaurantRole.KITCHEN) return this.orders.listForKitchen(m.restaurantId, q.status, q.limit);
-    return this.orders.list(m.restaurantId, q.status, q.limit);
+    return this.orders.list(m.restaurantId, q.status, q.limit, m.role, m.userId, {
+      scope: q.scope, type: q.type, method: q.method,
+    });
+  }
+
+  /** Edit an open order. Cashier and up; a cashier also types the edit password. */
+  @Patch(':orderId')
+  @RestaurantRoles(RestaurantRole.CASHIER)
+  editOrder(
+    @CurrentMembership() m: MembershipInfo,
+    @Param('orderId', ParseUUIDPipe) orderId: string,
+    @Body() dto: EditOrderDto,
+  ) {
+    return this.orders.editOrder(m.restaurantId, orderId, dto, m.userId, m.role);
+  }
+
+  /**
+   * A discount at the till: a fixed amount or a percentage off this order. It is
+   * gated exactly like editing an order: a cashier and a manager type the
+   * restaurant's edit password, the owner is not asked.
+   */
+  @Post(':orderId/discount')
+  @RestaurantRoles(RestaurantRole.CASHIER)
+  applyDiscount(
+    @CurrentMembership() m: MembershipInfo,
+    @Param('orderId', ParseUUIDPipe) orderId: string,
+    @Body() dto: ApplyDiscountDto,
+  ) {
+    return this.orders.applyDiscount(m.restaurantId, orderId, dto, m.userId, m.role);
+  }
+
+  /**
+   * Taking a discount back off: the order returns to its own total, and the
+   * receipt to what it was. Same gate as applying one.
+   */
+  @Delete(':orderId/discount')
+  @RestaurantRoles(RestaurantRole.CASHIER)
+  removeDiscount(
+    @CurrentMembership() m: MembershipInfo,
+    @Param('orderId', ParseUUIDPipe) orderId: string,
+    @Body() dto: RemoveDiscountDto,
+  ) {
+    return this.orders.removeDiscount(m.restaurantId, orderId, m.userId, m.role, dto.editPassword);
   }
 
   @Get(':orderId')
   @RestaurantRoles(RestaurantRole.KITCHEN)
   get(@CurrentMembership() m: MembershipInfo, @Param('orderId', ParseUUIDPipe) orderId: string) {
     if (m.role === RestaurantRole.KITCHEN) return this.orders.getForKitchen(m.restaurantId, orderId);
-    return this.orders.get(m.restaurantId, orderId);
+    return this.orders.getForStaff(m.restaurantId, orderId, m.role, m.userId);
+  }
+
+  /**
+   * Taking the money for a counter order. A pickup order is delivered by this
+   * same tap; a delivery order keeps waiting for the courier.
+   */
+  @Post(':orderId/collect')
+  @RestaurantRoles(RestaurantRole.CASHIER)
+  async collect(
+    @CurrentMembership() m: MembershipInfo,
+    @Param('orderId', ParseUUIDPipe) orderId: string,
+    @Body() dto: CollectOrderDto,
+  ) {
+    const updated = await this.orders.collect(m.restaurantId, orderId, m.userId, dto.collectedMethod, dto.deviceId);
+    if (m.role === RestaurantRole.CASHIER) return (await this.orders.decorate(m.restaurantId, [updated], m.role, m.userId))[0];
+    return updated;
   }
 
   /** Kitchen may only move CONFIRMED -> PREPARING -> READY; everything else is cashier and up. */
   @Patch(':orderId/status')
   @RestaurantRoles(RestaurantRole.KITCHEN)
-  updateStatus(
+  async updateStatus(
     @CurrentMembership() m: MembershipInfo,
     @Param('orderId', ParseUUIDPipe) orderId: string,
     @Body() dto: UpdateOrderStatusDto,
   ) {
     if (m.role === RestaurantRole.KITCHEN && !KITCHEN_TARGETS.includes(dto.status)) throw errors.forbiddenRole();
-    return this.orders.updateStatus(m.restaurantId, orderId, dto.status, m.userId, dto.collectedMethod ?? null);
+    const updated = await this.orders.updateStatus(m.restaurantId, orderId, dto.status, m.userId, dto.collectedMethod ?? null, m.role, dto.editPassword);
+    // A cashier gets the phone only on active orders, in this response too.
+    if (m.role === RestaurantRole.CASHIER) return (await this.orders.decorate(m.restaurantId, [updated], m.role, m.userId))[0];
+    return updated;
   }
 
   /** The order's chat with the customer and the courier. Cashier and up. */
@@ -135,7 +207,7 @@ export class OrdersController {
     @Param('orderId', ParseUUIDPipe) orderId: string,
     @Body() dto: AssignCourierDto,
   ) {
-    return this.orders.assignCourier(m.restaurantId, orderId, dto.courierUserId ?? null);
+    return this.orders.assignCourier(m.restaurantId, orderId, dto.courierUserId ?? null, m.role, dto.editPassword);
   }
 
   @Patch(':orderId/courier')
@@ -145,7 +217,7 @@ export class OrdersController {
     @Param('orderId', ParseUUIDPipe) orderId: string,
     @Body() dto: UpdateCourierDto,
   ) {
-    return this.orders.updateCourier(m.restaurantId, orderId, dto.name ?? null, dto.phone ?? null);
+    return this.orders.updateCourier(m.restaurantId, orderId, dto.name ?? null, dto.phone ?? null, m.role);
   }
 }
 
@@ -353,5 +425,63 @@ export class PublicOrdersController {
     @Ip() ip: string,
   ) {
     return this.publicOrders.cancel(slug.toLowerCase(), orderNumber, phone ?? '', ip ?? 'unknown');
+  }
+}
+
+/** The restaurant's order edit password, 4 to 64 characters. */
+export class SetEditPasswordDto {
+  @IsString()
+  @Length(4, 64)
+  password!: string;
+}
+
+/**
+ * The restaurant's one order edit password. A manager or the owner sets it and
+ * can see only whether it exists; the password itself is never readable back.
+ */
+@Controller('restaurants/:restaurantId/order-edit-password')
+@UseGuards(RestaurantGuard)
+@RestaurantRoles(RestaurantRole.MANAGER)
+export class OrderEditPasswordController {
+  constructor(private readonly orders: OrdersService) {}
+
+  @Get()
+  state(@Param('restaurantId', ParseUUIDPipe) restaurantId: string) {
+    return this.orders.editPasswordState(restaurantId);
+  }
+
+  @Put()
+  set(
+    @Param('restaurantId', ParseUUIDPipe) restaurantId: string,
+    @Body() dto: SetEditPasswordDto,
+  ) {
+    return this.orders.setEditPassword(restaurantId, dto.password);
+  }
+
+  /** Clearing it turns the lock off for everyone below manager. */
+  @Delete()
+  clear(@Param('restaurantId', ParseUUIDPipe) restaurantId: string) {
+    return this.orders.setEditPassword(restaurantId, null);
+  }
+}
+
+/**
+ * Guest ordering from a table QR. Public: the printed token is the credential.
+ * There is no type picker and no payment here — the order is always DINE_IN and
+ * the guest pays at the till.
+ */
+@Public()
+@Controller('public/tables')
+export class PublicTableOrdersController {
+  constructor(private readonly publicOrders: PublicOrdersService) {}
+
+  @Get(':token')
+  context(@Param('token') token: string) {
+    return this.publicOrders.tableContext(token);
+  }
+
+  @Post(':token/orders')
+  create(@Param('token') token: string, @Body() dto: CreateTableOrderDto, @Ip() ip: string) {
+    return this.publicOrders.createTableOrder(token, dto, ip ?? 'unknown');
   }
 }

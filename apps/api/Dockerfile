@@ -26,7 +26,7 @@ COPY --from=build --chown=app:app /app/package.json ./package.json
 USER app
 EXPOSE 3001
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
-  CMD wget -qO- "http://127.0.0.1:${API_PORT:-3001}/api/v1/health" || exit 1
+  CMD wget -qO- "http://127.0.0.1:${API_PORT:-3001}/api/v1/health/ready" || exit 1
 # Run migrations separately (one-off task), not on every container start:
 #   npx prisma migrate deploy --schema apps/api/prisma/schema.prisma
 CMD ["node", "apps/api/dist/main.js"]

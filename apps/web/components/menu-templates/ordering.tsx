@@ -33,6 +33,16 @@ export interface DeliveryZoneInfo {
   id: string; name: string; fee: string; minOrder: string; etaMinutes: number | null;
 }
 
+/** A guest who arrived by scanning a table's QR code. Present only on /m/[slug]?t=<token>. */
+export interface TableCtx {
+  token: string;
+  name: string;
+  /** No shift open right now: the order is held for the next shift instead of reaching the kitchen. */
+  shiftOpen: boolean;
+  /** The party currently seated at the table, or null when it is free. */
+  sessionId: string | null;
+}
+
 export interface Props {
   slug: string;
   lang: string;
@@ -42,6 +52,8 @@ export interface Props {
   delivery?: { prepMinutes?: number | null; zones?: DeliveryZoneInfo[] };
   /** Server tells us Paymob is configured; only then offer online payment. */
   onlinePayment?: boolean;
+  /** Set for a dine-in guest: no type picker, no phone, pay at the cashier. */
+  table?: TableCtx | null;
   /** Live menu products, used to rebuild a stored "order again" snapshot with current names/prices/availability. */
   products: Product[];
   /** Outside opening hours: browsing stays on, cart/checkout/reorder stop. */
@@ -57,6 +69,28 @@ export interface OrderingCtx {
 
 export const CART_KEY = (slug: string) => `menusaas-cart:${slug}`;
 export const LAST_ORDER_KEY = (slug: string) => `menusaas-last-order:${slug}`;
+/** The guest's name as last typed on a table order, so a second order on the same phone is one field away. */
+export const GUEST_NAME_KEY = (slug: string) => `menusaas-guest-name:${slug}`;
+/**
+ * The last table order this device placed, one per table. Keyed by the table's
+ * token so a guest who opens a different table's code never sees another
+ * table's order, and the guest can still read his number after a reload.
+ */
+export const TABLE_ORDER_KEY = (tableToken: string) => `menusaas-table-order:${tableToken}`;
+
+export interface TableOrderMemo {
+  tableToken: string;
+  /** The party's session. A strip only shows while that party is still the one seated. */
+  sessionId: string | null;
+  orderNumber: number;
+  total: string;
+  /** The order was held for the next shift, so the strip must not claim it was received. */
+  queued: boolean;
+  placedAt: string;
+}
+
+/** Local calendar day of a date, so yesterday's order is never shown as today's. */
+export const localDay = (d: Date) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
 /** Fired on this tab when an order is placed, so the chip updates without a reload. */
 export const LAST_ORDER_EVENT = 'menusaas:last-order';
 
@@ -138,7 +172,7 @@ export function PriceChip({ value, currency, lang }: { value: number | string; c
   );
 }
 
-export function OrderingLayer({ slug, lang, currency, isRtl, colors, delivery, onlinePayment, products, closed, closedLabel, children }: Props & { children: (openFor: (p: Product) => void, cartCtl: { count: number; openCart: () => void }) => React.ReactNode }) {
+export function OrderingLayer({ slug, lang, currency, isRtl, colors, delivery, onlinePayment, products, closed, closedLabel, table, children }: Props & { children: (openFor: (p: Product) => void, cartCtl: { count: number; openCart: () => void }) => React.ReactNode }) {
   const [cart, setCart] = useState<CartLine[]>([]);
   const [configuring, setConfiguring] = useState<Product | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -223,6 +257,34 @@ export function OrderingLayer({ slug, lang, currency, isRtl, colors, delivery, o
     return { added: lines.length, skipped };
   };
 
+  // The last table order on this device, shown above the menu so a reload does
+  // not lose the number and the guest does not order again by mistake.
+  const [lastTableOrder, setLastTableOrder] = useState<TableOrderMemo | null>(null);
+  const tableToken = table ? table.token : null;
+  useEffect(() => {
+    if (!tableToken) { setLastTableOrder(null); return; }
+    try {
+      const raw = localStorage.getItem(TABLE_ORDER_KEY(tableToken));
+      if (!raw) { setLastTableOrder(null); return; }
+      const memo = JSON.parse(raw) as TableOrderMemo;
+      const placed = new Date(memo.placedAt);
+      // Same table, same party (session), and today: anything else is not this
+      // guest's current order. A table freed and reseated gets a new session, so
+      // the previous party's strip never greets the next one.
+      const usable = memo.tableToken === tableToken
+        && (memo.sessionId ?? null) === (table?.sessionId ?? null)
+        && Number.isFinite(placed.getTime())
+        && localDay(placed) === localDay(new Date());
+      if (!usable) { localStorage.removeItem(TABLE_ORDER_KEY(tableToken)); setLastTableOrder(null); return; }
+      setLastTableOrder(memo);
+    } catch { setLastTableOrder(null); }
+  }, [tableToken, table?.sessionId]);
+
+  const dismissLastTableOrder = () => {
+    if (tableToken) { try { localStorage.removeItem(TABLE_ORDER_KEY(tableToken)); } catch { /* fine */ } }
+    setLastTableOrder(null);
+  };
+
   const [pop, setPop] = useState(false);
   useEffect(() => {
     if (count === 0) return;
@@ -233,6 +295,25 @@ export function OrderingLayer({ slug, lang, currency, isRtl, colors, delivery, o
 
   return (
     <>
+      {lastTableOrder && (
+        <div dir={isRtl ? 'rtl' : 'ltr'} role="status" style={{
+          display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.6rem',
+          padding: '0.55rem 0.9rem', fontSize: '0.85rem', color: colors.fg,
+          background: `${colors.accent}14`, borderBottom: `1px solid ${colors.accent}44`,
+        }}>
+          <span>
+            {t(lang, 'order.tableLast')} <strong>#{lastTableOrder.orderNumber}</strong>
+            {' · '}
+            {t(lang, lastTableOrder.queued ? 'order.tableLastQueued' : 'order.tableLastReceived')}
+          </span>
+          <button type="button" onClick={dismissLastTableOrder} style={{
+            background: 'none', border: 'none', color: colors.fg, opacity: 0.7,
+            fontSize: '0.8rem', fontWeight: 700, cursor: 'pointer', padding: '0.2rem 0.3rem', fontFamily: 'inherit',
+          }}>
+            {t(lang, 'order.tableLastDismiss')}
+          </button>
+        </div>
+      )}
       {children(openFor, { count, openCart: () => setDrawerOpen(true) })}
       {configuring && (
         <OptionsModal
@@ -262,7 +343,8 @@ export function OrderingLayer({ slug, lang, currency, isRtl, colors, delivery, o
         <CartDrawer
           slug={slug} cart={cart} setCart={setCart} lang={lang} currency={currency}
           isRtl={isRtl} colors={colors} delivery={delivery} onlinePayment={onlinePayment}
-          closed={closed} closedLabel={closedLabel}
+          closed={closed} closedLabel={closedLabel} table={table}
+          onTableOrderPlaced={setLastTableOrder}
           onClose={() => setDrawerOpen(false)}
         />
       )}

@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CacheService, PUBLIC_MENU_KEY } from '../cache/cache.service';
 import { SubscriptionsService } from '../billing/subscriptions.service';
@@ -64,24 +65,28 @@ export class ProductsService {
 
   async create(restaurantId: string, categoryId: string, dto: CreateProductDto) {
     await this.assertCategory(restaurantId, categoryId);
-    await this.subscriptions.assertWithinLimit(restaurantId, 'products');
-    const max = await this.prisma.client.product.aggregate({
-      where: { restaurantId, categoryId },
-      _max: { sortOrder: true },
-    });
-    const product = await this.prisma.client.product.create({
-      data: {
-        restaurantId,
-        categoryId,
-        name: dto.name,
-        nameEn: dto.nameEn,
-        nameFr: dto.nameFr,
-        description: dto.description,
-        descriptionEn: dto.descriptionEn,
-        descriptionFr: dto.descriptionFr,
-        basePrice: dto.basePrice,
-        sortOrder: (max._max.sortOrder ?? -1) + 1,
-      },
+    // The plan cap and the next sortOrder are both read-then-write: hold the
+    // restaurant row so two creates landing together cannot both pass the cap.
+    const product = await this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+      await this.subscriptions.assertWithinLimitTx(tx, restaurantId, 'products');
+      const max = await tx.product.aggregate({
+        where: { restaurantId, categoryId },
+        _max: { sortOrder: true },
+      });
+      return tx.product.create({
+        data: {
+          restaurantId,
+          categoryId,
+          name: dto.name,
+          nameEn: dto.nameEn,
+          nameFr: dto.nameFr,
+          description: dto.description,
+          descriptionEn: dto.descriptionEn,
+          descriptionFr: dto.descriptionFr,
+          basePrice: dto.basePrice,
+          sortOrder: (max._max.sortOrder ?? -1) + 1,
+        },
+      });
     });
     await this.invalidate(restaurantId);
     return product;

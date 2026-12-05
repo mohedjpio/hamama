@@ -19,6 +19,10 @@ describe('Courier role and assignment (e2e)', () => {
     await upgradeToPro(t.prisma, rest.id);
     return { owner, rest };
   }
+  // Cashier and manager assignments go through the order edit password, like the app.
+  const PW = 'gate-2026';
+  const setPw = (restId: string, who: { accessToken: string }) =>
+    t.http.put(`/api/v1/restaurants/${restId}/order-edit-password`).set('Authorization', bearer(who)).send({ password: PW });
   const order = (restaurantId: string, n: number, over: Record<string, unknown> = {}) =>
     t.prisma.order.create({
       data: {
@@ -57,45 +61,47 @@ describe('Courier role and assignment (e2e)', () => {
 
   describe('assignment', () => {
     it('cashier lists couriers and assigns, reassigns and unassigns on open delivery orders', async () => {
-      const { rest } = await setup();
+      const { owner, rest } = await setup();
       const cashier = await addStaff(t, rest.id, 'CASHIER', 'cash@shop.com');
       const c1 = await addStaff(t, rest.id, 'COURIER', 'c1@shop.com');
       const c2 = await addStaff(t, rest.id, 'COURIER', 'c2@shop.com');
       const o = await order(rest.id, 1);
+      await setPw(rest.id, owner).expect(200);
 
       const list = await t.http.get(`/api/v1/restaurants/${rest.id}/couriers`).set('Authorization', bearer(cashier)).expect(200);
       expect(list.body.map((c: { userId: string }) => c.userId).sort()).toEqual([c1.userId, c2.userId].sort());
 
       const url = `/api/v1/restaurants/${rest.id}/orders/${o.id}/courier-assignment`;
-      const a = await t.http.patch(url).set('Authorization', bearer(cashier)).send({ courierUserId: c1.userId }).expect(200);
+      const a = await t.http.patch(url).set('Authorization', bearer(cashier)).send({ courierUserId: c1.userId, editPassword: PW }).expect(200);
       expect(a.body.courierUserId).toBe(c1.userId);
       expect(a.body.courierAssignedAt).toBeTruthy();
-      const b = await t.http.patch(url).set('Authorization', bearer(cashier)).send({ courierUserId: c2.userId }).expect(200);
+      const b = await t.http.patch(url).set('Authorization', bearer(cashier)).send({ courierUserId: c2.userId, editPassword: PW }).expect(200);
       expect(b.body.courierUserId).toBe(c2.userId);
-      const c = await t.http.patch(url).set('Authorization', bearer(cashier)).send({ courierUserId: null }).expect(200);
+      const c = await t.http.patch(url).set('Authorization', bearer(cashier)).send({ courierUserId: null, editPassword: PW }).expect(200);
       expect(c.body.courierUserId).toBeNull();
       expect(c.body.courierAssignedAt).toBeNull();
     });
 
     it('enforces the plan cap on assignment too, not only on the invitation', async () => {
-      const { rest } = await setup(); // test pro plan: maxCouriers = 2
+      const { owner, rest } = await setup(); // test pro plan: maxCouriers = 2
       const cashier = await addStaff(t, rest.id, 'CASHIER', 'cash@shop.com');
       const c1 = await addStaff(t, rest.id, 'COURIER', 'c1@shop.com');
       const c2 = await addStaff(t, rest.id, 'COURIER', 'c2@shop.com');
       const c3 = await addStaff(t, rest.id, 'COURIER', 'c3@shop.com'); // over the cap, e.g. after a downgrade
       const url = `/api/v1/restaurants/${rest.id}/orders/${(await order(rest.id, 1)).id}/courier-assignment`;
+      await setPw(rest.id, owner).expect(200);
 
-      await t.http.patch(url).set('Authorization', bearer(cashier)).send({ courierUserId: c1.userId }).expect(200);
-      await t.http.patch(url).set('Authorization', bearer(cashier)).send({ courierUserId: c2.userId }).expect(200);
-      const over = await t.http.patch(url).set('Authorization', bearer(cashier)).send({ courierUserId: c3.userId }).expect(403);
+      await t.http.patch(url).set('Authorization', bearer(cashier)).send({ courierUserId: c1.userId, editPassword: PW }).expect(200);
+      await t.http.patch(url).set('Authorization', bearer(cashier)).send({ courierUserId: c2.userId, editPassword: PW }).expect(200);
+      const over = await t.http.patch(url).set('Authorization', bearer(cashier)).send({ courierUserId: c3.userId, editPassword: PW }).expect(403);
       expect(over.body.code).toBe('COURIER_LIMIT_REACHED');
 
       // a plan with no courier room cannot put anyone to work either
       await t.prisma.plan.update({ where: { code: 'pro' }, data: { maxCouriers: 0 } });
-      const none = await t.http.patch(url).set('Authorization', bearer(cashier)).send({ courierUserId: c1.userId }).expect(403);
+      const none = await t.http.patch(url).set('Authorization', bearer(cashier)).send({ courierUserId: c1.userId, editPassword: PW }).expect(403);
       expect(none.body.code).toBe('COURIER_LIMIT_REACHED');
       // unassigning is never blocked by the cap
-      await t.http.patch(url).set('Authorization', bearer(cashier)).send({ courierUserId: null }).expect(200);
+      await t.http.patch(url).set('Authorization', bearer(cashier)).send({ courierUserId: null, editPassword: PW }).expect(200);
     });
 
     it('rejects non-couriers, other restaurants, pickup orders and closed orders', async () => {
@@ -107,7 +113,7 @@ describe('Courier role and assignment (e2e)', () => {
       await upgradeToPro(t.prisma, otherRest.id);
       const theirs = await addStaff(t, otherRest.id, 'COURIER', 'theirs@shop.com');
       const base = `/api/v1/restaurants/${rest.id}/orders`;
-      const assign = (id: string, courierUserId: string | null, who = cashier) =>
+      const assign = (id: string, courierUserId: string | null, who = owner) =>
         t.http.patch(`${base}/${id}/courier-assignment`).set('Authorization', bearer(who)).send({ courierUserId });
 
       const o = await order(rest.id, 1);

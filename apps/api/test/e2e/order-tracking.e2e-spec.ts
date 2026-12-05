@@ -1,4 +1,4 @@
-import { TestApp, cleanAll, createRestaurant, createTestApp, registerAndLogin } from './app.helper';
+import { TestApp, addStaff, cleanAll, createRestaurant, createTestApp, registerAndLogin } from './app.helper';
 
 /**
  * Order tracking: the extended status flow (OUT_FOR_DELIVERY), courier
@@ -64,28 +64,31 @@ describe('Order tracking + courier (e2e)', () => {
     expect(res.body.code).toBe('ORDER_STATUS_INVALID');
   });
 
-  it('stores the courier with digits-only phone and validates the format', async () => {
+  it('free-text courier name/phone is closed; the courier is picked from the list and name/phone come from his account', async () => {
     const { owner, rest, order } = await setup();
-    const bad = await t.http.patch(`/api/v1/restaurants/${rest.id}/orders/${order.id}/courier`)
-      .set('Authorization', `Bearer ${owner.accessToken}`)
-      // passes the loose DTO shape (8 chars) but has only 7 digits
-      .send({ phone: '0100 555' });
-    expect(bad.status).toBe(400);
-    expect(bad.body.code).toBe('COURIER_PHONE_INVALID');
-
-    const ok = await t.http.patch(`/api/v1/restaurants/${rest.id}/orders/${order.id}/courier`)
-      .set('Authorization', `Bearer ${owner.accessToken}`)
-      .send({ name: 'كابتن سيد', phone: '+20 100 555 6677' });
+    const typed = await t.http.patch(`/api/v1/restaurants/${rest.id}/orders/${order.id}/courier`)
+      .set('Authorization', `Bearer ${owner.accessToken}`).send({ name: 'كابتن سيد', phone: '+20 100 555 6677' });
+    expect(typed.status).toBe(400);
+    expect(typed.body.code).toBe('COURIER_FROM_LIST_ONLY');
+    const courier = await addStaff(t, rest.id, 'COURIER', 'cour@track.com');
+    await t.prisma.restaurantMember.update({ where: { restaurantId_userId: { restaurantId: rest.id, userId: courier.userId } }, data: { phone: '+20 100 555 6677' } });
+    const ok = await t.http.patch(`/api/v1/restaurants/${rest.id}/orders/${order.id}/courier-assignment`)
+      .set('Authorization', `Bearer ${owner.accessToken}`).send({ courierUserId: courier.userId });
     expect(ok.status).toBe(200);
-    expect(ok.body.courierName).toBe('كابتن سيد');
     expect(ok.body.courierPhone).toBe('201005556677');
+    expect(ok.body.courierName).toBeTruthy();
+    const off = await t.http.patch(`/api/v1/restaurants/${rest.id}/orders/${order.id}/courier-assignment`)
+      .set('Authorization', `Bearer ${owner.accessToken}`).send({ courierUserId: null });
+    expect(off.body.courierName).toBeNull();
+    expect(off.body.courierPhone).toBeNull();
   });
 
   it('public lookup hides the courier until OUT_FOR_DELIVERY, and after completion', async () => {
     const { owner, rest, order } = await setup();
-    await t.http.patch(`/api/v1/restaurants/${rest.id}/orders/${order.id}/courier`)
-      .set('Authorization', `Bearer ${owner.accessToken}`)
-      .send({ name: 'كابتن سيد', phone: '01005556677' });
+    const courier = await addStaff(t, rest.id, 'COURIER', 'cour2@track.com');
+    await t.prisma.restaurantMember.update({ where: { restaurantId_userId: { restaurantId: rest.id, userId: courier.userId } }, data: { phone: '01005556677', sharePhone: true } });
+    await t.http.patch(`/api/v1/restaurants/${rest.id}/orders/${order.id}/courier-assignment`)
+      .set('Authorization', `Bearer ${owner.accessToken}`).send({ courierUserId: courier.userId });
 
     // still NEW: courier hidden even though it is set
     let res = await lookup(rest.slug, order.orderNumber);
@@ -103,7 +106,7 @@ describe('Order tracking + courier (e2e)', () => {
     res = await lookup(rest.slug, order.orderNumber);
     expect(res.body.status).toBe('OUT_FOR_DELIVERY');
     expect(res.body.courierPhone).toBe('01005556677');
-    expect(res.body.courierName).toBe('كابتن سيد');
+    expect(res.body.courierName).toBe('COURIER'); // name comes from the courier's account
 
     await setStatus(owner, rest.id, order.id, 'COMPLETED');
     res = await lookup(rest.slug, order.orderNumber);

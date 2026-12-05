@@ -5,6 +5,7 @@ import Link from 'next/link';
 import Nav from '../../components/Nav';
 import { apiFetch } from '../../lib/api';
 import { useI18n } from '../../components/I18n';
+import Footer from '../../components/Footer';
 
 interface Preview { restaurantName: string; role: string; email: string; accountExists: boolean }
 
@@ -47,6 +48,7 @@ function Accept() {
   }
 
   return (
+    <>
     <main className="container accept">
       <div className="card accept-card">
         {state === 'loading' && <p className="muted" role="status">{t('accept.loading')}</p>}
@@ -73,6 +75,8 @@ function Accept() {
         )}
       </div>
     </main>
+    <Footer />
+    </>
   );
 }
 

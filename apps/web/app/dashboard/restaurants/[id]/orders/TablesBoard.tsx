@@ -1,0 +1,125 @@
+'use client';
+import { useCallback, useEffect, useState } from 'react';
+import { apiFetch } from '../../../../../lib/api';
+import { useI18n } from '../../../../../components/I18n';
+import { formatPrice } from '../../../../../lib/format';
+
+interface BoardOrder {
+  id: string; orderNumber: number; guestName: string; total: string;
+  status: string; createdAt: string; queued: boolean; collected: boolean;
+}
+interface BoardTable {
+  id: string; name: string; capacity: number | null;
+  state: 'FREE' | 'BUSY' | 'OWING' | 'WAITING';
+  orders: BoardOrder[]; openCount: number; openTotal: string; owedTotal: string; waitingForShift: boolean;
+}
+
+/**
+ * The floor, next to the order board: every table with what is still open on it.
+ * Restaurant-wide, so a table order shows on every till. It refreshes itself
+ * every 15 seconds while the tab is visible, and on demand from the refresh button.
+ */
+export default function TablesBoard({ restaurantId }: { restaurantId: string }) {
+  const { t, locale } = useI18n();
+  const token = () => localStorage.getItem('accessToken')!;
+  const [data, setData] = useState<{ shiftOpen: boolean; currency: string; tables: BoardTable[] } | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      setData(await apiFetch(`/restaurants/${restaurantId}/tables/board`, { token: token() }));
+      setFailed(false);
+    } catch {
+      setFailed(true);
+    }
+  }, [restaurantId]);
+
+  useEffect(() => {
+    void load();
+    // Nothing to do while the tab is in the background; catch up when it returns.
+    const id = setInterval(() => { if (document.visibilityState === 'visible') void load(); }, 15000);
+    const onVisible = () => { if (document.visibilityState === 'visible') void load(); };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => { clearInterval(id); document.removeEventListener('visibilitychange', onVisible); };
+  }, [load]);
+
+  if (!data) {
+    return <p className="muted small" style={{ marginTop: '1rem' }}>{failed ? t('tablesBoard.failed') : t('tablesBoard.loading')}</p>;
+  }
+
+  return (
+    <section data-testid="tables-board" style={{ marginTop: '0.9rem' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+        <span style={{
+          fontSize: '0.82rem', fontWeight: 700, borderRadius: 999, padding: '0.2rem 0.7rem',
+          background: data.shiftOpen ? '#15803d14' : '#9d3d1314',
+          color: data.shiftOpen ? '#15803d' : '#9d3d13',
+        }}>
+          {data.shiftOpen ? t('tablesBoard.shiftOpen') : t('tablesBoard.shiftClosed')}
+        </span>
+        <button type="button" className="btn btn-ghost" onClick={() => void load()}>{t('tablesBoard.refresh')}</button>
+      </div>
+
+      {data.tables.length === 0 && (
+        <p className="muted small" style={{ marginTop: '1rem' }}>{t('tablesBoard.empty')}</p>
+      )}
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: '0.7rem', marginTop: '0.7rem' }}>
+        {data.tables.map((table) => {
+          // Owing money outranks busy: a table that is done but unpaid must be seen.
+          const state = table.state === 'OWING'
+            ? { label: t('tablesBoard.owing'), bg: '#c0392b14', fg: '#c0392b' }
+            : table.state === 'WAITING'
+              ? { label: t('tablesBoard.waiting'), bg: '#b9770e14', fg: '#b9770e' }
+              : table.state === 'BUSY'
+                ? { label: t('tablesBoard.busy'), bg: '#c14e1d14', fg: '#c14e1d' }
+                : { label: t('tablesBoard.free'), bg: '#15803d14', fg: '#15803d' };
+          return (
+            <article key={table.id} className="card" data-testid={`table-${table.name}`}
+              style={{ padding: '0.8rem 0.9rem', borderInlineStart: `4px solid ${state.fg}` }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '0.5rem' }}>
+                <strong style={{ fontSize: '1.05rem' }}>{table.name}</strong>
+                <span style={{ fontSize: '0.75rem', fontWeight: 800, borderRadius: 999, padding: '0.15rem 0.55rem', background: state.bg, color: state.fg }}>
+                  {state.label}
+                </span>
+              </div>
+              {table.capacity ? (
+                <p className="muted small" style={{ margin: '0.15rem 0 0' }}>
+                  {t('tablesBoard.seats').replace('{n}', String(table.capacity))}
+                </p>
+              ) : null}
+              {table.openCount === 0 ? (
+                <p className="muted small" style={{ margin: '0.5rem 0 0' }}>{t('tablesBoard.nothing')}</p>
+              ) : (
+                <>
+                  <ul style={{ listStyle: 'none', padding: 0, margin: '0.5rem 0 0' }}>
+                    {table.orders.map((o) => (
+                      <li key={o.id} style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem', fontSize: '0.85rem', padding: '0.2rem 0', borderBottom: '1px solid #00000010' }}>
+                        <span style={{ minWidth: 0 }}>
+                          <strong>#{o.orderNumber}</strong> {o.guestName}
+                          {o.queued && <span style={{ color: '#b9770e', fontWeight: 700 }}> · {t('tablesBoard.held')}</span>}
+                          {o.collected && <span style={{ color: '#1e8449', fontWeight: 700 }}> · {t('tablesBoard.paid')}</span>}
+                        </span>
+                        <span style={{ whiteSpace: 'nowrap' }}>{formatPrice(o.total, data.currency, locale)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <p style={{ margin: '0.45rem 0 0', fontSize: '0.85rem', fontWeight: 800, display: 'flex', justifyContent: 'space-between' }}>
+                    <span>{t('tablesBoard.openTotal')}</span>
+                    <span>{formatPrice(table.openTotal, data.currency, locale)}</span>
+                  </p>
+                  {table.state === 'OWING' && (
+                    <p style={{ margin: '0.2rem 0 0', fontSize: '0.85rem', fontWeight: 800, display: 'flex', justifyContent: 'space-between', color: '#c0392b' }}>
+                      <span>{t('tablesBoard.owed')}</span>
+                      <span>{formatPrice(table.owedTotal, data.currency, locale)}</span>
+                    </p>
+                  )}
+                </>
+              )}
+            </article>
+          );
+        })}
+      </div>
+    </section>
+  );
+}

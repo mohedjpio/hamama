@@ -93,6 +93,7 @@ export class RestaurantsService {
         ...(dto.openingHours !== undefined
           ? { openingHours: dto.openingHours === null ? Prisma.DbNull : (dto.openingHours as Prisma.InputJsonValue) }
           : {}),
+        ...(dto.autoPrint !== undefined ? { autoPrint: dto.autoPrint } : {}),
       },
       update: {
         ...(dto.phone !== undefined ? { phone: dto.phone } : {}),
@@ -102,6 +103,7 @@ export class RestaurantsService {
         ...(dto.openingHours !== undefined
           ? { openingHours: dto.openingHours === null ? Prisma.DbNull : (dto.openingHours as Prisma.InputJsonValue) }
           : {}),
+        ...(dto.autoPrint !== undefined ? { autoPrint: dto.autoPrint } : {}),
       },
     });
     // A replaced/removed logo frees its quota and its stored file.
@@ -110,6 +112,17 @@ export class RestaurantsService {
     }
     await this.cache.invalidate(PUBLIC_MENU_KEY(restaurant.slug));
     return settings;
+  }
+
+  /** The orders-board auto-print toggle. Cashier and up; delivery prints ignore it. */
+  async setAutoPrint(restaurantId: string, autoPrint: boolean) {
+    await this.getById(restaurantId);
+    await this.prisma.client.restaurantSetting.upsert({
+      where: { restaurantId },
+      create: { restaurantId, autoPrint },
+      update: { autoPrint },
+    });
+    return { autoPrint };
   }
 
   async update(restaurantId: string, dto: UpdateRestaurantDto) {

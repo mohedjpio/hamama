@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { IsIn, IsInt, IsOptional, IsString, IsTimeZone, Matches, Max, MaxLength, Min, MinLength, Validate, ValidatorConstraint, ValidatorConstraintInterface } from 'class-validator';
+import { IsBoolean, IsIn, IsInt, IsOptional, IsString, IsTimeZone, Matches, Max, MaxLength, Min, MinLength, Validate, ValidatorConstraint, ValidatorConstraintInterface } from 'class-validator';
 import { isValidOpeningHours } from '../../common/opening-hours';
 import type { OpeningHours } from '../../common/opening-hours';
 
@@ -147,4 +147,14 @@ export class UpdateSettingsDto {
   @IsOptional()
   @Validate(IsOpeningHoursConstraint)
   openingHours?: OpeningHours | null;
+
+  @IsOptional()
+  @IsBoolean()
+  autoPrint?: boolean;
+}
+
+/** The cashier's auto-print toggle on the orders board: one flag, nothing else. */
+export class UpdateAutoPrintDto {
+  @IsBoolean()
+  autoPrint!: boolean;
 }

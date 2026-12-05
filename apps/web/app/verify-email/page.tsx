@@ -2,6 +2,7 @@
 import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Nav from '../../components/Nav';
+import Footer from '../../components/Footer';
 import AuthCard from '../../components/AuthCard';
 import { Field, P } from '../../components/AuthStage';
 import { apiFetch } from '../../lib/api';
@@ -60,6 +61,7 @@ export default function VerifyEmailPage() {
           </Suspense>
         </AuthCard>
       </main>
+      <Footer />
     </>
   );
 }

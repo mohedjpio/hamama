@@ -7,6 +7,7 @@ import { useI18n } from '../../components/I18n';
 import { intlLocale } from '../../lib/i18n/core';
 import { formatPrice } from '../../lib/format';
 import PlansSection from '../../components/admin/PlansSection';
+import { BrandMark } from '../../components/Brand';
 
 interface Overview {
   restaurants: number;
@@ -246,9 +247,7 @@ export default function AdminPage() {
     <div className="oshell">
       <aside className="oside oside-strip">
         <a href="/admin" className="oside-brand">
-          <span className="oside-logo" aria-hidden="true">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2 3 7v6c0 5 4 8 9 9 5-1 9-4 9-9V7l-9-5z" /></svg>
-          </span>
+          <BrandMark size={34} className="brand-logo" />
           <span>{t('nav.brand')}</span>
         </a>
         <nav className="oside-nav" aria-label={t('admin.title')}>

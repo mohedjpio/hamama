@@ -1,11 +1,18 @@
 import { Injectable } from '@nestjs/common';
-import { Plan, Subscription, SubscriptionStatus } from '@prisma/client';
+import { Plan, Prisma, RestaurantRole, Subscription, SubscriptionStatus } from '@prisma/client';
 import { AdminPrismaService } from '../prisma/admin-prisma.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { errors } from '../common/errors';
 
 export const TRIAL_DAYS = 14;
 export const GRACE_DAYS = 3;
+
+/** The counts a plan caps. Couriers are capped separately by maxCouriers. */
+export type LimitKind = 'products' | 'menus' | 'teamMembers';
+
+/** Staff the plan grants beyond the owner account: everyone except the owner
+ *  (who is not a team member the plan sells) and couriers (their own cap). */
+const TEAM_ROLES: RestaurantRole[] = [RestaurantRole.MANAGER, RestaurantRole.CASHIER, RestaurantRole.KITCHEN];
 
 const USABLE: SubscriptionStatus[] = ['TRIAL', 'ACTIVE', 'PAST_DUE'];
 
@@ -55,7 +62,25 @@ export class SubscriptionsService {
     return { subscription: sub, plan: (sub as Subscription & { plan: Plan }).plan };
   }
 
-  async assertWithinLimit(restaurantId: string, kind: 'products' | 'menus' | 'teamMembers'): Promise<void> {
+  async assertWithinLimit(restaurantId: string, kind: LimitKind): Promise<void> {
+    await this.checkLimit(this.prisma.client as unknown as Prisma.TransactionClient, restaurantId, kind);
+  }
+
+  /**
+   * The same check inside the caller's transaction, after locking the
+   * restaurant row. Two requests that both read a count under the limit cannot
+   * both insert: the second waits for the first to commit and then sees it.
+   */
+  async assertWithinLimitTx(tx: Prisma.TransactionClient, restaurantId: string, kind: LimitKind): Promise<void> {
+    await tx.$executeRaw`SELECT id FROM "Restaurant" WHERE id = ${restaurantId}::uuid FOR UPDATE`;
+    await this.checkLimit(tx, restaurantId, kind);
+  }
+
+  private async checkLimit(
+    db: Prisma.TransactionClient,
+    restaurantId: string,
+    kind: LimitKind,
+  ): Promise<void> {
     const effective = await this.effectivePlan(restaurantId);
     if (!effective) {
       throw errors.forbiddenSubscription('SUBSCRIPTION_REQUIRED',
@@ -68,14 +93,28 @@ export class SubscriptionsService {
       plan.maxTeamMembers;
     if (limit === null || limit === undefined) return;
 
-    const count =
-      kind === 'products' ? await this.prisma.client.product.count({ where: { restaurantId } }) :
-      kind === 'menus' ? await this.prisma.client.menu.count({ where: { restaurantId } }) :
-      await this.prisma.client.restaurantMember.count({ where: { restaurantId } });
+    let count: number;
+    if (kind === 'products') {
+      count = await db.product.count({ where: { restaurantId } });
+    } else if (kind === 'menus') {
+      count = await db.menu.count({ where: { restaurantId } });
+    } else {
+      // Team members are the staff the plan grants beyond the owner account,
+      // counted the way couriers are: accounts plus open invitations, so a
+      // pending invite cannot be used to slip past the cap.
+      const [members, openInvites] = await Promise.all([
+        db.restaurantMember.count({ where: { restaurantId, role: { in: TEAM_ROLES } } }),
+        db.staffInvite.count({
+          where: { restaurantId, role: { in: TEAM_ROLES }, acceptedAt: null, revokedAt: null, expiresAt: { gt: new Date() } },
+        }),
+      ]);
+      count = members + openInvites;
+    }
 
     if (count >= limit) {
+      const noun = kind === 'teamMembers' ? 'team members' : kind;
       throw errors.forbiddenSubscription('SUBSCRIPTION_LIMIT',
-        `Your plan allows at most ${limit} ${kind}. Upgrade to add more.`);
+        `Your plan allows at most ${limit} ${noun}. Upgrade to add more.`);
     }
   }
 
@@ -102,13 +141,33 @@ export class SubscriptionsService {
     const quota = await this.storageQuotaBytes(restaurantId);
     if (quota === null) return;
     const used = await this.storageUsageBytes(restaurantId);
-    if (used + incomingBytes > quota) {
-      const mb = (n: number) => Math.round((n / (1024 * 1024)) * 10) / 10;
-      throw errors.forbiddenSubscription(
-        'STORAGE_QUOTA_EXCEEDED',
-        `Your plan allows ${mb(quota)} MB of image storage and ${mb(used)} MB is used. Remove images or upgrade.`,
-      );
-    }
+    if (used + incomingBytes > quota) throw this.storageRefusal(quota, used);
+  }
+
+  /**
+   * The storage check inside the caller's transaction, after locking the
+   * restaurant row, so two uploads landing together cannot both pass the
+   * quota and together exceed it.
+   */
+  async assertStorageAvailableTx(
+    tx: Prisma.TransactionClient,
+    restaurantId: string,
+    incomingBytes: number,
+  ): Promise<void> {
+    await tx.$executeRaw`SELECT id FROM "Restaurant" WHERE id = ${restaurantId}::uuid FOR UPDATE`;
+    const quota = await this.storageQuotaBytes(restaurantId);
+    if (quota === null) return;
+    const agg = await tx.mediaAsset.aggregate({ where: { restaurantId }, _sum: { bytes: true } });
+    const used = agg._sum.bytes ?? 0;
+    if (used + incomingBytes > quota) throw this.storageRefusal(quota, used);
+  }
+
+  private storageRefusal(quota: number, used: number) {
+    const mb = (n: number) => Math.round((n / (1024 * 1024)) * 10) / 10;
+    return errors.forbiddenSubscription(
+      'STORAGE_QUOTA_EXCEEDED',
+      `Your plan allows ${mb(quota)} MB of image storage and ${mb(used)} MB is used. Remove images or upgrade.`,
+    );
   }
 
   async cancel(restaurantId: string) {

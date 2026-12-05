@@ -291,7 +291,10 @@ export class BillingService {
    * client: the webhook request has no tenant context.
    */
   async processOrderPaymentWebhook(obj: Record<string, unknown>, hmacValid: boolean) {
-    const eventKey = `txn-${String(obj.id)}-${String(obj.success)}`;
+    // Normalized once, before the event key: the same transaction arriving as
+    // `true` and as `"true"` is ONE event, not two.
+    const success = obj.success === true || obj.success === 'true';
+    const eventKey = `txn-${String(obj.id)}-${success}`;
 
     if (!hmacValid) {
       this.rejectWebhook(eventKey);
@@ -314,33 +317,52 @@ export class BillingService {
       throw errors.paymentFailed('WEBHOOK_AMOUNT_MISMATCH', 'Amount or currency does not match the order');
     }
 
-    const success = obj.success === true || obj.success === 'true';
-
-    await this.adminDb.$transaction([
-      this.adminDb.paymentTransaction.create({
-        data: {
-          restaurantId: order.restaurantId,
-          provider: 'paymob',
-          providerRef: String(obj.id ?? ''),
-          amount: order.total,
-          currency: order.currency,
-          status: success ? 'PAID' : 'FAILED',
-        },
-      }),
-      this.adminDb.order.update({
-        where: { id: order.id },
-        data: {
-          paymentStatus: success ? 'PAID' : 'FAILED',
-          paidAt: success ? new Date() : null,
-        },
-      }),
-      this.adminDb.paymentWebhookEvent.update({
-        where: { provider_eventKey: { provider: 'paymob', eventKey } },
-        data: { processedAt: new Date() },
-      }),
-    ]);
-
-    return { status: success ? 'paid' : 'failed' };
+    try {
+      const outcome = await this.adminDb.$transaction(async (tx: Prisma.TransactionClient) => {
+        if (!success) {
+          // A failure never un-pays an order: money that already landed stays landed,
+          // whatever order the provider's retries arrive in.
+          const downgraded = await tx.order.updateMany({
+            where: { id: order.id, paymentStatus: { not: 'PAID' } },
+            data: { paymentStatus: 'FAILED', paidAt: null, version: { increment: 1 } },
+          });
+          if (downgraded.count === 0) {
+            await tx.paymentWebhookEvent.update({
+              where: { provider_eventKey: { provider: 'paymob', eventKey } },
+              data: { processedAt: new Date() },
+            });
+            return 'ignored';
+          }
+        } else {
+          await tx.order.update({
+            where: { id: order.id },
+            data: { paymentStatus: 'PAID', paidAt: new Date(), version: { increment: 1 } },
+          });
+        }
+        await tx.paymentTransaction.create({
+          data: {
+            restaurantId: order.restaurantId,
+            provider: 'paymob',
+            providerRef: String(obj.id ?? ''),
+            amount: order.total,
+            currency: order.currency,
+            status: success ? 'PAID' : 'FAILED',
+          },
+        });
+        await tx.paymentWebhookEvent.update({
+          where: { provider_eventKey: { provider: 'paymob', eventKey } },
+          data: { processedAt: new Date() },
+        });
+        return success ? 'paid' : 'failed';
+      });
+      return { status: outcome };
+    } catch (e) {
+      // Two deliveries of the same event at the same moment: the loser hits the
+      // (provider, providerRef) unique index. That is a duplicate, not an error to
+      // hand back to Paymob, which would only retry it.
+      if ((e as { code?: string }).code === 'P2002') return { status: 'duplicate' };
+      throw e;
+    }
   }
 
   /** Rejected (bad signature) events are never stored: only counted and logged. */
@@ -351,10 +373,17 @@ export class BillingService {
   }
 
   private async recordEvent(provider: string, eventKey: string, payload: unknown, hmacValid: boolean) {
-    await this.adminDb.paymentWebhookEvent.upsert({
-      where: { provider_eventKey: { provider, eventKey } },
-      create: { provider, eventKey, payload: payload as object, hmacValid },
-      update: {},
-    });
+    try {
+      await this.adminDb.paymentWebhookEvent.upsert({
+        where: { provider_eventKey: { provider, eventKey } },
+        create: { provider, eventKey, payload: payload as object, hmacValid },
+        update: {},
+      });
+    } catch (e) {
+      // Two deliveries of the same event at the same moment: the loser's create
+      // collides on the (provider, eventKey) key. The event is already recorded,
+      // which is the whole point of this row, so this is not an error.
+      if ((e as { code?: string }).code !== 'P2002') throw e;
+    }
   }
 }

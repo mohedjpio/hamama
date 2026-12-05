@@ -24,9 +24,41 @@ export interface CollectedReport {
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
+/** End-of-day money for one local day: the cashier's "إحصائيات" tab. */
+export interface DayReport {
+  date: string;
+  timezone: string;
+  currency: string;
+  orders: number;
+  amount: number;
+  /** Every channel that took money, DINE_IN included, so the rows add up to `amount`. */
+  byType: { type: 'DELIVERY' | 'PICKUP' | 'DINE_IN'; count: number; amount: number }[];
+  /** Delivery / table / counter split. Manager and owner only: absent for a cashier. */
+  channels?: { channel: 'DELIVERY' | 'PICKUP' | 'DINE_IN'; count: number; amount: number; share: number }[];
+  byMethod: { method: 'CASH' | 'CARD' | 'INSTAPAY' | 'EWALLET' | 'ONLINE'; count: number; amount: number }[];
+}
+
+/** What sold today, per item: the cashier's "إحصائيات الأصناف" tab. */
+export interface ItemsReport {
+  date: string;
+  timezone: string;
+  currency: string;
+  items: { name: string; variant: string | null; quantity: number; amount: number }[];
+  totalQuantity: number;
+  totalAmount: number;
+  /** Delivery fees for the same orders: money that is not any item's, kept apart so the page reconciles. */
+  deliveryFees: { count: number; amount: number };
+  /** Money given off at the till that day, so the grand total matches what was collected. */
+  discounts: number;
+  grandTotal: number;
+}
+
+
 /** The dashboard contract for GET /restaurants/:id/analytics/orders. */
 export interface OrdersStats {
   days: number;
+  /** IANA zone the hours and days are bucketed in. */
+  timezone?: string;
   currency: string;
   totals: { orders: number; cancelled: number; revenue: number; avgOrderValue: number };
   statusBreakdown: Record<string, number>;
@@ -225,7 +257,7 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
    * query on purpose, deliberately uncached, so it never reads or writes the
    * 45s orders-stats cache and always reflects the latest delivery.
    */
-  async collectedByMethod(restaurantId: string, date?: string): Promise<CollectedReport> {
+  async collectedByMethod(restaurantId: string, date?: string, onlyUserId?: string): Promise<CollectedReport> {
     const restaurant = await this.adminDb.restaurant.findUnique({
       where: { id: restaurantId },
       select: { timezone: true, currency: true },
@@ -241,6 +273,7 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
       restaurantId,
       status: 'COMPLETED' as const,
       collectedAt: { gte: window.start, lt: window.end },
+      ...(onlyUserId ? { collectedByUserId: onlyUserId } : {}),
     };
     const [grouped, online] = await Promise.all([
       this.prisma.client.order.groupBy({
@@ -249,7 +282,8 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
         _count: { _all: true },
         _sum: { total: true },
       }),
-      this.prisma.client.order.aggregate({
+      // A per-user view is about cash this user collected; online payments are nobody's cash.
+      onlyUserId ? Promise.resolve({ _count: { _all: 0 }, _sum: { total: null } }) : this.prisma.client.order.aggregate({
         where: { restaurantId, status: 'COMPLETED', paymentMethod: 'ONLINE', paymentStatus: 'PAID', paidAt: { gte: window.start, lt: window.end } },
         _count: { _all: true },
         _sum: { total: true },
@@ -274,6 +308,178 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
         count: online._count._all,
         amount: round2(Number(online._sum.total ?? 0)),
       },
+    };
+  }
+
+  /**
+   * Money for one local day, split by order type and by how it was paid. The
+   * cashier's end-of-day tab reads this. Own query, deliberately uncached, so
+   * it never touches the 45s orders-stats cache.
+   */
+  async dayReport(restaurantId: string, date?: string, role?: string): Promise<DayReport> {
+    const manager = role === undefined || role === 'OWNER' || role === 'MANAGER';
+    const restaurant = await this.adminDb.restaurant.findUnique({
+      where: { id: restaurantId },
+      select: { timezone: true, currency: true },
+    });
+    const tz = restaurant?.timezone ?? 'Africa/Cairo';
+    const [window] = await this.adminDb.$queryRaw<{ date: string; start: Date; end: Date }[]>`
+      SELECT d::text AS "date",
+             (d::timestamp AT TIME ZONE ${tz}) AS "start",
+             ((d + 1)::timestamp AT TIME ZONE ${tz}) AS "end"
+      FROM (SELECT COALESCE(${date ?? null}::date, (now() AT TIME ZONE ${tz})::date) AS d) s`;
+
+    const [collected, online] = await Promise.all([
+      this.prisma.client.order.groupBy({
+        by: ['type', 'collectedMethod'],
+        where: {
+          restaurantId,
+          // Money counts on the day it was collected, not the day the order was
+          // closed: a table order is paid while the guests are still sitting, and
+          // its cash must not vanish from the day until someone completes it.
+          // Delivery and pickup are already completed when the cashier collects,
+          // so this is the same set for them.
+          status: { not: 'CANCELLED' },
+          collectedMethod: { not: null },
+          collectedAt: { gte: window.start, lt: window.end },
+        },
+        _count: { _all: true },
+        _sum: { total: true },
+      }),
+      this.prisma.client.order.groupBy({
+        by: ['type'],
+        where: {
+          restaurantId, paymentMethod: 'ONLINE', paymentStatus: 'PAID',
+          paidAt: { gte: window.start, lt: window.end },
+        },
+        _count: { _all: true },
+        _sum: { total: true },
+      }),
+    ]);
+
+    // One row per type and method comes back, so the methods are merged here.
+    const merged = new Map<DayReport['byMethod'][number]['method'], { count: number; amount: number }>();
+    for (const g of collected) {
+      if (!g.collectedMethod) continue;
+      const cur = merged.get(g.collectedMethod) ?? { count: 0, amount: 0 };
+      cur.count += g._count._all;
+      cur.amount += Number(g._sum.total ?? 0);
+      merged.set(g.collectedMethod, cur);
+    }
+    const byMethod: DayReport['byMethod'] = [...merged.entries()].map(([method, v]) => ({
+      method, count: v.count, amount: round2(v.amount),
+    }));
+    const onlineCount = online.reduce((n, g) => n + g._count._all, 0);
+    const onlineAmount = round2(online.reduce((n, g) => n + Number(g._sum.total ?? 0), 0));
+    if (onlineCount) byMethod.push({ method: 'ONLINE', count: onlineCount, amount: onlineAmount });
+    byMethod.sort((a, b) => b.amount - a.amount);
+
+    // A table order's cash counts here too: every channel that took money gets a row.
+    const typeTotal = (t: 'DELIVERY' | 'PICKUP' | 'DINE_IN') => {
+      let count = 0;
+      let amount = 0;
+      for (const g of collected) if (g.type === t) { count += g._count._all; amount += Number(g._sum.total ?? 0); }
+      for (const g of online) if (g.type === t) { count += g._count._all; amount += Number(g._sum.total ?? 0); }
+      return { type: t, count, amount: round2(amount) };
+    };
+    const byType = [typeTotal('DELIVERY'), typeTotal('PICKUP'), typeTotal('DINE_IN')];
+    const amount = round2(byMethod.reduce((n, m) => n + m.amount, 0));
+    const channels = byType.map((t) => ({
+      channel: t.type,
+      count: t.count,
+      amount: t.amount,
+      share: amount > 0 ? round2((t.amount / amount) * 100) : 0,
+    }));
+
+    return {
+      date: window.date,
+      timezone: tz,
+      currency: restaurant?.currency ?? 'EGP',
+      orders: byType.reduce((n, t) => n + t.count, 0),
+      amount,
+      byType,
+      byMethod,
+      // The channel breakdown is the owner's and the manager's, not the cashier's.
+      ...(manager ? { channels } : {}),
+    };
+  }
+
+  /**
+   * What sold today, per item (name and variant as snapshotted on the order).
+   * Counts money that actually came in: delivered orders with a recorded
+   * collection, plus orders paid online today. Uncached, same reason as above.
+   */
+  async itemsReport(restaurantId: string, date?: string): Promise<ItemsReport> {
+    const restaurant = await this.adminDb.restaurant.findUnique({
+      where: { id: restaurantId },
+      select: { timezone: true, currency: true },
+    });
+    const tz = restaurant?.timezone ?? 'Africa/Cairo';
+    const [window] = await this.adminDb.$queryRaw<{ date: string; start: Date; end: Date }[]>`
+      SELECT d::text AS "date",
+             (d::timestamp AT TIME ZONE ${tz}) AS "start",
+             ((d + 1)::timestamp AT TIME ZONE ${tz}) AS "end"
+      FROM (SELECT COALESCE(${date ?? null}::date, (now() AT TIME ZONE ${tz})::date) AS d) s`;
+
+    const fees = await this.prisma.client.order.aggregate({
+      where: {
+        restaurantId,
+        OR: [
+          { status: 'COMPLETED', collectedAt: { gte: window.start, lt: window.end } },
+          { paymentMethod: 'ONLINE', paymentStatus: 'PAID', paidAt: { gte: window.start, lt: window.end } },
+        ],
+        deliveryFee: { gt: 0 },
+      },
+      _count: { _all: true },
+      _sum: { deliveryFee: true },
+    });
+
+    const grouped = await this.prisma.client.orderItem.groupBy({
+      by: ['productName', 'variantName'],
+      where: {
+        order: {
+          restaurantId,
+          OR: [
+            { status: 'COMPLETED', collectedAt: { gte: window.start, lt: window.end } },
+            { paymentMethod: 'ONLINE', paymentStatus: 'PAID', paidAt: { gte: window.start, lt: window.end } },
+          ],
+        },
+      },
+      _sum: { quantity: true, lineTotal: true },
+    });
+
+    const items = grouped
+      .map((g) => ({
+        name: g.productName,
+        variant: g.variantName,
+        quantity: g._sum.quantity ?? 0,
+        amount: round2(Number(g._sum.lineTotal ?? 0)),
+      }))
+      .sort((a, b) => b.quantity - a.quantity || b.amount - a.amount);
+
+    const totalAmount = round2(items.reduce((n, i) => n + i.amount, 0));
+    const deliveryFees = { count: fees._count._all, amount: round2(Number(fees._sum.deliveryFee ?? 0)) };
+    const discounts = await this.prisma.client.order.aggregate({
+      where: {
+        restaurantId,
+        OR: [
+          { status: 'COMPLETED', collectedAt: { gte: window.start, lt: window.end } },
+          { paymentMethod: 'ONLINE', paymentStatus: 'PAID', paidAt: { gte: window.start, lt: window.end } },
+        ],
+      },
+      _sum: { discountAmount: true },
+    });
+    const discountTotal = round2(Number(discounts._sum.discountAmount ?? 0));
+    return {
+      date: window.date,
+      timezone: tz,
+      currency: restaurant?.currency ?? 'EGP',
+      items,
+      totalQuantity: items.reduce((n, i) => n + i.quantity, 0),
+      totalAmount,
+      deliveryFees,
+      discounts: discountTotal,
+      grandTotal: round2(totalAmount + deliveryFees.amount - discountTotal),
     };
   }
 
@@ -384,6 +590,7 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
 
     return {
       days,
+      timezone: tz,
       currency: restaurant?.currency ?? 'EGP',
       totals: {
         orders: counted,

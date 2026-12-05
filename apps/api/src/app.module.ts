@@ -18,6 +18,10 @@ import { RateLimitModule } from './common/rate-limit/rate-limit.module';
 import { AnalyticsModule } from './analytics/analytics.module';
 import { AdminModule } from './admin/admin.module';
 import { OrdersModule } from './orders/orders.module';
+import { DiscountsModule } from './discounts/discounts.module';
+import { ShiftsModule } from './shifts/shifts.module';
+import { PrintingModule } from './printing/printing.module';
+import { TablesModule } from './tables/tables.module';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { ApiExceptionFilter } from './common/filters/http-exception.filter';
 import { TenantInterceptor } from './common/interceptors/tenant.interceptor';
@@ -43,6 +47,10 @@ import { NotificationsModule } from './notifications/notifications.module';
     AnalyticsModule,
     AdminModule,
     OrdersModule,
+    DiscountsModule,
+    ShiftsModule,
+    PrintingModule,
+    TablesModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },

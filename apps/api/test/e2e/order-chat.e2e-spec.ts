@@ -65,7 +65,7 @@ describe('Order chat (e2e)', () => {
 
     // reassignment keeps the history and the new courier reads it
     await t.http.patch(`/api/v1/restaurants/${rest.id}/orders/${o.id}/courier-assignment`)
-      .set('Authorization', bearer(cashier)).send({ courierUserId: c2.userId }).expect(200);
+      .set('Authorization', bearer(owner)).send({ courierUserId: c2.userId }).expect(200);
     const c2Thread = await t.http.get(`/api/v1/restaurants/${rest.id}/courier/orders/${o.id}/chat`).set('Authorization', bearer(c2)).expect(200);
     expect(c2Thread.body.messages.length).toBe(4);
     // and the old courier is out at once

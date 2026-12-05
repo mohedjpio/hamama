@@ -1,0 +1,5 @@
+{
+  "main": "agent.cjs",
+  "output": "hamama-print.blob",
+  "disableExperimentalSEAWarning": true
+}

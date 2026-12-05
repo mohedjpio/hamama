@@ -1,5 +1,6 @@
 'use client';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { useParams, usePathname, useRouter } from 'next/navigation';
 import { HOME, SECTIONS, Role, isRole, sectionHref, sectionOf } from '../../../../lib/roles';
 import { useI18n } from '../../../../components/I18n';
@@ -33,22 +34,23 @@ export default function RestaurantLayout({ children }: { children: React.ReactNo
   useEffect(() => {
     const tk = localStorage.getItem('accessToken');
     if (!tk) return;
-    apiFetch<{ role: string; restaurant: { id: string } }[]>('/restaurants', { token: tk })
+    apiFetch<{ role: string; restaurant: { id: string; name?: string; slug?: string } }[]>('/restaurants', { token: tk })
       .then((list) => {
         const mine = list.find((m) => m.restaurant.id === restaurantId);
-        if (mine && isRole(mine.role)) setRole(mine.role);
-        else router.replace('/dashboard');
+        if (!mine || !isRole(mine.role)) { router.replace('/dashboard'); return; }
+        setRole(mine.role);
+        // The courier cannot read the restaurant record (403): take the name from the membership list instead.
+        if (mine.role === 'COURIER') {
+          setMeta({ name: mine.restaurant.name ?? '', slug: mine.restaurant.slug ?? '' });
+          return;
+        }
+        return apiFetch<{ name: string; slug: string }>(`/restaurants/${restaurantId}`, { token: tk })
+          .then(setMeta).catch((e) => { if ((e as { code?: string }).code === 'STAFF_DISABLED_BY_PLAN') setDisabled(true); });
       }).catch(() => {});
-    apiFetch<{ name: string; slug: string }>(`/restaurants/${restaurantId}`, { token: tk })
-      .then(setMeta).catch((e) => { if ((e as { code?: string }).code === 'STAFF_DISABLED_BY_PLAN') setDisabled(true); });
   }, [restaurantId, router]);
 
   const section = sectionOf(pathname);
   const allowed = role ? SECTIONS[role].includes(section) : false;
-  // A role never lands on a page it cannot use: send it to its own home.
-  useEffect(() => {
-    if (role && !allowed) router.replace(sectionHref(restaurantId, HOME[role]));
-  }, [role, allowed, restaurantId, router]);
 
   const active = section;
 
@@ -64,6 +66,12 @@ export default function RestaurantLayout({ children }: { children: React.ReactNo
           <div className="staff-disabled" role="alert">
             <h2>{t('disabled.title')}</h2>
             <p>{t('disabled.body')}</p>
+          </div>
+        ) : role && !allowed ? (
+          <div className="staff-disabled" role="alert" data-testid="not-allowed">
+            <h2>{t('notAllowed.title')}</h2>
+            <p>{t('notAllowed.body')}</p>
+            <Link href={sectionHref(restaurantId, HOME[role])} className="btn btn-primary">{t('notAllowed.back')}</Link>
           </div>
         ) : allowed ? children : null}
       </OwnerShell>

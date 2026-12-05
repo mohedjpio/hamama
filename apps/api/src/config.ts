@@ -68,6 +68,23 @@ export function validateEnv(env: NodeJS.ProcessEnv = process.env): string[] {
     if (!has('WEB_BASE_URL')) {
       problems.push('WEB_BASE_URL is required in production (links inside transactional emails)');
     }
+    // Public links (the QR on a table, printed URLs) must point at the real shop.
+    // A production box with no base, or a localhost base, would print dead QRs.
+    if (!has('PUBLIC_WEB_BASE_URL')) {
+      problems.push('PUBLIC_WEB_BASE_URL is required in production (base of public links and QR codes; without it a printed QR would encode localhost)');
+    } else if (/^https?:\/\/([a-z0-9-]+\.)*(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])([:/]|$)/i.test(env.PUBLIC_WEB_BASE_URL!.trim())) {
+      problems.push('PUBLIC_WEB_BASE_URL must not point at localhost in production (a printed QR would be dead)');
+    }
+    // Email: a production box that cannot send is a box where nobody can verify
+    // an address or reset a password, so it refuses to boot instead of logging.
+    if (!has('RESEND_API_KEY')) {
+      problems.push('RESEND_API_KEY is required in production: without it verification and password-reset emails are only written to the log and never delivered');
+    }
+    if (!has('MAIL_FROM')) {
+      problems.push('MAIL_FROM is required in production (the sender address; it must be on a domain verified in Resend)');
+    } else if (/onboarding@resend\.dev|@your-domain\.com|@example\.com/i.test(env.MAIL_FROM!)) {
+      problems.push('MAIL_FROM still holds a placeholder or shared test sender; Resend only delivers from a verified domain');
+    }
   }
   return problems;
 }

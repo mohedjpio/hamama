@@ -1,4 +1,5 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, Res } from '@nestjs/common';
+import type { Response } from 'express';
 import { PrismaService } from '../prisma/prisma.service';
 import { CacheService } from '../cache/cache.service';
 import { Public } from '../common/decorators';
@@ -25,7 +26,7 @@ export class HealthController {
   /** Readiness for load balancers: DB + cache backend round-trips. */
   @Public()
   @Get('ready')
-  async ready() {
+  async ready(@Res({ passthrough: true }) res: Response) {
     let db = 'up';
     let cacheBackend = 'up';
     try {
@@ -41,6 +42,8 @@ export class HealthController {
       cacheBackend = 'down';
     }
     const ok = db === 'up' && cacheBackend === 'up';
+    // Load balancers and the container healthcheck read the status code, not the body.
+    if (!ok) res.status(503);
     return { status: ok ? 'ready' : 'not_ready', db, cache: cacheBackend, backend: this.cache.backend };
   }
 }

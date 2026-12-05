@@ -7,7 +7,7 @@ import { useI18n } from '../../../../../components/I18n';
 
 type KStatus = 'CONFIRMED' | 'PREPARING' | 'READY';
 interface KItem { id: string; name: string; variant: string | null; quantity: number; modifiers: { group: string; option: string }[] }
-interface KOrder { id: string; orderNumber: number; status: KStatus; type: 'DELIVERY' | 'PICKUP'; notes: string | null; createdAt: string; items: KItem[] }
+interface KOrder { id: string; orderNumber: number; status: KStatus; type: 'DELIVERY' | 'PICKUP'; notes: string | null; createdAt: string; editedAt?: string | null; items: KItem[] }
 
 function minutesSince(iso: string, now: number) { return Math.max(0, Math.floor((now - new Date(iso).getTime()) / 60000)); }
 
@@ -136,6 +136,7 @@ export default function KitchenPage() {
                       </li>
                     ))}
                   </ul>
+                  {o.editedAt && <p className="ticket-notes" data-testid="kitchen-edited"><b>✎ {t('orders.editedBadge')}</b></p>}
                   {o.notes && <p className="ticket-notes"><b>{t('kitchen.notes')}:</b> {o.notes}</p>}
                   {s === 'CONFIRMED' && <button type="button" className="btn btn-primary ticket-btn" disabled={busy === o.id} onClick={() => act(o, 'PREPARING')}>{t('kitchen.start')}</button>}
                   {s === 'PREPARING' && <button type="button" className="btn btn-primary ticket-btn ready" disabled={busy === o.id} onClick={() => act(o, 'READY')}>{t('kitchen.done')}</button>}

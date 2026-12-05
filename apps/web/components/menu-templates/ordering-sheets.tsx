@@ -2,8 +2,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { API_URL, mediaUrl } from '../../lib/api';
 import { formatPrice } from '../../lib/format';
-import { LAST_ORDER_EVENT, LAST_ORDER_KEY, OrderStatus, PriceChip, flyToCart, linePrice, t } from './ordering';
-import type { CartLine, Product, Props } from './ordering';
+import { GUEST_NAME_KEY, LAST_ORDER_EVENT, LAST_ORDER_KEY, OrderStatus, PriceChip, TABLE_ORDER_KEY, flyToCart, linePrice, t } from './ordering';
+import type { CartLine, Product, Props, TableCtx, TableOrderMemo } from './ordering';
 
 /* ---------------- Item options modal ---------------- */
 
@@ -140,9 +140,7 @@ export function OptionsModal({ p, lang, currency, colors, onClose, onAdd }: {
 
         <div className="ob-rise" style={{ display: 'flex', gap: '0.7rem', alignItems: 'center', marginTop: '1rem', animationDelay: `${150 + p.modifierGroups.length * 40}ms` }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', border: `1.5px solid ${colors.fg}33`, borderRadius: 10, padding: '0.3rem 0.6rem' }}>
-            <button type="button" onClick={() => setQty((q) => Math.max(1, q - 1))} style={stepBtn}>−</button>
-            <strong>{qty}</strong>
-            <button type="button" onClick={() => setQty((q) => Math.min(20, q + 1))} style={stepBtn}>+</button>
+            <Stepper value={qty} isRtl={lang === 'ar'} onMinus={() => setQty((q) => Math.max(1, q - 1))} onPlus={() => setQty((q) => Math.min(20, q + 1))} />
           </div>
           <button type="button" onClick={(e) => { flyToCart(e.currentTarget, colors.accent); confirm(); }} className={`ob-btn${confirmed ? ' ob-added' : ''}`} style={{
             flex: 1, background: colors.accent, color: colors.bg, border: 'none', borderRadius: 10,
@@ -162,16 +160,34 @@ export function OptionsModal({ p, lang, currency, colors, onClose, onAdd }: {
   );
 }
 
+const roundBtn: React.CSSProperties = { width: 40, height: 40, borderRadius: 999, border: '1.5px solid currentColor', background: 'none', fontSize: '1.3rem', fontWeight: 800, lineHeight: 1, cursor: 'pointer', color: 'inherit', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0 };
+
+/** Quantity control. In Arabic the plus sits on the right (first in reading order), the minus on the left. */
+function Stepper({ value, isRtl, onMinus, onPlus }: { value: number; isRtl: boolean; onMinus: () => void; onPlus: () => void }) {
+  const minus = <button key="m" type="button" aria-label="−" onClick={onMinus} style={roundBtn}>−</button>;
+  const plus = <button key="p" type="button" aria-label="+" onClick={onPlus} style={roundBtn}>+</button>;
+  return (
+    <div dir={isRtl ? 'rtl' : 'ltr'} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.7rem' }}>
+      {isRtl ? [plus, <strong key="v" style={{ minWidth: '1.5ch', textAlign: 'center', fontSize: '1.05rem' }}>{value}</strong>, minus]
+        : [minus, <strong key="v" style={{ minWidth: '1.5ch', textAlign: 'center', fontSize: '1.05rem' }}>{value}</strong>, plus]}
+    </div>
+  );
+}
+
 const stepBtn: React.CSSProperties = { background: 'none', border: 'none', fontSize: '1.1rem', fontWeight: 800, cursor: 'pointer', padding: '0 0.4rem', color: 'inherit' };
 
 /* ---------------- Cart drawer + checkout ---------------- */
 
-export function CartDrawer({ slug, cart, setCart, lang, currency, isRtl, colors, delivery, onlinePayment, closed, closedLabel, onClose }: {
+export function CartDrawer({ slug, cart, setCart, lang, currency, isRtl, colors, delivery, onlinePayment, closed, closedLabel, table, onClose, onTableOrderPlaced }: {
   slug: string; cart: CartLine[]; setCart: (c: CartLine[]) => void;
   lang: string; currency: string; isRtl: boolean; colors: Props['colors'];
   delivery?: Props['delivery']; onlinePayment?: boolean; onClose: () => void;
-  closed?: boolean; closedLabel?: string;
+  closed?: boolean; closedLabel?: string; table?: TableCtx | null;
+  /** Lets the menu show the order number above it once this drawer closes. */
+  onTableOrderPlaced?: (memo: TableOrderMemo) => void;
 }) {
+  // A guest who scanned a table code: dine-in only, one name field, pay at the cashier.
+  const isTable = !!table;
   const zones = delivery?.zones ?? [];
   const [zoneId, setZoneId] = useState('');
   const [step, setStep] = useState<'cart' | 'checkout' | 'done'>('cart');
@@ -179,7 +195,16 @@ export function CartDrawer({ slug, cart, setCart, lang, currency, isRtl, colors,
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
-  const [placed, setPlaced] = useState<{ orderNumber: number; total: string; paymentMethod?: string; paymentStatus?: string; paymentUrl?: string | null } | null>(null);
+  const [placed, setPlaced] = useState<{ orderNumber: number; total: string; queued?: boolean; paymentMethod?: string; paymentStatus?: string; paymentUrl?: string | null } | null>(null);
+
+  // Remember the guest's name on this device (per restaurant), prefilled next time.
+  useEffect(() => {
+    if (!isTable) return;
+    try {
+      const saved = localStorage.getItem(GUEST_NAME_KEY(slug));
+      if (saved) setForm((f) => (f.name ? f : { ...f, name: saved }));
+    } catch { /* storage blocked: the field just starts empty */ }
+  }, [isTable, slug]);
 
   const total = cart.reduce((n, l) => n + linePrice(l), 0);
   const selectedZone = zones.find((z) => z.id === zoneId);
@@ -194,7 +219,11 @@ export function CartDrawer({ slug, cart, setCart, lang, currency, isRtl, colors,
 
   const validate = () => {
     const e: Record<string, string> = {};
-    if (form.name.trim().length < 2) e.name = t(lang, 'order.errName');
+    // Name only, for a table order: 2-24 characters, any script. Single words,
+    // spaces and Arabic-Indic digits are all fine; only length is checked.
+    const name = form.name.trim();
+    if (isTable ? name.length < 2 || name.length > 24 : name.length < 2) e.name = t(lang, isTable ? 'order.tableErrName' : 'order.errName');
+    if (isTable) { setErrors(e); return Object.keys(e).length === 0; }
     const digits = form.phone.replace(/\D/g, '');
     if (digits.length < 8 || digits.length > 15) e.phone = t(lang, 'order.errPhone');
     if (form.type === 'DELIVERY' && form.address.trim().length < 5) e.address = t(lang, 'order.errAddress');
@@ -208,6 +237,48 @@ export function CartDrawer({ slug, cart, setCart, lang, currency, isRtl, colors,
     setSubmitting(true);
     setSubmitError('');
     try {
+      if (isTable) {
+        const guestName = form.name.trim();
+        const res = await fetch(`${API_URL}/public/tables/${encodeURIComponent(table!.token)}/orders`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            guestName,
+            notes: form.notes.trim() || undefined,
+            items: cart.map((l) => ({
+              productId: l.productId, variantId: l.variantId,
+              modifierOptionIds: l.modifierOptionIds, quantity: l.quantity,
+            })),
+          }),
+        });
+        if (res.status === 429) { setSubmitError(t(lang, 'order.rateLimited')); return; }
+        if (!res.ok) {
+          let code = '';
+          try { code = (await res.json())?.code ?? ''; } catch { /* ignore */ }
+          if (code === 'TABLE_NOT_FOUND') setSubmitError(t(lang, 'order.tableGone'));
+          else if (code === 'RESTAURANT_CLOSED') setSubmitError(t(lang, 'order.closed'));
+          else setSubmitError(t(lang, 'order.failed'));
+          return;
+        }
+        const body = await res.json();
+        setPlaced(body);
+        try { localStorage.setItem(GUEST_NAME_KEY(slug), guestName); } catch { /* fine */ }
+        // Keep the number on this device, one per table, so a reload does not
+        // wipe it and the guest does not order the same thing twice.
+        const memo: TableOrderMemo = {
+          tableToken: table!.token,
+          sessionId: body.sessionId ?? null,
+          orderNumber: body.orderNumber,
+          total: String(body.total),
+          queued: body.queued === true,
+          placedAt: new Date().toISOString(),
+        };
+        try { localStorage.setItem(TABLE_ORDER_KEY(table!.token), JSON.stringify(memo)); } catch { /* fine */ }
+        onTableOrderPlaced?.(memo);
+        setCart([]);
+        setStep('done');
+        return;
+      }
       const res = await fetch(`${API_URL}/public/menus/${slug}/orders`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -289,7 +360,7 @@ export function CartDrawer({ slug, cart, setCart, lang, currency, isRtl, colors,
       }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <h3 style={{ fontSize: '1.1rem', fontWeight: 800 }}>
-            {step === 'done' ? t(lang, 'order.placedTitle') : step === 'checkout' ? t(lang, 'order.checkout') : t(lang, 'order.cart')}
+            {isTable ? `${t(lang, 'order.tableFor')} · ${table!.name}` : step === 'done' ? t(lang, 'order.placedTitle') : step === 'checkout' ? t(lang, 'order.checkout') : t(lang, 'order.cart')}
           </h3>
           <button type="button" onClick={onClose} aria-label="close" style={{ background: 'none', border: 'none', fontSize: '1.3rem', cursor: 'pointer', color: colors.fg }}>✕</button>
         </div>
@@ -303,9 +374,7 @@ export function CartDrawer({ slug, cart, setCart, lang, currency, isRtl, colors,
                   <p style={{ fontWeight: 700, fontSize: '0.95rem' }}>{l.name}{l.variantName ? ` · ${l.variantName}` : ''}</p>
                   {l.modifiersSummary.map((m) => <p key={m} style={{ fontSize: '0.78rem', opacity: 0.65 }}>{m}</p>)}
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.35rem' }}>
-                    <button type="button" onClick={() => setQty(l.key, l.quantity - 1)} style={stepBtn}>−</button>
-                    <strong>{l.quantity}</strong>
-                    <button type="button" onClick={() => setQty(l.key, l.quantity + 1)} style={stepBtn}>+</button>
+                    <Stepper value={l.quantity} isRtl={isRtl} onMinus={() => setQty(l.key, l.quantity - 1)} onPlus={() => setQty(l.key, l.quantity + 1)} />
                     <button type="button" onClick={() => setQty(l.key, 0)} style={{ ...stepBtn, fontSize: '0.8rem', opacity: 0.6 }}>{t(lang, 'order.remove')}</button>
                   </div>
                 </div>
@@ -334,7 +403,14 @@ export function CartDrawer({ slug, cart, setCart, lang, currency, isRtl, colors,
 
         {step === 'checkout' && (
           <>
-            <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.8rem' }}>
+            {isTable && (
+              <>
+                {input('name', t(lang, 'order.tableName'), { required: true })}
+                {input('notes', t(lang, 'order.notes'), { textarea: true })}
+                <p style={{ fontSize: '0.82rem', opacity: 0.7, marginTop: '0.7rem' }}>{t(lang, 'order.tablePayAtCashier')}</p>
+              </>
+            )}
+            {!isTable && (<div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.8rem' }}>
               {(['DELIVERY', 'PICKUP'] as const).map((kind) => (
                 <button key={kind} type="button" onClick={() => setForm({ ...form, type: kind })} style={{
                   flex: 1, padding: '0.6rem', borderRadius: 10, cursor: 'pointer', fontWeight: 700,
@@ -344,7 +420,8 @@ export function CartDrawer({ slug, cart, setCart, lang, currency, isRtl, colors,
                   {t(lang, kind === 'DELIVERY' ? 'order.delivery' : 'order.pickup')}
                 </button>
               ))}
-            </div>
+            </div>)}
+            {!isTable && (<>
             {input('name', t(lang, 'order.name'), { required: true })}
             {input('phone', t(lang, 'order.phone'), { required: true, dir: 'ltr' })}
             {form.type === 'DELIVERY' && input('address', t(lang, 'order.address'), { required: true, textarea: true })}
@@ -392,6 +469,7 @@ export function CartDrawer({ slug, cart, setCart, lang, currency, isRtl, colors,
             ) : (
               <p style={{ fontSize: '0.8rem', opacity: 0.6, marginTop: '0.7rem' }}>{t(lang, 'order.payOnDelivery')}</p>
             )}
+            </>)}
             {submitError && <p role="alert" style={{ color: '#c0392b', fontSize: '0.85rem', marginTop: '0.5rem' }}>{submitError}</p>}
             {deliveryFee > 0 && (
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.88rem', marginTop: '0.7rem', opacity: 0.85 }}>
@@ -405,27 +483,33 @@ export function CartDrawer({ slug, cart, setCart, lang, currency, isRtl, colors,
             </div>
             <button type="button" disabled={submitting || minOrderShort > 0} onClick={submit} style={{ ...primaryBtn(colors), opacity: (submitting || minOrderShort > 0) ? 0.6 : 1 }}>
               {submitting
-                ? (form.paymentMethod === 'ONLINE' ? t(lang, 'order.payRedirecting') : t(lang, 'order.placing'))
-                : (form.paymentMethod === 'ONLINE' ? t(lang, 'order.payNow') : t(lang, 'order.placeOrder'))}
+                ? (form.paymentMethod === 'ONLINE' && !isTable ? t(lang, 'order.payRedirecting') : t(lang, 'order.placing'))
+                : isTable ? t(lang, 'order.tablePlace') : (form.paymentMethod === 'ONLINE' ? t(lang, 'order.payNow') : t(lang, 'order.placeOrder'))}
             </button>
           </>
         )}
 
         {step === 'done' && placed && (
           <div style={{ textAlign: 'center', padding: '1.4rem 0' }}>
-            <p style={{ fontSize: '2.2rem' }} aria-hidden>✓</p>
-            <p style={{ fontWeight: 800, fontSize: '1.15rem' }}>{t(lang, 'order.placedBody')}</p>
+            <p style={{ fontSize: '2.2rem' }} aria-hidden>{placed.queued ? '⏳' : '✓'}</p>
+            <p style={{ fontWeight: 800, fontSize: '1.15rem' }}>
+              {placed.queued ? t(lang, 'order.tableQueuedTitle') : isTable ? t(lang, 'order.tablePlacedTitle') : t(lang, 'order.placedBody')}
+            </p>
+            {placed.queued && <p style={{ marginTop: '0.5rem', fontSize: '0.88rem', opacity: 0.75 }}>{t(lang, 'order.tableQueuedBody')}</p>}
             <p style={{ marginTop: '0.6rem', fontSize: '1.6rem', fontWeight: 800, color: colors.accent }}>
               #{placed.orderNumber}
             </p>
             <p style={{ marginTop: '0.3rem' }}>{formatPrice(placed.total, currency, lang)}</p>
+            {isTable && !placed.queued && (
+              <p style={{ marginTop: '0.5rem', fontSize: '0.88rem', opacity: 0.75 }}>{t(lang, 'order.tablePayAtCashier')}</p>
+            )}
             {placed.paymentUrl && (
               <a href={placed.paymentUrl} style={{ ...primaryBtn(colors), display: 'block', textAlign: 'center', textDecoration: 'none', marginTop: '0.9rem' }}>
                 {t(lang, 'order.payNow')}
               </a>
             )}
-            <p style={{ fontSize: '0.82rem', opacity: 0.65, marginTop: '0.8rem' }}>{t(lang, 'order.placedHint')}</p>
-            <OrderStatus slug={slug} orderNumber={placed.orderNumber} phone={form.phone} lang={lang} colors={colors} />
+            {!isTable && <p style={{ fontSize: '0.82rem', opacity: 0.65, marginTop: '0.8rem' }}>{t(lang, 'order.placedHint')}</p>}
+            {!isTable && <OrderStatus slug={slug} orderNumber={placed.orderNumber} phone={form.phone} lang={lang} colors={colors} />}
           </div>
         )}
       </div>

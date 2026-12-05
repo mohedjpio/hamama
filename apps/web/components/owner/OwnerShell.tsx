@@ -7,6 +7,9 @@ import LanguageSwitcher from '../LanguageSwitcher';
 import { apiFetch } from '../../lib/api';
 import DashSplash, { shouldSplash } from './DashSplash';
 import { Role, SECTIONS, Section, sectionHref } from '../../lib/roles';
+import PrintRunner from './PrintRunner';
+import { BrandMark } from '../Brand';
+import Copyright from '../Copyright';
 
 /**
  * Dribbble-style owner shell: inline-start sidebar navigation + top header
@@ -132,12 +135,21 @@ export default function OwnerShell({
   const allLinks: { key: Section; label: string; icon: keyof typeof ICONS }[] = [
     { key: 'overview', label: t('owner.navOverview'), icon: 'overview' },
     { key: 'orders', label: t('owner.navOrders'), icon: 'orders' },
+    { key: 'pos', label: t('owner.navPos'), icon: 'orders' },
+    { key: 'shift', label: t('shift.nav'), icon: 'kitchen' },
+    { key: 'history', label: t('owner.navHistory'), icon: 'orders' },
+    { key: 'stats', label: t('owner.navStats'), icon: 'analytics' },
+    { key: 'items', label: t('owner.navItems'), icon: 'analytics' },
+    { key: 'shifts', label: t('shift.navLog'), icon: 'team' },
     { key: 'kitchen', label: t('staff.navKitchen'), icon: 'kitchen' },
     { key: 'courier', label: t('courier.nav'), icon: 'orders' },
     { key: 'couriers', label: t('couriers.title'), icon: 'orders' },
     { key: 'menu', label: t('owner.navMenu'), icon: 'menu' },
     { key: 'analytics', label: t('owner.navAnalytics'), icon: 'analytics' },
+    { key: 'discounts', label: t('discounts.nav'), icon: 'billing' },
     { key: 'team', label: t('staff.navTeam'), icon: 'team' },
+    { key: 'tables', label: t('tables.nav'), icon: 'menu' },
+    { key: 'printers', label: t('printers.nav'), icon: 'kitchen' },
     { key: 'billing', label: t('billing.nav'), icon: 'billing' },
   ];
   // Navigation only shows what the role may open (the API enforces it as well).
@@ -162,14 +174,14 @@ export default function OwnerShell({
 
   return (
     <div className="oshell" data-splash={opening ? '1' : undefined} data-collapsed={collapsed ? '1' : '0'}>
-      {splash && <DashSplash brand={t('nav.brand')} icon={<Icon d={ICONS.restaurants} />} />}
+      {splash && <DashSplash brand={t('nav.brand')} icon={<BrandMark size={58} />} />}
       <button type="button" className="oside-toggle" onClick={toggleCollapsed} aria-expanded={!collapsed}
         aria-controls="owner-sidebar" aria-label={collapsed ? t('owner.expand') : t('owner.collapse')}>
         <Icon d={ICONS.collapse} />
       </button>
       <aside id="owner-sidebar" className={'oside' + (open ? ' open' : '')}>
         <Link href="/dashboard" className="oside-brand" onClick={() => setOpen(false)}>
-          <span className="oside-logo" aria-hidden="true"><Icon d={ICONS.restaurants} /></span>
+          <BrandMark size={34} className="brand-logo" />
           <span className="oside-lbl">{t('nav.brand')}</span>
         </Link>
         <div className="oside-search" role="search" data-tip={t('owner.sideSearch')}>
@@ -272,6 +284,9 @@ export default function OwnerShell({
           </span>
         </header>
         <div className="ocontent" key={pathKey}>{children}</div>
+        {/* Any open dashboard page is the till's printer: it leases and prints due checks. */}
+        {restaurantId && <PrintRunner />}
+        <Copyright className="ofoot" />
       </div>
     </div>
   );

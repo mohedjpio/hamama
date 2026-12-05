@@ -35,5 +35,8 @@ export async function apiFetch<T>(
     });
   }
   if (res.status === 204) return undefined as T;
-  return (await res.json()) as T;
+  // An empty 200 is a real answer (the shift endpoints return null that way).
+  const text = await res.text();
+  if (!text) return null as T;
+  return JSON.parse(text) as T;
 }

@@ -1,0 +1,120 @@
+# Production stack: Caddy terminates TLS for both hosts and proxies to the app.
+# Nothing but Caddy publishes a port, so the API and the web app are reachable
+# only through HTTPS on the two hostnames.
+#
+#   cp .env.production.example .env.production && edit it
+#   docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build
+#
+# Day-to-day deploys go through scripts/deploy.sh (dump, migrate, restart).
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: menusaas
+      POSTGRES_USER: menusaas_owner
+      POSTGRES_PASSWORD: "${DB_OWNER_PASSWORD:?set in .env.production}"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U menusaas_owner -d menusaas"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # One-off: applies migrations (incl. the RLS role), rotates the app-role
+  # password, seeds plan rows. Runs on every deploy before the API restarts.
+  migrate:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: "postgresql://menusaas_owner:${DB_OWNER_PASSWORD:?}@db:5432/menusaas"
+      APP_ROLE_PASSWORD: "${APP_ROLE_PASSWORD:?}"
+    command: >
+      sh -c "npx prisma migrate deploy --schema apps/api/prisma/schema.prisma
+      && node scripts/set-app-role-password.mjs
+      && npm run db:seed --workspace apps/api"
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      NODE_ENV: production
+      API_PORT: "3001"
+      DATABASE_URL: "postgresql://menusaas_owner:${DB_OWNER_PASSWORD:?}@db:5432/menusaas"
+      APP_DATABASE_URL: "postgresql://menusaas_app:${APP_ROLE_PASSWORD:?}@db:5432/menusaas"
+      JWT_ACCESS_SECRET: "${JWT_ACCESS_SECRET:?}"
+      JWT_REFRESH_SECRET: "${JWT_REFRESH_SECRET:?}"
+      CORS_ORIGINS: "${CORS_ORIGINS:?}"
+      WEB_BASE_URL: "${WEB_BASE_URL:?}"
+      PUBLIC_WEB_BASE_URL: "${PUBLIC_WEB_BASE_URL:-}"
+      TRUST_PROXY: "${TRUST_PROXY:-1}"
+      RESEND_API_KEY: "${RESEND_API_KEY:?set in .env.production - production refuses to boot without it}"
+      MAIL_FROM: "${MAIL_FROM:?set in .env.production - sender on a verified Resend domain}"
+      UPLOAD_DIR: /data/uploads
+      REDIS_URL: "${REDIS_URL:-}"
+      CLOUDINARY_CLOUD_NAME: "${CLOUDINARY_CLOUD_NAME:-}"
+      CLOUDINARY_API_KEY: "${CLOUDINARY_API_KEY:-}"
+      CLOUDINARY_API_SECRET: "${CLOUDINARY_API_SECRET:-}"
+      PAYMOB_API_KEY: "${PAYMOB_API_KEY:-}"
+      PAYMOB_PUBLIC_KEY: "${PAYMOB_PUBLIC_KEY:-}"
+      PAYMOB_HMAC_SECRET: "${PAYMOB_HMAC_SECRET:-}"
+      PAYMOB_INTEGRATION_ID: "${PAYMOB_INTEGRATION_ID:-}"
+      TWILIO_ACCOUNT_SID: "${TWILIO_ACCOUNT_SID:-}"
+      TWILIO_AUTH_TOKEN: "${TWILIO_AUTH_TOKEN:-}"
+      TWILIO_WHATSAPP_FROM: "${TWILIO_WHATSAPP_FROM:-}"
+      TWILIO_SMS_FROM: "${TWILIO_SMS_FROM:-}"
+    volumes:
+      # Uploads must live on the volume: the API refuses to boot on local storage
+      # that sits on the container filesystem.
+      - uploads:/data/uploads
+    expose:
+      - "3001"
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: "${NEXT_PUBLIC_API_URL:?}"
+        NEXT_PUBLIC_API_ORIGIN: "${NEXT_PUBLIC_API_ORIGIN:?}"
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_started
+    expose:
+      - "3000"
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - api
+      - web
+    environment:
+      WEB_HOST: "${WEB_HOST:?}"
+      API_HOST: "${API_HOST:?}"
+      ACME_EMAIL: "${ACME_EMAIL:?}"
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  pgdata:
+  uploads:
+  caddy_data:
+  caddy_config:

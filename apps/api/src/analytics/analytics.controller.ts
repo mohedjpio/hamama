@@ -50,6 +50,51 @@ export class AnalyticsController {
     return this.analytics.collectedByMethod(m.restaurantId, date);
   }
 
+  /**
+   * End-of-day money for one local day, split by order type and payment
+   * method. Cashier and up: it is the cashier's own end-of-day report.
+   */
+  @Get('restaurants/:restaurantId/reports/day')
+  @UseGuards(RestaurantGuard)
+  @RestaurantRoles(RestaurantRole.CASHIER)
+  day(
+    @CurrentMembership() m: MembershipInfo,
+    @Query('date') date?: string,
+  ) {
+    if (date !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      throw errors.badRequest('DATE_INVALID', 'date must be YYYY-MM-DD');
+    }
+    return this.analytics.dayReport(m.restaurantId, date, m.role);
+  }
+
+  /** What sold today per item. Cashier and up, same day window as the report above. */
+  @Get('restaurants/:restaurantId/reports/items')
+  @UseGuards(RestaurantGuard)
+  @RestaurantRoles(RestaurantRole.CASHIER)
+  items(
+    @CurrentMembership() m: MembershipInfo,
+    @Query('date') date?: string,
+  ) {
+    if (date !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      throw errors.badRequest('DATE_INVALID', 'date must be YYYY-MM-DD');
+    }
+    return this.analytics.itemsReport(m.restaurantId, date);
+  }
+
+  /** The caller's own collected cash for one local day. Cashier and up; only orders they completed. */
+  @Get('restaurants/:restaurantId/reports/my-collected')
+  @UseGuards(RestaurantGuard)
+  @RestaurantRoles(RestaurantRole.CASHIER)
+  myCollected(
+    @CurrentMembership() m: MembershipInfo,
+    @Query('date') date?: string,
+  ) {
+    if (date !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      throw errors.badRequest('DATE_INVALID', 'date must be YYYY-MM-DD');
+    }
+    return this.analytics.collectedByMethod(m.restaurantId, date, m.userId);
+  }
+
   @Get('restaurants/:restaurantId/analytics/orders')
   @UseGuards(RestaurantGuard)
   @RestaurantRoles(RestaurantRole.MANAGER)

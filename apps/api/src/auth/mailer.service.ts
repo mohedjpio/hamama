@@ -134,7 +134,10 @@ export class MailerService {
 
   private async send(to: string, subject: string, html: string): Promise<void> {
     if (!this.apiKey) {
-      this.logger.log(`[dev-mail] to=${to} subject=${subject} html=${html}`);
+      // The body carries live verification and reset links: info log gets the
+      // envelope only, the full message is a debug line for local work.
+      this.logger.log(`[dev-mail] to=${to} subject=${subject} (log transport, body at debug level)`);
+      this.logger.debug(`[dev-mail] to=${to} html=${html}`);
       return;
     }
     const res = await fetch('https://api.resend.com/emails', {

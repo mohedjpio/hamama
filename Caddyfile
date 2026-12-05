@@ -1,0 +1,19 @@
+# Two hostnames, one TLS terminator. Hostnames come from .env.production
+# (WEB_HOST=app.example.com, API_HOST=api.example.com); Caddy gets certificates
+# for both from Let's Encrypt automatically and renews them.
+{
+	email {$ACME_EMAIL}
+	# Uncomment for a staging run against the Let's Encrypt test CA:
+	# acme_ca https://acme-staging-v02.api.letsencrypt.org/directory
+}
+
+{$WEB_HOST} {
+	encode zstd gzip
+	reverse_proxy web:3000
+}
+
+{$API_HOST} {
+	encode zstd gzip
+	# The API answers on /api/v1; uploads are served from the same origin.
+	reverse_proxy api:3001
+}

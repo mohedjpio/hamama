@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { useI18n } from './I18n';
 import LanguageSwitcher from './LanguageSwitcher';
+import { BrandMark } from './Brand';
 
 export default function Nav() {
   const { t } = useI18n();
@@ -18,11 +19,7 @@ export default function Nav() {
     <header className="nav-wrap">
       <nav className="nav">
         <a href="/" className="brand">
-          <span className="brand-mark" aria-hidden="true">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
-              <path d="M8 5h8M8 12h8M8 19h5" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" />
-            </svg>
-          </span>
+          <BrandMark size={30} className="brand-logo" />
           {t('nav.brand')}
         </a>
         <span className="nav-links">{links}</span>
