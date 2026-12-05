@@ -3,7 +3,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { errors } from '../common/errors';
 import { normalizePhone } from './public-orders.service';
-import { PublicOrdersService } from './public-orders.service';
+import { MenuPricingService } from './menu-pricing.service';
 import { OrderEventsService } from './order-events.service';
 import { ApplyDiscountDto, EditOrderDto } from './dto/orders.dto';
 import { discountAmountFor, orderTotal } from './order-pricing';
@@ -21,7 +21,7 @@ export class OrderEditsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly orders: OrdersService,
-    private readonly publicOrders: PublicOrdersService,
+    private readonly pricing: MenuPricingService,
     private readonly events: OrderEventsService,
   ) {}
 
@@ -96,7 +96,7 @@ export class OrderEditsService {
         }
       }
       if (adds.length) {
-        const priced = await this.publicOrders.priceItems(restaurantId, adds as never);
+        const priced = await this.pricing.priceItems(restaurantId, adds as never);
         newLines = priced.itemCreates;
       }
       itemsTotal = keep.reduce((a, k) => a.add(k.lineTotal), new Prisma.Decimal(0))
@@ -119,7 +119,7 @@ export class OrderEditsService {
     if (typeChanged || dto.deliveryZoneId) {
       if (nextType === 'PICKUP') { fee = new Prisma.Decimal(0); zone = null; }
       else {
-        const r = await this.publicOrders.resolveDelivery(restaurantId, 'DELIVERY', dto.deliveryZoneId, itemsTotal);
+        const r = await this.pricing.resolveDelivery(restaurantId, 'DELIVERY', dto.deliveryZoneId, itemsTotal);
         fee = r.deliveryFee; zone = r.deliveryZoneName;
       }
     }

@@ -3,6 +3,7 @@ import { CourierSelfController, CouriersController, OrderEditPasswordController,
 import { OrdersService } from './orders.service';
 import { OrderCouriersService } from './order-couriers.service';
 import { OrderEditsService } from './order-edits.service';
+import { MenuPricingService } from './menu-pricing.service';
 import { PublicOrdersService } from './public-orders.service';
 import { OrderEventsService } from './order-events.service';
 import { OrderChatService } from './order-chat.service';
@@ -15,6 +16,6 @@ import { PrintingModule } from '../printing/printing.module';
 @Module({
   imports: [PrismaModule, RateLimitModule, MediaModule, PrintingModule],
   controllers: [OrdersController, CouriersController, CourierSelfController, OrderEditPasswordController, PublicOrderChatController, PublicOrdersController, PublicTableOrdersController],
-  providers: [OrdersService, OrderCouriersService, OrderEditsService, PublicOrdersService, OrderEventsService, OrderChatService, CourierReportService],
+  providers: [OrdersService, OrderCouriersService, OrderEditsService, MenuPricingService, PublicOrdersService, OrderEventsService, OrderChatService, CourierReportService],
 })
 export class OrdersModule {}
