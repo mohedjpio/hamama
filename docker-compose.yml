@@ -5,14 +5,15 @@
 # against a production-mode boot is the verified equivalent of this flow.
 services:
   db:
-    image: postgres:16-alpine
+    # Same major as docker-compose.prod.yml, and the same 18 volume layout below.
+    image: postgres:18-alpine
     restart: unless-stopped
     environment:
       POSTGRES_DB: menusaas
       POSTGRES_USER: menusaas_owner
       POSTGRES_PASSWORD: ${DB_OWNER_PASSWORD:?set in .env}
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      - pgdata:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U menusaas_owner -d menusaas"]
       interval: 5s

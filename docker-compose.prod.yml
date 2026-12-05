@@ -8,14 +8,19 @@
 # Day-to-day deploys go through scripts/deploy.sh (dump, migrate, restart).
 services:
   db:
-    image: postgres:16-alpine
+    # Pinned to the major the migration chain, the dump and the restore drill were
+    # proved against (18.7), so the box that runs it is the box we tested.
+    # PostgreSQL 18 images keep PGDATA in /var/lib/postgresql/18/docker, so the
+    # volume mounts /var/lib/postgresql; .../data (the 16-and-older layout) would
+    # leave the data outside the volume.
+    image: postgres:18-alpine
     restart: unless-stopped
     environment:
       POSTGRES_DB: menusaas
       POSTGRES_USER: menusaas_owner
       POSTGRES_PASSWORD: "${DB_OWNER_PASSWORD:?set in .env.production}"
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      - pgdata:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U menusaas_owner -d menusaas"]
       interval: 5s
