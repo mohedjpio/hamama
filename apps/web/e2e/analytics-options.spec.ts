@@ -1,9 +1,16 @@
 import { test, expect, Page } from '@playwright/test';
 
 const API = 'http://localhost:3001/api/v1';
+// Every dish carries an add button; a dish with sizes or extras says
+// "customize and add", a plain one says "add to cart". Both add the dish.
+const ADD_BTN = 'button[aria-label="add to cart"], button[aria-label="customize and add"]';
 
 /** Batch: options editor (variants/modifiers) + menu analytics wiring. */
 test.describe('options editor + analytics (real browser + real API + real DB)', () => {
+  // The guest menu records nothing for a crawler or a link previewer, and
+  // Playwright's own UA says "HeadlessChrome". A real guest is a normal
+  // browser, so the spec presents one; without this no event is ever sent.
+  test.use({ userAgent: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36' });
   const email = `pw-analytics-${Date.now()}@test.com`;
   let slug = '';
   let restaurantId = '';
@@ -56,11 +63,11 @@ test.describe('options editor + analytics (real browser + real API + real DB)', 
       if (r.url().includes('/events')) types.push(JSON.parse(r.postData() ?? '{}').type);
     });
     await page.goto(`/m/${slug}`);
-    await page.waitForSelector('button[aria-label="customize and add"]');
+    await page.waitForSelector(ADD_BTN);
     await page.waitForTimeout(800);
     expect(types).toContain('view');
     expect(types).toContain('category_view');
-    await page.locator('button[aria-label="customize and add"]').first().click();
+    await page.locator(ADD_BTN).first().click();
     await page.waitForTimeout(800);
     expect(types).toContain('product_view');
     // builder live-preview (design override params) must not count as a customer
@@ -71,7 +78,7 @@ test.describe('options editor + analytics (real browser + real API + real DB)', 
     // the QR landing URL (?ref=qr) is attributed as a scan, not a plain view
     types.length = 0;
     await page.goto(`/m/${slug}?ref=qr`);
-    await page.waitForSelector('button[aria-label="customize and add"]');
+    await page.waitForSelector(ADD_BTN);
     await page.waitForTimeout(800);
     expect(types).toContain('qr_scan');
     expect(types).not.toContain('view');
@@ -80,7 +87,7 @@ test.describe('options editor + analytics (real browser + real API + real DB)', 
   test('owner analytics page shows the events that just happened', async ({ page }) => {
     await login(page);
     await page.goto(`/m/${slug}`); // one more real view
-    await page.waitForSelector('button[aria-label="customize and add"]');
+    await page.waitForSelector(ADD_BTN);
     await page.goto(`/dashboard/restaurants/${restaurantId}/analytics`);
     await expect(page.getByText('مشاهدات المنيو').first()).toBeVisible();
     // totals card shows a non-zero view count
