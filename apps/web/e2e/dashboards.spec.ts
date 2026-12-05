@@ -70,7 +70,9 @@ test.describe('dashboards (real browser + real API + real DB)', () => {
     await expect(page.getByText('متوسط الطلب')).toBeVisible();
     await expect(page.getByText('الطلبات والإيراد يوميًا')).toBeVisible();
     await expect(page.getByText('حالات الطلبات')).toBeVisible();
-    await expect(page.getByText('أوقات الذروة (بتوقيت UTC)')).toBeVisible();
+    // The heading names the restaurant's own clock (GMT+2 for the seeded
+    // restaurant, which is on the +120 offset), not a fixed UTC label.
+    await expect(page.getByText('أوقات الذروة (GMT+2)')).toBeVisible();
     await expect(page.getByText('الأكثر طلبًا')).toBeVisible();
     // 2 orders x base 70: quantities 2+1 -> revenue 210, top product مولوخية
     await expect(page.getByText('٢١٠٫٠٠ ج.م.').or(page.getByText('٢١٠ ج.م.')).first()).toBeVisible();

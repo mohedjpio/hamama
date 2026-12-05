@@ -32,26 +32,26 @@ test.describe('template preview strip (dashboard picker)', () => {
 
   test('every template card carries a live, inert preview', async ({ page }) => {
     await login(page);
-    const orbit = page.locator('button', { hasText: 'دائري 3D' });
-    const slider = page.locator('button', { hasText: 'سلايدر' });
+    const orbit = page.getByRole('button', { name: 'دائري 3D' });
+    const slider = page.getByRole('button', { name: 'سلايدر' });
     await expect(orbit.locator('.ob-orbit-card').first()).toBeAttached();
     await expect(slider.locator('.ob-slider-track').first()).toBeAttached();
     // previews are hidden from assistive tech and not interactive
     await expect(orbit.locator('[aria-hidden][inert]').first()).toBeAttached();
     // classic list template renders a real mini menu too (sample data product)
-    await page.locator('button', { hasText: 'كلاسيكي' }).scrollIntoViewIfNeeded();
-    await expect(page.locator('button', { hasText: 'كلاسيكي' }).getByText('كباب حلبي').first()).toBeAttached();
+    await page.getByRole('button', { name: 'كلاسيكي' }).scrollIntoViewIfNeeded();
+    await expect(page.getByRole('button', { name: 'كلاسيكي' }).getByText('كباب حلبي').first()).toBeAttached();
   });
 
   test('slider preview auto-advances, orbit preview rotates', async ({ page }) => {
     await login(page);
     // auto-advance only runs while the preview is on screen
-    await page.locator('button', { hasText: 'دائري 3D' }).scrollIntoViewIfNeeded();
+    await page.getByRole('button', { name: 'دائري 3D' }).scrollIntoViewIfNeeded();
     await page.waitForTimeout(500);
-    const track = page.locator('button', { hasText: 'سلايدر' }).locator('.ob-slider-track').first();
+    const track = page.getByRole('button', { name: 'سلايدر' }).locator('.ob-slider-track').first();
     const t0 = await track.evaluate((el) => (el as HTMLElement).style.transform);
     await expect.poll(() => track.evaluate((el) => (el as HTMLElement).style.transform), { timeout: 12000 }).not.toBe(t0);
-    const front = () => page.locator('button', { hasText: 'دائري 3D' }).locator('.ob-orbit-card[aria-hidden="false"]').first().innerText();
+    const front = () => page.getByRole('button', { name: 'دائري 3D' }).locator('.ob-orbit-card[aria-hidden="false"]').first().innerText();
     const f0 = await front();
     await expect.poll(front, { timeout: 12000 }).not.toBe(f0);
   });
@@ -60,11 +60,11 @@ test.describe('template preview strip (dashboard picker)', () => {
     const ctx = await browser.newContext({ reducedMotion: 'reduce' });
     const page = await ctx.newPage();
     await login(page);
-    const track = page.locator('button', { hasText: 'سلايدر' }).locator('.ob-slider-track').first();
+    const track = page.getByRole('button', { name: 'سلايدر' }).locator('.ob-slider-track').first();
     const t0 = await track.evaluate((el) => (el as HTMLElement).style.transform);
     await page.waitForTimeout(8000);
     expect(await track.evaluate((el) => (el as HTMLElement).style.transform)).toBe(t0);
-    const d = await page.locator('button', { hasText: 'دائري 3D' }).locator('.ob-orbit-card').first().evaluate((el) => getComputedStyle(el).transitionDuration);
+    const d = await page.getByRole('button', { name: 'دائري 3D' }).locator('.ob-orbit-card').first().evaluate((el) => getComputedStyle(el).transitionDuration);
     expect(d.split(',').every((s) => parseFloat(s) === 0)).toBe(true);
     await ctx.close();
   });

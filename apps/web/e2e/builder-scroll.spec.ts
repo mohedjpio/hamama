@@ -19,6 +19,9 @@ test.describe('menu builder: live preview must not hijack page scroll', () => {
     const headers = { authorization: `Bearer ${login.accessToken}` };
     const rest = await (await request.post(`${API}/restaurants`, { headers, data: { name: `مطعم التمرير ${Date.now()}` } })).json();
     restaurantId = rest.id;
+    // The QR test needs a menu to open; it makes its own here instead of
+    // depending on the menu the first test creates through the UI.
+    await request.post(`${API}/restaurants/${restaurantId}/menus`, { headers, data: { name: 'منيو QR' } });
   });
 
   async function login(page: import('@playwright/test').Page) {
@@ -38,6 +41,10 @@ test.describe('menu builder: live preview must not hijack page scroll', () => {
     await menuInput.scrollIntoViewIfNeeded();
     await menuInput.click();
     await page.keyboard.type('منيو الاختبار');
+    // Where the owner is before the create. The page is tall enough that this
+    // is not zero (the info card sits above the menus), so the guard below
+    // compares before and after instead of expecting an absolute position.
+    const before = await page.evaluate(() => window.scrollY);
     await page.locator('form', { has: menuInput }).getByRole('button').click();
     await page.getByText('الحالة: مسودة').waitFor();
 
@@ -46,14 +53,14 @@ test.describe('menu builder: live preview must not hijack page scroll', () => {
     await expect(page.locator('iframe[title]')).toHaveCount(1, { timeout: 15000 });
     await page.waitForTimeout(3500);
     const y = await page.evaluate(() => window.scrollY);
-    expect(y).toBeLessThan(200);
+    expect(Math.abs(y - before), `page moved from ${before} to ${y} when the preview mounted`).toBeLessThan(40);
   });
 
   test('the QR image actually renders (CSP must allow the blob: object URL)', async ({ page }) => {
     await login(page);
     await page.goto(`/dashboard/restaurants/${restaurantId}`);
     await page.getByRole('heading', { name: 'محرر المنيو' }).waitFor();
-    await page.locator('.pill', { hasText: 'منيو الاختبار' }).click();
+    await page.locator('.pill', { hasText: 'منيو QR' }).click();
     await page.getByRole('button', { name: 'رمز QR' }).click();
     const img = page.locator('img[alt="QR"]');
     await img.waitFor();
