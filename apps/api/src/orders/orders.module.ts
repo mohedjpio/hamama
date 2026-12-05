@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { CourierSelfController, CouriersController, OrderEditPasswordController, OrdersController, PublicOrderChatController, PublicOrdersController, PublicTableOrdersController } from './orders.controller';
 import { OrdersService } from './orders.service';
 import { OrderCouriersService } from './order-couriers.service';
+import { OrderEditsService } from './order-edits.service';
 import { PublicOrdersService } from './public-orders.service';
 import { OrderEventsService } from './order-events.service';
 import { OrderChatService } from './order-chat.service';
@@ -14,6 +15,6 @@ import { PrintingModule } from '../printing/printing.module';
 @Module({
   imports: [PrismaModule, RateLimitModule, MediaModule, PrintingModule],
   controllers: [OrdersController, CouriersController, CourierSelfController, OrderEditPasswordController, PublicOrderChatController, PublicOrdersController, PublicTableOrdersController],
-  providers: [OrdersService, OrderCouriersService, PublicOrdersService, OrderEventsService, OrderChatService, CourierReportService],
+  providers: [OrdersService, OrderCouriersService, OrderEditsService, PublicOrdersService, OrderEventsService, OrderChatService, CourierReportService],
 })
 export class OrdersModule {}

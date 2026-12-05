@@ -8,6 +8,7 @@ import { errors } from '../common/errors';
 import { KITCHEN_TARGETS, kitchenStatusEvent } from './orders.service';
 import { OrdersService } from './orders.service';
 import { OrderCouriersService } from './order-couriers.service';
+import { OrderEditsService } from './order-edits.service';
 import { PublicOrdersService } from './public-orders.service';
 import {
   ApplyDiscountDto, AssignCourierDto, RemoveDiscountDto, ChatMessageDto, ChatMuteDto, CollectOrderDto, CourierProfileDto, CourierStatusDto, CreateCounterOrderDto, CreateOrderDto, CreateTableOrderDto, ListOrdersQueryDto,
@@ -27,6 +28,7 @@ import { MAX_AVATAR_BYTES, STORAGE_DRIVER, StorageDriver, sniffImageMime } from 
 export class OrdersController {
   constructor(
     private readonly orders: OrdersService,
+    private readonly edits: OrderEditsService,
     private readonly orderEvents: OrderEventsService,
     private readonly chatService: OrderChatService,
     private readonly publicOrders: PublicOrdersService,
@@ -92,7 +94,7 @@ export class OrdersController {
     @Param('orderId', ParseUUIDPipe) orderId: string,
     @Body() dto: EditOrderDto,
   ) {
-    return this.orders.editOrder(m.restaurantId, orderId, dto, m.userId, m.role);
+    return this.edits.editOrder(m.restaurantId, orderId, dto, m.userId, m.role);
   }
 
   /**
@@ -107,7 +109,7 @@ export class OrdersController {
     @Param('orderId', ParseUUIDPipe) orderId: string,
     @Body() dto: ApplyDiscountDto,
   ) {
-    return this.orders.applyDiscount(m.restaurantId, orderId, dto, m.userId, m.role);
+    return this.edits.applyDiscount(m.restaurantId, orderId, dto, m.userId, m.role);
   }
 
   /**
@@ -121,7 +123,7 @@ export class OrdersController {
     @Param('orderId', ParseUUIDPipe) orderId: string,
     @Body() dto: RemoveDiscountDto,
   ) {
-    return this.orders.removeDiscount(m.restaurantId, orderId, m.userId, m.role, dto.editPassword);
+    return this.edits.removeDiscount(m.restaurantId, orderId, m.userId, m.role, dto.editPassword);
   }
 
   @Get(':orderId')
