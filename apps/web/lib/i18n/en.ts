@@ -18,7 +18,7 @@ export default {
     byMethod: 'By payment method', byType: 'By order type', none: 'None yet',
     empty: 'No orders in this period.', failed: 'Could not load the currency analysis.',
     period: { today: 'Today', week: 'This week', month: 'This month', custom: 'Custom' },
-    from: 'From', to: 'To',
+    from: 'From', to: 'To', dateHint: 'Use day/month/year, like 05/12/2026.',
   },
   shift: {
     channels: 'By channel',

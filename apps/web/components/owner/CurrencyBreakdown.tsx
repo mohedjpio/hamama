@@ -32,6 +32,20 @@ export default function CurrencyBreakdown({ restaurantId }: { restaurantId: stri
   const [period, setPeriod] = useState<Period>('today');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
+  // The fields read day/month/year, the one shape this screen uses. The value
+  // sent to the API is the ISO date behind it.
+  const [fromText, setFromText] = useState('');
+  const [toText, setToText] = useState('');
+  const parseDay = (text: string) => {
+    const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(text.trim());
+    if (!m) return '';
+    const [, d, mo, y] = m;
+    const iso = `${y}-${mo.padStart(2, '0')}-${d.padStart(2, '0')}`;
+    const probe = new Date(`${iso}T00:00:00Z`);
+    return !Number.isNaN(probe.getTime()) && probe.getUTCDate() === Number(d) ? iso : '';
+  };
+  const badFrom = fromText.trim() !== '' && from === '';
+  const badTo = toText.trim() !== '' && to === '';
   const [data, setData] = useState<Payload | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -51,6 +65,13 @@ export default function CurrencyBreakdown({ restaurantId }: { restaurantId: stri
 
   const lines = data?.currencies ?? [];
   const money = (v: number, cur: string) => formatPrice(v, cur, locale);
+  // One date shape on the whole screen: day/month/year, the Egyptian habit,
+  // whatever the browser's own date widget happens to render.
+  const day = (iso?: string) => {
+    if (!iso) return '';
+    const [y, m, d] = iso.split('-');
+    return `${d}/${m}/${y}`;
+  };
 
   return (
     <section className="card" style={{ padding: '1rem 1.1rem', marginTop: '1rem' }} data-testid="currency-breakdown">
@@ -77,9 +98,14 @@ export default function CurrencyBreakdown({ restaurantId }: { restaurantId: stri
       {period === 'custom' && (
         <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', marginTop: '0.6rem', flexWrap: 'wrap' }}>
           <label className="small muted" htmlFor="currency-from">{t('currency.from')}</label>
-          <input id="currency-from" type="date" className="input" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} />
+          <input id="currency-from" type="text" inputMode="numeric" placeholder="DD/MM/YYYY" className="input"
+            aria-invalid={badFrom} value={fromText}
+            onChange={(e) => { setFromText(e.target.value); setFrom(parseDay(e.target.value)); }} />
           <label className="small muted" htmlFor="currency-to">{t('currency.to')}</label>
-          <input id="currency-to" type="date" className="input" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} />
+          <input id="currency-to" type="text" inputMode="numeric" placeholder="DD/MM/YYYY" className="input"
+            aria-invalid={badTo} value={toText}
+            onChange={(e) => { setToText(e.target.value); setTo(parseDay(e.target.value)); }} />
+          {(badFrom || badTo) && <span className="small" style={{ color: 'var(--danger, #b91c1c)' }}>{t('currency.dateHint')}</span>}
         </div>
       )}
 
@@ -104,7 +130,7 @@ export default function CurrencyBreakdown({ restaurantId }: { restaurantId: stri
                 <div className="muted small" style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', marginTop: '0.15rem' }}>
                   <span>{t('currency.orders')}: {line.orders}</span>
                   <span>{t('currency.avg')}: {money(line.avgOrderValue, line.currency)}</span>
-                  <span>{t('currency.range')}: {data?.period.from} → {data?.period.to}</span>
+                  <span>{t('currency.range')}: <span dir="ltr">{day(data?.period.from)} → {day(data?.period.to)}</span></span>
                 </div>
                 <div style={{ display: 'grid', gap: '0.5rem', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', marginTop: '0.6rem' }}>
                   <div>

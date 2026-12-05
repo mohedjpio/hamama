@@ -18,7 +18,7 @@ export default {
     byMethod: 'Par moyen de paiement', byType: 'Par type de commande', none: 'Aucun pour le moment',
     empty: 'Aucune commande sur cette période.', failed: "Impossible de charger l'analyse par devise.",
     period: { today: "Aujourd'hui", week: 'Cette semaine', month: 'Ce mois', custom: 'Personnalisé' },
-    from: 'Du', to: 'Au',
+    from: 'Du', to: 'Au', dateHint: 'Utilisez jour/mois/année, par exemple 05/12/2026.',
   },
   shift: {
     channels: 'Par canal',

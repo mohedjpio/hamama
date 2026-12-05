@@ -62,6 +62,14 @@ describe('Currency analysis (e2e)', () => {
       { type: 'DELIVERY', count: 1, amount: 200 },
       { type: 'DINE_IN', count: 1, amount: 200 },
     ]));
+    // Each currency's own splits add up to its own total, so nothing is
+    // dropped from a line.
+    for (const line of [egp, sar]) {
+      const sum = (rows: { amount: number }[]) => rows.reduce((a, r) => a + r.amount, 0);
+      expect(sum(line.byMethod)).toBe(line.sales);
+      expect(sum(line.byType)).toBe(line.sales);
+    }
+
     // No total anywhere adds the two together: 700 exists only as an artefact
     // and never appears in the payload.
     expect(JSON.stringify(res.body)).not.toContain('700');
