@@ -4,10 +4,9 @@ import { useParams } from 'next/navigation';
 import { API_URL, apiFetch, mediaUrl } from '../../../../lib/api';
 import LocationMap from '../../../../components/owner/LocationMap';
 import { formatPrice } from '../../../../lib/format';
-import { MENU_TEMPLATES, getTemplate } from '../../../../lib/templates';
-import { TemplatePreview } from '../../../../components/menu-templates/TemplatePreview';
 import ProductOptionsEditor from '../../../../components/builder/ProductOptionsEditor';
 import DeliveryCard from '../../../../components/builder/DeliveryCard';
+import DesignCard from '../../../../components/builder/DesignCard';
 import { useI18n } from '../../../../components/I18n';
 import SpotArt from '../../../../components/SpotArt';
 import { HamamaFlyLoader } from '../../../../components/Brand';
@@ -610,48 +609,15 @@ export default function MenuBuilderPage() {
         />
 
         {menuId && restaurant && (
-          <section className="card" style={{ marginTop: "1.25rem" }}>
-            <h2 style={{ fontSize: '1.1rem', marginBottom: '0.75rem' }}>{t('builder.design')}</h2>
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))', gap: '0.6rem' }}>
-              {MENU_TEMPLATES.map((tpl) => (
-                <div key={tpl.id} role="button" tabIndex={0} aria-pressed={design.template === tpl.id}
-                  onClick={() => setDesign({ ...design, template: tpl.id })}
-                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setDesign({ ...design, template: tpl.id }); } }}
-                  style={{
-                    border: design.template === tpl.id ? `2px solid ${getTemplate(tpl.id).accent}` : '1px solid var(--border)',
-                    borderRadius: 10, padding: '0.5rem', cursor: 'pointer', textAlign: 'center',
-                    background: tpl.bg, color: tpl.fg,
-                  }}>
-                  {/* The preview is a picture of a menu: its own buttons and links must not be reachable inside this one. */}
-                  <div inert aria-hidden="true" style={{ pointerEvents: 'none' }}><TemplatePreview tpl={tpl} lang={locale} /></div>
-                  <span style={{ fontSize: '0.82rem', fontWeight: 700 }}>{locale === 'en' ? tpl.nameEn : locale === 'fr' ? (tpl.nameFr ?? tpl.nameEn) : tpl.nameAr}</span>
-                </div>
-              ))}
-            </div>
-
-            <div style={{ display: 'flex', gap: '1rem', marginTop: '1rem', flexWrap: 'wrap' }}>
-              {([
-                ['primaryColor', t('builder.accentColor')],
-                ['backgroundColor', t('builder.bgColor')],
-                ['textColor', t('builder.textColor')],
-                ['cardColor', t('builder.cardColor')],
-              ] as const).map(([key, label]) => (
-                <label key={key} style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.9rem' }}>
-                  <input type="color" value={design[key]}
-                    onChange={(e) => setDesign({ ...design, [key]: e.target.value })}
-                    style={{ width: 36, height: 36, border: 'none', background: 'none', padding: 0, cursor: 'pointer' }} />
-                  {label}
-                </label>
-              ))}
-              <button onClick={saveDesign} className="btn btn-primary" style={{ padding: '0.45rem 1.1rem' }}>{t('builder.saveDesign')}</button>
-            </div>
-            {designMsg && <p className="small" style={{ marginTop: '0.6rem', color: 'var(--accent, #c14e1d)' }}>{designMsg}</p>}
-
-            <h3 style={{ fontSize: '0.95rem', margin: '1rem 0 0.5rem' }}>{t('builder.livePreview')}</h3>
-            <iframe key={previewUrl} src={previewUrl} title={t('builder.livePreview')}
-              style={{ width: '100%', maxWidth: 420, height: 560, border: '1px solid var(--border)', borderRadius: 12, background: '#fff' }} />
-          </section>
+          <DesignCard
+            design={design}
+            onChange={setDesign}
+            onSave={saveDesign}
+            message={designMsg}
+            previewUrl={previewUrl}
+            locale={locale}
+            t={t}
+          />
         )}
       </main>
     </>
