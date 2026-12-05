@@ -11,6 +11,7 @@ export default {
     close: 'Fermer', back: 'Retour', yes: 'Oui', no: 'Non',
   },
   currency: {
+    nav: 'Analyse des devises',
     title: 'Analyse par devise',
     lead: "Une ligne par devise ayant des commandes enregistrées. Chaque montant est dans la devise de la commande.",
     separate: "Ce sont des devises distinctes. Elles sont affichées côte à côte et jamais additionnées en un seul total.",

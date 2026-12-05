@@ -7,7 +7,6 @@ import { formatPrice } from '../../../../../lib/format';
 import { useI18n } from '../../../../../components/I18n';
 import { useShellSearch } from '../../../../../components/owner/ShellContext';
 import CountTo from '../../../../../components/owner/CountTo';
-import CurrencyBreakdown from '../../../../../components/owner/CurrencyBreakdown';
 import { shouldSplash } from '../../../../../components/owner/DashSplash';
 
 interface Restaurant { id: string; name: string; slug: string; currency?: string }
@@ -265,8 +264,6 @@ export default function OwnerOverviewPage() {
                 <span>{t('owner.newOnes')}: {num(stats.customers.unique - stats.customers.returning, locale)}</span>
               </div>
             </section>
-
-            <CurrencyBreakdown restaurantId={restaurantId} />
 
             <section className="dash-card">
               <h2>{t('owner.recentOrders')}</h2>

@@ -3,12 +3,12 @@ export type Section =
   | 'overview' | 'orders' | 'pos' | 'history' | 'stats' | 'items'
   | 'shift' | 'shifts'
   | 'kitchen' | 'courier' | 'couriers' | 'menu' | 'analytics' | 'team' | 'billing' | 'printers'
-  | 'tables' | 'discounts';
+  | 'tables' | 'discounts' | 'currencies';
 
 /** Which dashboard sections each role may open. The API enforces the same rules; this only drives navigation. */
 export const SECTIONS: Record<Role, Section[]> = {
-  OWNER: ['overview', 'orders', 'pos', 'shift', 'history', 'stats', 'items', 'shifts', 'kitchen', 'couriers', 'menu', 'analytics', 'team', 'billing', 'printers', 'tables', 'discounts'],
-  MANAGER: ['overview', 'orders', 'pos', 'shift', 'history', 'stats', 'items', 'shifts', 'kitchen', 'couriers', 'menu', 'analytics', 'team', 'printers', 'discounts'],
+  OWNER: ['overview', 'orders', 'pos', 'shift', 'history', 'stats', 'items', 'shifts', 'kitchen', 'couriers', 'menu', 'analytics', 'currencies', 'team', 'billing', 'printers', 'tables', 'discounts'],
+  MANAGER: ['overview', 'orders', 'pos', 'shift', 'history', 'stats', 'items', 'shifts', 'kitchen', 'couriers', 'menu', 'analytics', 'currencies', 'team', 'printers', 'discounts'],
   CASHIER: ['orders', 'pos', 'shift', 'history', 'stats', 'items'],
   KITCHEN: ['kitchen'],
   COURIER: ['courier'],
@@ -31,6 +31,7 @@ export function sectionOf(pathname: string): Section {
   if (pathname.endsWith('/courier')) return 'courier';
   if (pathname.endsWith('/couriers')) return 'couriers';
   if (pathname.endsWith('/analytics')) return 'analytics';
+  if (pathname.endsWith('/currencies')) return 'currencies';
   if (pathname.endsWith('/team')) return 'team';
   if (pathname.endsWith('/printers')) return 'printers';
   if (pathname.endsWith('/discounts')) return 'discounts';

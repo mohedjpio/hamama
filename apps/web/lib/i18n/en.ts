@@ -11,6 +11,7 @@ export default {
     close: 'Close', back: 'Back', yes: 'Yes', no: 'No',
   },
   currency: {
+    nav: 'Currency analysis',
     title: 'Currency analysis',
     lead: 'One line per currency that has orders on record. Each figure is in the currency the order was taken in.',
     separate: 'These are separate currencies. They are shown side by side and never added into one total.',
