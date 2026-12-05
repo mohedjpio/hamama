@@ -2,7 +2,12 @@
 # Nightly logical backup: pg_dump (custom format, compressed) -> Cloudflare R2
 # (S3 API) -> retention on the box and in the bucket. Any failure exits non-zero,
 # so a cron wrapper can alert on it:
-#   0 3 * * * cd /opt/menusaas && scripts/backup.sh >>/var/log/menusaas-backup.log 2>&1 || <alert>
+#   0 3 * * * cd /opt/menusaas && set -a && . ./.env.production && set +a && scripts/backup.sh >>/var/log/menusaas-backup.log 2>&1 || <alert>
+#
+# cron starts a bare shell: nothing from your login session, no .env, no PATH
+# additions. The line above therefore sources .env.production itself, which is
+# where DATABASE_URL and the R2 keys live. Without that it fails at 03:00 every
+# night with "DATABASE_URL is required" and never takes a backup.
 #
 # Required: DATABASE_URL, R2_BUCKET, R2_ENDPOINT, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY
 # Optional: BACKUP_DIR (default /var/backups/menusaas), BACKUP_RETENTION_DAYS (14), R2_PREFIX (db)
