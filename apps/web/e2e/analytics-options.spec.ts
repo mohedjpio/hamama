@@ -82,6 +82,13 @@ test.describe('options editor + analytics (real browser + real API + real DB)', 
     await page.waitForTimeout(800);
     expect(types).toContain('qr_scan');
     expect(types).not.toContain('view');
+    // ...but the same source twice from this device in one day does not count
+    // again: back to the plain menu, and nothing new is sent.
+    types.length = 0;
+    await page.goto(`/m/${slug}`);
+    await page.waitForSelector(ADD_BTN);
+    await page.waitForTimeout(800);
+    expect(types).toHaveLength(0);
   });
 
   test('owner analytics page shows the events that just happened', async ({ page }) => {

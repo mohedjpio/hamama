@@ -1256,13 +1256,16 @@ const BOT_UA = /bot|crawl|spider|headless|preview|facebookexternalhit|slackbot|w
     // so it cannot add a visit or a category view either.
     if (BOT_UA.test(navigator.userAgent)) return;
     const type = new URLSearchParams(window.location.search).get('ref') === 'qr' ? 'qr_scan' : 'view';
-    // The page load counts once per visitor per day: a refresh, a back
-    // navigation or a reopened tab does not count again. Crawlers, link
-    // previewers and headless browsers run JS but are not guests, so they
-    // record nothing; a browser that blocks storage sends nothing either,
-    // because there would be no way to keep it from inflating the count.
+    // One count per source, per visitor, per day: a refresh, a back navigation
+    // or a reopened tab does not count the same source again, but a plain view
+    // and a QR scan are different sources, so a guest who opened a link in the
+    // morning and scanned the code at the table counts once as each.
+    // Crawlers, link previewers and headless browsers run JS but are not
+    // guests, so they record nothing; a browser that blocks storage sends
+    // nothing either, because there would be no way to keep it from inflating
+    // the count.
     const day = new Date().toISOString().slice(0, 10);
-    const seenKey = `menusaas_seen_${restaurant.slug}_${day}`;
+    const seenKey = `menusaas_seen_${restaurant.slug}_${day}_${type}`;
     let already = false;
     let storageOk = true;
     try { already = localStorage.getItem(seenKey) !== null; } catch { storageOk = false; }
