@@ -532,14 +532,14 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
         SELECT EXTRACT(HOUR FROM ("createdAt" AT TIME ZONE ${tz}))::int AS hour,
                COUNT(*)::int AS count
         FROM "Order"
-        WHERE "restaurantId" = ${restaurantId}::uuid AND "createdAt" >= ${since}
+        WHERE "restaurantId" = ${restaurantId}::uuid AND "currency" = ${currency} AND "createdAt" >= ${since}
         GROUP BY 1`,
       db.$queryRaw<{ date: string; orders: number; revenue: string }[]>`
         SELECT to_char("createdAt" AT TIME ZONE ${tz}, 'YYYY-MM-DD') AS date,
                COUNT(*) FILTER (WHERE status <> 'CANCELLED')::int AS orders,
                COALESCE(SUM(total) FILTER (WHERE status <> 'CANCELLED'), 0)::text AS revenue
         FROM "Order"
-        WHERE "restaurantId" = ${restaurantId}::uuid AND "createdAt" >= ${since}
+        WHERE "restaurantId" = ${restaurantId}::uuid AND "currency" = ${currency} AND "createdAt" >= ${since}
         GROUP BY 1`,
       db.$queryRaw<{ unique: number; returning: number }[]>`
         SELECT COUNT(*)::int AS unique,
@@ -547,7 +547,7 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
         FROM (
           SELECT "customerPhone", COUNT(*) AS c
           FROM "Order"
-          WHERE "restaurantId" = ${restaurantId}::uuid AND "createdAt" >= ${since}
+          WHERE "restaurantId" = ${restaurantId}::uuid AND "currency" = ${currency} AND "createdAt" >= ${since}
             AND status <> 'CANCELLED'
           GROUP BY 1
         ) t`,
@@ -557,7 +557,7 @@ export class AnalyticsService implements OnModuleInit, OnModuleDestroy {
                SUM(i."lineTotal")::text AS revenue
         FROM "OrderItem" i
         JOIN "Order" o ON o.id = i."orderId"
-        WHERE o."restaurantId" = ${restaurantId}::uuid AND o."createdAt" >= ${since}
+        WHERE o."restaurantId" = ${restaurantId}::uuid AND o."currency" = ${currency} AND o."createdAt" >= ${since}
           AND o.status <> 'CANCELLED'
         GROUP BY 1
         ORDER BY SUM(i.quantity) DESC, 1 ASC

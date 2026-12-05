@@ -82,6 +82,9 @@ export class DiscountsService {
     const rows = await this.prisma.client.order.findMany({
       where: {
         restaurantId,
+        // One currency per report: a discount given under another currency is
+        // not added into this range's total.
+        currency: restaurant?.currency ?? 'EGP',
         discountAmount: { gt: 0 },
         discountedAt: { gte: window.start, lt: window.end },
         // A cancelled order's discount never cost the shop anything.

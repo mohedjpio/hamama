@@ -72,6 +72,7 @@ export class CourierReportService {
       select: { courierDelayMinutes: true, currency: true },
     });
     const delayLimit = restaurant?.courierDelayMinutes ?? 45;
+    const currency = restaurant?.currency ?? 'EGP';
 
     const members = await this.prisma.client.restaurantMember.findMany({
       where: { restaurantId, role: 'COURIER' },
@@ -81,6 +82,9 @@ export class CourierReportService {
     const orders = await this.prisma.client.order.findMany({
       where: {
         restaurantId,
+        // One currency per report: orders taken under another currency are not
+        // counted here, and never added to this day's money.
+        currency,
         courierUserId: { not: null },
         OR: [
           { courierAssignedAt: { gte: window.start, lt: window.end } },
@@ -195,8 +199,9 @@ export class CourierReportService {
     const window = await this.day(restaurantId, date);
     const restaurant = await this.adminDb.restaurant.findUnique({
       where: { id: restaurantId },
-      select: { courierDelayMinutes: true },
+      select: { courierDelayMinutes: true, currency: true },
     });
+    const currency = restaurant?.currency ?? 'EGP';
     const member = await this.prisma.client.restaurantMember.findUnique({
       where: { restaurantId_userId: { restaurantId, userId: courierUserId } },
       include: { user: { select: { name: true } } },
@@ -205,6 +210,7 @@ export class CourierReportService {
     const orders = await this.prisma.client.order.findMany({
       where: {
         restaurantId,
+        currency,
         courierUserId,
         OR: [
           { courierAssignedAt: { gte: window.start, lt: window.end } },
