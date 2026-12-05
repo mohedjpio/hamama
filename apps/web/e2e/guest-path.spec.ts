@@ -77,6 +77,15 @@ test('guest opens the menu, adds a dish and reaches the order form', async ({ re
   await expect(drawer).toContainText('رقم الموبايل');
   if (OUT) await page.screenshot({ path: `${OUT}/guest-order-form.png` });
 
+  // The photo-card template is its own block of layouts; photograph it too so
+  // a later move of those has something to be compared against.
+  if (OUT) {
+    await page.goto(`http://localhost:3100/m/${rest.slug}?template=flavio`);
+    await expect(page.locator('article').first()).toBeVisible({ timeout: 30_000 });
+    await page.waitForTimeout(1500);
+    await page.screenshot({ path: `${OUT}/guest-flavio.png`, fullPage: true });
+  }
+
   expect(errors, `page errors: ${errors.join(' | ')}`).toHaveLength(0);
   await ctx.close();
   await browser.close();
