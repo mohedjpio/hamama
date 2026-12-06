@@ -68,7 +68,7 @@ export default function MenuBuilderPage() {
   const [newProduct, setNewProduct] = useState(emptyProduct);
   const [qrUrl, setQrUrl] = useState('');
   const [usage, setUsage] = useState<Usage | null>(null);
-  const [design, setDesign] = useState({ template: 'classic', primaryColor: '#c14e1d', backgroundColor: '#fbf7f0', textColor: '#221b13', cardColor: '#ffffff' });
+  const [design, setDesign] = useState({ template: 'classic', primaryColor: 'var(--accent)', backgroundColor: '#fbf7f0', textColor: 'var(--ink)', cardColor: 'var(--card)' });
   const [designMsg, setDesignMsg] = useState('');
   const [uploadingFor, setUploadingFor] = useState('');
   const fileInputs = useRef<Record<string, HTMLInputElement | null>>({});
@@ -453,7 +453,7 @@ export default function MenuBuilderPage() {
             </label>
             <button className="btn btn-primary" style={{ padding: '0.45rem 0.9rem', justifySelf: 'start' }}>{t('builder.saveInfo')}</button>
           </form>
-          {infoMsg && <p className="small" style={{ marginTop: '0.6rem', color: 'var(--accent, #c14e1d)' }}>{infoMsg}</p>}
+          {infoMsg && <p className="small" style={{ marginTop: '0.6rem', color: 'var(--accent, var(--accent))' }}>{infoMsg}</p>}
         </section>
 
         <section className="card" style={{ marginTop: "1.25rem" }}>
@@ -481,7 +481,7 @@ export default function MenuBuilderPage() {
               <button onClick={loadQr} className="btn btn-ghost" style={{ padding: '0.45rem 0.9rem' }}>{t('builder.qr')}</button>
             </div>
           )}
-          {qrUrl && <img src={qrUrl} alt="QR" width={160} style={{ marginTop: '0.75rem', background: '#fff', borderRadius: 8 }} />}
+          {qrUrl && <img src={qrUrl} alt="QR" width={160} style={{ marginTop: '0.75rem', background: 'var(--white)', borderRadius: 8 }} />}
           {currentMenu && (
             <form onSubmit={saveMenuNames} style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginTop: '0.9rem', alignItems: 'center' }}>
               <span className="muted small">{t('builder.menuNameTranslations')}:</span>
@@ -490,7 +490,7 @@ export default function MenuBuilderPage() {
               <input value={menuNames.nameFr} onChange={(e) => setMenuNames({ ...menuNames, nameFr: e.target.value })}
                 placeholder={`${t('builder.menuName')} · FR`} dir="ltr" style={{ width: 180 }} />
               <button className="btn btn-ghost" style={{ padding: '0.45rem 0.9rem' }}>{t('common.save')}</button>
-              {menuNamesMsg && <span className="small" style={{ color: 'var(--accent, #c14e1d)' }}>{menuNamesMsg}</span>}
+              {menuNamesMsg && <span className="small" style={{ color: 'var(--accent, var(--accent))' }}>{menuNamesMsg}</span>}
             </form>
           )}
         </section>

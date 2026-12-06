@@ -39,12 +39,12 @@ export default function CourierEditor({ restaurantId, order, token, couriers, on
   // Orders assigned before the picker existed have no account, so they keep their typed name and phone.
   const info = order.courierUserId ? (
     order.courierPhone
-      ? <a href={`tel:${order.courierPhone}`} dir="ltr" style={{ fontSize: '0.85rem', color: '#7c3aed', fontWeight: 700, textDecoration: 'none' }}>{order.courierPhone}</a>
+      ? <a href={`tel:${order.courierPhone}`} dir="ltr" style={{ fontSize: '0.85rem', color: 'var(--violet-600)', fontWeight: 700, textDecoration: 'none' }}>{order.courierPhone}</a>
       : <span className="muted small">{t('orders.courierNoPhone')}</span>
   ) : (order.courierName || order.courierPhone) ? (
     <span style={{ fontSize: '0.85rem' }}>
       {order.courierName}{' '}
-      {order.courierPhone ? <a href={`tel:${order.courierPhone}`} dir="ltr" style={{ color: '#7c3aed', fontWeight: 700, textDecoration: 'none' }}>{order.courierPhone}</a> : null}
+      {order.courierPhone ? <a href={`tel:${order.courierPhone}`} dir="ltr" style={{ color: 'var(--violet-600)', fontWeight: 700, textDecoration: 'none' }}>{order.courierPhone}</a> : null}
     </span>
   ) : null;
 

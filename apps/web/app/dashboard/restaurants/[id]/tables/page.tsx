@@ -130,8 +130,8 @@ export default function TablesPage() {
         @media print {
           body * { visibility: hidden !important; }
           #table-sheet, #table-sheet * { visibility: visible !important; }
-          html, body { background: #fff !important; }
-          #table-sheet { position: absolute; inset-block-start: 0; inset-inline: 0; margin-inline: 4mm; background: #fff; padding-block-start: 4mm; }
+          html, body { background: var(--white) !important; }
+          #table-sheet { position: absolute; inset-block-start: 0; inset-inline: 0; margin-inline: 4mm; background: var(--white); padding-block-start: 4mm; }
           #table-sheet .cell { break-inside: avoid; page-break-inside: avoid; }
           @page { margin: 10mm; }
         }
@@ -162,8 +162,8 @@ export default function TablesPage() {
         <button type="submit" className="btn btn-primary" disabled={busy || !name.trim()}>{t('tables.add')}</button>
       </form>
 
-      {error && <p role="alert" style={{ color: '#c0392b', fontWeight: 700, marginTop: '0.6rem' }}>{error}</p>}
-      {okMsg && <p role="status" style={{ color: '#15803d', fontWeight: 700, marginTop: '0.6rem' }}>{okMsg}</p>}
+      {error && <p role="alert" style={{ color: 'var(--red-600)', fontWeight: 700, marginTop: '0.6rem' }}>{error}</p>}
+      {okMsg && <p role="status" style={{ color: 'var(--green-600)', fontWeight: 700, marginTop: '0.6rem' }}>{okMsg}</p>}
 
       {tables.length === 0 ? (
         <p className="muted" style={{ marginTop: '1.5rem' }}>{t('tables.empty')}</p>
@@ -173,8 +173,8 @@ export default function TablesPage() {
             <li key={table.id} data-testid="table-row"
               style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', border: '1px solid #e5e7eb', borderRadius: 12, padding: '0.6rem 0.75rem', flexWrap: 'wrap' }}>
               {qr[table.id]
-                ? <img src={qr[table.id]} alt="" width={64} height={64} style={{ background: '#fff', borderRadius: 6 }} />
-                : <span aria-hidden style={{ display: 'inline-block', width: 64, height: 64, background: '#fff', borderRadius: 6 }} />}
+                ? <img src={qr[table.id]} alt="" width={64} height={64} style={{ background: 'var(--white)', borderRadius: 6 }} />
+                : <span aria-hidden style={{ display: 'inline-block', width: 64, height: 64, background: 'var(--white)', borderRadius: 6 }} />}
               <div style={{ flex: 1, minWidth: 140 }}>
                 {editing?.id === table.id ? (
                   <input className="input" value={editing.name} maxLength={40} autoFocus
@@ -209,7 +209,7 @@ export default function TablesPage() {
         <h2 style={{ fontSize: '1rem' }}>{t('tables.sheetTitle')}</h2>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8mm' }}>
           {tables.map((table) => (
-            <div key={table.id} className="cell" style={{ border: '1px dashed #000', padding: '4mm', textAlign: 'center' }}>
+            <div key={table.id} className="cell" style={{ border: '1px dashed var(--black)', padding: '4mm', textAlign: 'center' }}>
               {qr[table.id] && <img src={qr[table.id]} alt="" style={{ width: '38mm', height: '38mm' }} />}
               <div style={{ fontWeight: 800, fontSize: '14pt', marginTop: '2mm' }}>{table.name}</div>
               <div style={{ fontSize: '9pt' }}>{t('tables.scanHint')}</div>

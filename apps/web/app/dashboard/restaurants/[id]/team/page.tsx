@@ -149,7 +149,7 @@ export default function TeamPage() {
           <span className="muted small">{editPwSet ? t('staff.editPwSet') : t('staff.editPwNone')}</span>
           <input value={editPw} onChange={(e) => setEditPw(e.target.value)} dir="ltr" type="password" maxLength={64}
             placeholder={t('staff.editPw')} aria-label={t('staff.editPw')}
-            style={{ width: 170, padding: '0.3rem 0.45rem', borderRadius: 8, border: '1px solid #00000022' }} />
+            style={{ width: 170, padding: '0.3rem 0.45rem', borderRadius: 8, border: '1px solid var(--black-22)' }} />
           <button type="button" className="btn btn-primary" style={{ padding: '0.3rem 0.8rem' }} onClick={() => void saveEditPassword()}>
             {t('staff.editPwSave')}
           </button>
@@ -179,7 +179,7 @@ export default function TeamPage() {
                     <span className="muted small">{m.hasPin ? t('staff.pinSet') : t('staff.pinNone')}</span>
                     <input value={pinFor[m.userId] ?? ''} onChange={(e) => setPinFor((p) => ({ ...p, [m.userId]: e.target.value }))}
                       dir="ltr" inputMode="numeric" maxLength={8} placeholder={t('staff.pin')} aria-label={t('staff.pin')}
-                      style={{ width: 84, padding: '0.25rem 0.4rem', borderRadius: 8, border: '1px solid #00000022', fontSize: '0.82rem' }} />
+                      style={{ width: 84, padding: '0.25rem 0.4rem', borderRadius: 8, border: '1px solid var(--black-22)', fontSize: '0.82rem' }} />
                     <button type="button" className="btn btn-ghost" style={{ padding: '0.2rem 0.55rem', fontSize: '0.8rem' }}
                       onClick={() => void savePin(m.userId)}>{t('staff.pinSave')}</button>
                   </span>
@@ -218,7 +218,7 @@ export default function TeamPage() {
                     <span style={{ display: 'inline-flex', gap: '0.3rem', alignItems: 'center' }}>
                       <input value={pinFor[m.userId] ?? ''} onChange={(e) => setPinFor((p) => ({ ...p, [m.userId]: e.target.value }))}
                         dir="ltr" inputMode="numeric" maxLength={8} placeholder={t('staff.pin')} aria-label={t('staff.pin')}
-                        style={{ width: 84, padding: '0.25rem 0.4rem', borderRadius: 8, border: '1px solid #00000022', fontSize: '0.82rem' }} />
+                        style={{ width: 84, padding: '0.25rem 0.4rem', borderRadius: 8, border: '1px solid var(--black-22)', fontSize: '0.82rem' }} />
                       <button type="button" className="btn btn-ghost" style={{ padding: '0.2rem 0.55rem', fontSize: '0.8rem' }}
                         onClick={() => void savePin(m.userId)}>{t('staff.pinSave')}</button>
                     </span>

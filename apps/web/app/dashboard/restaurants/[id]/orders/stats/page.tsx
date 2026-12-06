@@ -45,7 +45,7 @@ export default function OrdersStatsPage() {
         </div>
       </div>
 
-      {err && <p role="alert" style={{ color: '#c0392b' }}>{err}</p>}
+      {err && <p role="alert" style={{ color: 'var(--red-600)' }}>{err}</p>}
       {!data && !err && <p className="muted small">{t('common.loading')}</p>}
       {data && (
         <>

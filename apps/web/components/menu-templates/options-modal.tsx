@@ -141,7 +141,7 @@ export function OptionsModal({ p, lang, currency, colors, onClose, onAdd }: {
           </div>
         ))}
 
-        {error && <p role="alert" style={{ color: '#c0392b', fontSize: '0.85rem', marginTop: '0.6rem' }}>{error}</p>}
+        {error && <p role="alert" style={{ color: 'var(--red-600)', fontSize: '0.85rem', marginTop: '0.6rem' }}>{error}</p>}
 
         <div className="ob-rise" style={{ display: 'flex', gap: '0.7rem', alignItems: 'center', marginTop: '1rem', animationDelay: `${150 + p.modifierGroups.length * 40}ms` }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', border: `1.5px solid ${colors.fg}33`, borderRadius: 10, padding: '0.3rem 0.6rem' }}>

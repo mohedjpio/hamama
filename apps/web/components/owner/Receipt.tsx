@@ -34,7 +34,7 @@ export default function Receipt({ order, restaurantName, logoUrl }: { order: Rec
       className="receipt"
       dir={dirOf(locale)}
       style={{
-        width: '72mm', background: '#fff', color: '#000', padding: '2mm',
+        width: '72mm', background: 'var(--white)', color: 'var(--black)', padding: '2mm',
         fontFamily: "'Receipt Arabic', ui-monospace, SFMono-Regular, Menlo, monospace", fontSize: '11px', lineHeight: 1.5,
       }}
     >
@@ -54,7 +54,7 @@ export default function Receipt({ order, restaurantName, logoUrl }: { order: Rec
       )}
       <div style={{ textAlign: 'center', fontWeight: 800, fontSize: '14px' }}>{restaurantName}</div>
       <div style={{ textAlign: 'center' }}>{t('receipt.title')}</div>
-      <div style={{ borderTop: '1px dashed #000', margin: '2mm 0' }} />
+      <div style={{ borderTop: '1px dashed var(--black)', margin: '2mm 0' }} />
       <div style={{ display: 'flex', justifyContent: 'space-between' }}>
         <span>#{order.orderNumber}</span>
         <span>{new Date(order.createdAt).toLocaleString(locale)}</span>
@@ -69,7 +69,7 @@ export default function Receipt({ order, restaurantName, logoUrl }: { order: Rec
           <span>{order.courierName}</span>
         </div>
       )}
-      <div style={{ borderTop: '1px dashed #000', margin: '2mm 0' }} />
+      <div style={{ borderTop: '1px dashed var(--black)', margin: '2mm 0' }} />
       {order.items.map((i) => (
         <div key={i.id} style={{ marginBottom: '1mm' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: '2mm' }}>
@@ -78,7 +78,7 @@ export default function Receipt({ order, restaurantName, logoUrl }: { order: Rec
           </div>
         </div>
       ))}
-      <div style={{ borderTop: '1px dashed #000', margin: '2mm 0' }} />
+      <div style={{ borderTop: '1px dashed var(--black)', margin: '2mm 0' }} />
       {/* Same rule as the server's check: the subtotal only shows when it differs
           from the total, so a fee-free order does not print one number twice. */}
       {Number(order.subtotal) !== Number(order.total) && (
@@ -109,7 +109,7 @@ export default function Receipt({ order, restaurantName, logoUrl }: { order: Rec
           {paidOnline ? t('method.ONLINE') : order.collectedMethod ? t(`method.${order.collectedMethod}`) : t('receipt.unpaid')}
         </span>
       </div>
-      <div style={{ borderTop: '1px dashed #000', margin: '2mm 0' }} />
+      <div style={{ borderTop: '1px dashed var(--black)', margin: '2mm 0' }} />
       <div style={{ textAlign: 'center' }}>{t('receipt.thanks')}</div>
     </div>
   );

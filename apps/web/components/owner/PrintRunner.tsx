@@ -80,7 +80,7 @@ export default function PrintRunner() {
   if (!job) return null;
   return (
     <div className="receipt-root" data-testid="print-runner" aria-hidden>
-      <div className="receipt" dir="rtl" style={{ width: '72mm', background: '#fff', color: '#000', padding: '2mm', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: '11px', lineHeight: 1.5 }}>
+      <div className="receipt" dir="rtl" style={{ width: '72mm', background: 'var(--white)', color: 'var(--black)', padding: '2mm', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: '11px', lineHeight: 1.5 }}>
         {/* The tenant's own logo, from the job the server built for this order. A file
             that is missing or unreadable drops out instead of printing a hole. */}
         {job.payload.logoUrl && (
@@ -95,7 +95,7 @@ export default function PrintRunner() {
           />
         )}
         {job.payload.lines.map((l, i) => {
-          if (l.k === 'rule') return <div key={i} style={{ borderTop: '1px dashed #000', margin: '2mm 0' }} />;
+          if (l.k === 'rule') return <div key={i} style={{ borderTop: '1px dashed var(--black)', margin: '2mm 0' }} />;
           if (l.k === 'title') return <div key={i} style={{ textAlign: 'center', fontWeight: 800, fontSize: '14px' }}>{l.a}</div>;
           if (l.k === 'center') return <div key={i} style={{ textAlign: 'center' }}>{l.a}</div>;
           return (

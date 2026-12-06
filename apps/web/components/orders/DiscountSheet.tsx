@@ -127,8 +127,8 @@ export default function DiscountSheet({ restaurantId, order, role, token, onClos
                   style={{
                     display: 'flex', alignItems: 'center', gap: '0.35rem', maxWidth: '100%', minWidth: 0,
                     padding: '0.4rem 0.7rem', borderRadius: 999, cursor: 'pointer', fontWeight: 800, fontSize: '0.82rem',
-                    border: chosenPresetId === p.id ? '2px solid #c14e1d' : '1.5px solid #00000022',
-                    background: chosenPresetId === p.id ? '#c14e1d14' : 'transparent', color: 'inherit',
+                    border: chosenPresetId === p.id ? '2px solid var(--accent)' : '1.5px solid var(--black-22)',
+                    background: chosenPresetId === p.id ? 'var(--accent-14)' : 'transparent', color: 'inherit',
                   }}>
                   <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>{p.name}</span>
                   <span style={{ flexShrink: 0, whiteSpace: 'nowrap', opacity: 0.75 }}>
@@ -145,8 +145,8 @@ export default function DiscountSheet({ restaurantId, order, role, token, onClos
               data-testid={`discount-kind-${k.toLowerCase()}`}
               style={{
                 flex: 1, padding: '0.45rem 0.6rem', borderRadius: 9, cursor: 'pointer', fontWeight: 800, fontSize: '0.85rem',
-                border: kind === k ? '2px solid #c14e1d' : '1.5px solid #00000022',
-                background: kind === k ? '#c14e1d14' : 'transparent', color: 'inherit',
+                border: kind === k ? '2px solid var(--accent)' : '1.5px solid var(--black-22)',
+                background: kind === k ? 'var(--accent-14)' : 'transparent', color: 'inherit',
               }}>
               {t(k === 'AMOUNT' ? 'orders.discountAmount' : 'orders.discountPercent')}
             </button>
@@ -160,7 +160,7 @@ export default function DiscountSheet({ restaurantId, order, role, token, onClos
         <input className="input" style={{ width: '100%' }} maxLength={200} value={reason} onChange={(e) => setReason(e.target.value)} />
         <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '0.7rem', fontSize: '0.9rem' }}>
           <span className="muted small">{t('orders.discountOnOrder')}</span>
-          <strong style={{ color: preview > 0 ? '#15803d' : undefined }} data-testid="discount-preview">
+          <strong style={{ color: preview > 0 ? 'var(--green-600)' : undefined }} data-testid="discount-preview">
             {preview > 0 ? `-${formatPrice(String(preview), order.currency, locale)}` : '-'}
           </strong>
         </div>
@@ -171,11 +171,11 @@ export default function DiscountSheet({ restaurantId, order, role, token, onClos
         {/* Taking it back off sits on its own line: it is the undo, not a third button in the row. */}
         {hasDiscount && (
           <button type="button" className="btn btn-ghost" data-testid="discount-remove" disabled={busy} onClick={goRemove}
-            style={{ marginTop: '0.75rem', padding: '0.35rem 0.75rem', fontSize: '0.82rem', color: '#c0392b', borderColor: '#c0392b55' }}>
+            style={{ marginTop: '0.75rem', padding: '0.35rem 0.75rem', fontSize: '0.82rem', color: 'var(--red-600)', borderColor: 'var(--red-55)' }}>
             {t('orders.discountRemove')}
           </button>
         )}
-        {msg && <p role="alert" data-testid="discount-error" style={{ color: '#c0392b', fontWeight: 700, margin: '0.5rem 0 0' }}>{msg}</p>}
+        {msg && <p role="alert" data-testid="discount-error" style={{ color: 'var(--red-600)', fontWeight: 700, margin: '0.5rem 0 0' }}>{msg}</p>}
         <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.9rem', justifyContent: 'flex-end' }}>
           <button type="button" className="btn btn-ghost" onClick={onClose}>{t('orders.editCancel')}</button>
           <button type="button" className="btn btn-primary" data-testid="discount-apply" disabled={busy || !(entered > 0)} onClick={go}>

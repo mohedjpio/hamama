@@ -191,7 +191,7 @@ export default function DeliveryCard({ restaurantId, token, prepMinutes, onPrepS
         {zones.map((z) => (
           <li key={z.id} style={{
             display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.6rem',
-            padding: '0.5rem 0.7rem', borderRadius: 10, background: '#00000008', flexWrap: 'wrap',
+            padding: '0.5rem 0.7rem', borderRadius: 10, background: 'var(--black-08)', flexWrap: 'wrap',
             opacity: z.isActive ? 1 : 0.55,
           }}>
             <span style={{ fontWeight: 700 }}>{z.name}</span>
@@ -202,7 +202,7 @@ export default function DeliveryCard({ restaurantId, token, prepMinutes, onPrepS
               <button onClick={() => void toggleZone(z)} className="btn btn-ghost" style={{ padding: '0.3rem 0.7rem' }}>
                 {z.isActive ? t('builder.hide') : t('builder.show')}
               </button>
-              <button onClick={() => void deleteZone(z)} className="btn btn-ghost" style={{ padding: '0.3rem 0.7rem', color: '#c0392b' }}>
+              <button onClick={() => void deleteZone(z)} className="btn btn-ghost" style={{ padding: '0.3rem 0.7rem', color: 'var(--red-600)' }}>
                 {t('builder.zoneDelete')}
               </button>
             </span>

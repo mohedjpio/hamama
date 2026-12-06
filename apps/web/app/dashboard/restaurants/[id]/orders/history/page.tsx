@@ -43,8 +43,8 @@ export default function OrdersHistoryPage() {
 
   const chip = (active: boolean): React.CSSProperties => ({
     padding: '0.3rem 0.8rem', borderRadius: 999, cursor: 'pointer', fontWeight: 700, fontSize: '0.82rem',
-    border: `1.5px solid ${active ? '#c14e1d' : '#00000022'}`,
-    background: active ? '#c14e1d14' : 'transparent', color: 'inherit',
+    border: `1.5px solid ${active ? 'var(--accent)' : 'var(--black-22)'}`,
+    background: active ? 'var(--accent-14)' : 'transparent', color: 'inherit',
   });
 
   return (
@@ -63,7 +63,7 @@ export default function OrdersHistoryPage() {
         ))}
       </div>
 
-      {err && <p role="alert" style={{ color: '#c0392b', marginTop: '0.7rem' }}>{err}</p>}
+      {err && <p role="alert" style={{ color: 'var(--red-600)', marginTop: '0.7rem' }}>{err}</p>}
       {!rows && <p className="muted small" style={{ marginTop: '0.7rem' }}>{t('common.loading')}</p>}
       {rows && rows.length === 0 && !err && <p className="muted small" style={{ marginTop: '0.7rem' }}>{t('orders.historyEmpty')}</p>}
 
@@ -80,7 +80,7 @@ export default function OrdersHistoryPage() {
               <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', marginTop: '0.35rem', fontSize: '0.82rem' }}>
                 <span className="chip">{t(o.type === 'DELIVERY' ? 'orders.delivery' : 'orders.pickup')}</span>
                 <span className="chip">{how}</span>
-                <span className="chip" style={{ color: o.status === 'CANCELLED' ? '#9ca3af' : '#4b5563' }}>
+                <span className="chip" style={{ color: o.status === 'CANCELLED' ? 'var(--gray-400)' : 'var(--gray-600)' }}>
                   {t(o.status === 'CANCELLED' ? 'orders.cancelledChip' : 'orders.completedChip')}
                 </span>
                 <span>{o.customerName}</span>

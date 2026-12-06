@@ -391,7 +391,7 @@ export default function AdminPage() {
                     <div key={d.date} title={`${d.date}: ${d.orders} ${t('admin.orders')}, ${formatPrice(d.revenue, 'EGP', locale)}`}
                       style={{ flex: 1, height: '100%', display: 'flex', alignItems: 'flex-end', gap: 1 }}>
                       <div style={{ flex: 1, height: Math.max(d.orders ? 5 : 2, Math.round((d.orders / maxO) * 80)), background: 'var(--accent)', borderRadius: '3px 3px 0 0', opacity: 0.9 }} />
-                      <div style={{ flex: 1, height: Math.max(d.revenue ? 5 : 2, Math.round((d.revenue / maxR) * 80)), background: '#15803d', borderRadius: '3px 3px 0 0', opacity: 0.75 }} />
+                      <div style={{ flex: 1, height: Math.max(d.revenue ? 5 : 2, Math.round((d.revenue / maxR) * 80)), background: 'var(--green-600)', borderRadius: '3px 3px 0 0', opacity: 0.75 }} />
                     </div>
                   );
                 })}

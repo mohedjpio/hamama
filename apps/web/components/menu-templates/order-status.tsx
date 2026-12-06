@@ -101,15 +101,15 @@ export function OrderStatus({ slug, orderNumber, phone, lang, colors, onPaymentS
         <p role="status" style={{
           display: 'inline-block', margin: '0 0 0.5rem', borderRadius: 999,
           padding: '0.3rem 0.9rem', fontWeight: 800, fontSize: '0.85rem',
-          background: order.paymentStatus === 'PAID' ? '#1e8449' + '1c' : order.paymentStatus === 'FAILED' ? '#c0392b1c' : '#b9770e1c',
-          color: order.paymentStatus === 'PAID' ? '#1e8449' : order.paymentStatus === 'FAILED' ? '#c0392b' : '#b9770e',
+          background: order.paymentStatus === 'PAID' ? 'var(--green-1c)' : order.paymentStatus === 'FAILED' ? 'var(--red-1c)' : 'var(--amber-1c)',
+          color: order.paymentStatus === 'PAID' ? 'var(--green-800)' : order.paymentStatus === 'FAILED' ? 'var(--red-600)' : 'var(--amber-600)',
         }}>
           {t(lang, 'order.payState')}: {t(lang, payKey)}
         </p>
       )}
       {status === 'CANCELLED' && (
         <span style={{
-          display: 'inline-block', background: '#c0392b1c', color: '#c0392b',
+          display: 'inline-block', background: 'var(--red-1c)', color: 'var(--red-600)',
           borderRadius: 999, padding: '0.35rem 1rem', fontWeight: 800, fontSize: '0.9rem',
         }}>
           {t(lang, 'order.status.CANCELLED')}
@@ -179,17 +179,17 @@ export function OrderStatus({ slug, orderNumber, phone, lang, colors, onPaymentS
       {status === 'NEW' && order?.paymentStatus !== 'PAID' && order?.paymentStatus !== 'PENDING' && !confirmingCancel && (
         <button type="button" onClick={() => { setConfirmingCancel(true); setCancelError(''); }} style={{
           display: 'block', margin: '0.7rem auto 0', background: 'none', border: 'none',
-          color: '#c0392b', fontWeight: 700, fontSize: '0.85rem', cursor: 'pointer', textDecoration: 'underline',
+          color: 'var(--red-600)', fontWeight: 700, fontSize: '0.85rem', cursor: 'pointer', textDecoration: 'underline',
         }}>
           {t(lang, 'order.cancelOrder')}
         </button>
       )}
       {confirmingCancel && status === 'NEW' && (
-        <div style={{ marginTop: '0.7rem', padding: '0.6rem', borderRadius: 10, border: '1.5px solid #c0392b55' }}>
+        <div style={{ marginTop: '0.7rem', padding: '0.6rem', borderRadius: 10, border: '1.5px solid var(--red-55)' }}>
           <p style={{ margin: 0, fontSize: '0.85rem', fontWeight: 700 }}>{t(lang, 'order.cancelConfirm')}</p>
           <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.5rem', justifyContent: 'center' }}>
             <button type="button" onClick={cancel} disabled={cancelling} style={{
-              background: '#c0392b', color: '#fff', border: 'none', borderRadius: 8,
+              background: 'var(--red-600)', color: 'var(--white)', border: 'none', borderRadius: 8,
               padding: '0.4rem 0.9rem', fontWeight: 800, fontSize: '0.82rem', cursor: 'pointer',
             }}>
               {cancelling ? '…' : t(lang, 'order.cancelYes')}
@@ -203,7 +203,7 @@ export function OrderStatus({ slug, orderNumber, phone, lang, colors, onPaymentS
           </div>
         </div>
       )}
-      {cancelError && <p role="alert" style={{ margin: '0.5rem 0 0', fontSize: '0.8rem', color: '#c0392b', fontWeight: 700 }}>{cancelError}</p>}
+      {cancelError && <p role="alert" style={{ margin: '0.5rem 0 0', fontSize: '0.8rem', color: 'var(--red-600)', fontWeight: 700 }}>{cancelError}</p>}
       <button type="button" onClick={refresh} disabled={loading} style={{
         display: 'block', margin: '0.6rem auto 0', background: 'none', border: `1.5px solid ${colors.accent}`,
         color: colors.accent, borderRadius: 9, padding: '0.4rem 1rem', cursor: 'pointer', fontWeight: 700,

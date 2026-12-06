@@ -87,7 +87,7 @@ export default function DiscountsPage() {
     <main style={{ maxWidth: 900, margin: '0 auto', padding: '1.2rem 1rem 4rem' }}>
       <h1 style={{ fontSize: '1.4rem', fontWeight: 800 }}>{t('discounts.title')}</h1>
       <p className="muted small" style={{ margin: '0.2rem 0 0.8rem' }}>{t('discounts.lead')}</p>
-      {err && <p role="alert" style={{ color: '#c0392b', fontWeight: 700 }}>{err}</p>}
+      {err && <p role="alert" style={{ color: 'var(--red-600)', fontWeight: 700 }}>{err}</p>}
 
       {/* 1. the presets */}
       <section className="card" style={{ padding: '0.9rem 1rem' }} data-testid="discount-presets">
@@ -118,7 +118,7 @@ export default function DiscountsPage() {
                 opacity: p.isActive ? 1 : 0.55,
               }}>
                 <strong style={{ minWidth: 120 }}>{p.name}</strong>
-                <span style={{ fontWeight: 800, color: '#c14e1d' }}>{label(p)}</span>
+                <span style={{ fontWeight: 800, color: 'var(--accent)' }}>{label(p)}</span>
                 <span className="muted small" style={{ fontSize: '0.78rem' }}>
                   {p.isActive ? t('discounts.active') : t('discounts.inactive')}
                   {p.createdByName ? ` · ${t('discounts.createdBy')} ${p.createdByName}` : ''}

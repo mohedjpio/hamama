@@ -176,7 +176,7 @@ export function CartDrawer({ slug, cart, setCart, lang, currency, isRtl, colors,
       ) : (
         <input value={form[key]} dir={opts?.dir} onChange={(e) => setForm({ ...form, [key]: e.target.value })} style={fieldStyle(colors, !!errors[key])} />
       )}
-      {errors[key] && <span role="alert" style={{ color: '#c0392b', fontSize: '0.78rem' }}>{errors[key]}</span>}
+      {errors[key] && <span role="alert" style={{ color: 'var(--red-600)', fontSize: '0.78rem' }}>{errors[key]}</span>}
     </label>
   );
 
@@ -272,9 +272,9 @@ export function CartDrawer({ slug, cart, setCart, lang, currency, isRtl, colors,
                     </button>
                   ))}
                 </div>
-                {errors.zone && <span role="alert" style={{ color: '#c0392b', fontSize: '0.78rem' }}>{errors.zone}</span>}
+                {errors.zone && <span role="alert" style={{ color: 'var(--red-600)', fontSize: '0.78rem' }}>{errors.zone}</span>}
                 {minOrderShort > 0 && (
-                  <p role="alert" style={{ color: '#c0392b', fontSize: '0.8rem', marginTop: '0.35rem' }}>
+                  <p role="alert" style={{ color: 'var(--red-600)', fontSize: '0.8rem', marginTop: '0.35rem' }}>
                     {t(lang, 'order.minOrder')} {formatPrice(minOrderShort, currency, lang)}
                   </p>
                 )}
@@ -301,7 +301,7 @@ export function CartDrawer({ slug, cart, setCart, lang, currency, isRtl, colors,
               <p style={{ fontSize: '0.8rem', opacity: 0.6, marginTop: '0.7rem' }}>{t(lang, 'order.payOnDelivery')}</p>
             )}
             </>)}
-            {submitError && <p role="alert" style={{ color: '#c0392b', fontSize: '0.85rem', marginTop: '0.5rem' }}>{submitError}</p>}
+            {submitError && <p role="alert" style={{ color: 'var(--red-600)', fontSize: '0.85rem', marginTop: '0.5rem' }}>{submitError}</p>}
             {deliveryFee > 0 && (
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.88rem', marginTop: '0.7rem', opacity: 0.85 }}>
                 <span>{t(lang, 'order.deliveryFee')}{selectedZone ? ` (${selectedZone.name})` : ''}</span>
@@ -351,7 +351,7 @@ export function CartDrawer({ slug, cart, setCart, lang, currency, isRtl, colors,
 function fieldStyle(colors: Props['colors'], invalid: boolean): React.CSSProperties {
   return {
     width: '100%', marginTop: '0.25rem', padding: '0.55rem 0.7rem', borderRadius: 9,
-    border: `1.5px solid ${invalid ? '#c0392b' : colors.fg + '33'}`, background: 'transparent',
+    border: `1.5px solid ${invalid ? 'var(--red-600)' : colors.fg + '33'}`, background: 'transparent',
     color: colors.fg, fontSize: '0.95rem', fontFamily: 'inherit',
   };
 }

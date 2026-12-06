@@ -111,7 +111,7 @@ export function OrderChat({ path, authToken, onClose, mutePath }: {
         {(thread?.messages ?? []).map((m) => (
           <div key={m.id} style={{
             justifySelf: m.side === 'CUSTOMER' ? 'start' : 'end',
-            background: m.side === 'CUSTOMER' ? '#00000008' : m.side === 'COURIER' ? '#7c3aed14' : '#c14e1d14',
+            background: m.side === 'CUSTOMER' ? 'var(--black-08)' : m.side === 'COURIER' ? '#7c3aed14' : 'var(--accent-14)',
             borderRadius: 10, padding: '0.3rem 0.55rem', maxWidth: '85%',
           }}>
             <p style={{ margin: 0, fontSize: '0.86rem', wordBreak: 'break-word' }}>{m.body}</p>
@@ -130,7 +130,7 @@ export function OrderChat({ path, authToken, onClose, mutePath }: {
                 className={'btn btn-ghost' + (muted ? ' active' : '')}
                 style={{
                   padding: '0.15rem 0.55rem', fontSize: '0.72rem',
-                  ...(muted ? { background: '#c0392b18', borderColor: '#c0392b55', color: '#c0392b' } : {}),
+                  ...(muted ? { background: '#c0392b18', borderColor: 'var(--red-55)', color: 'var(--red-600)' } : {}),
                 }}>
                 {muted ? '🔇' : '🔈'} {side === 'CUSTOMER' ? t('chat.muteCustomer') : t('chat.muteCourier')}
               </button>

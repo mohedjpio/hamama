@@ -129,7 +129,7 @@ export default function CouriersPage() {
                       <CourierAvatar name={c.name} photoUrl={c.photoUrl} size={38} />
                       <div style={{ minWidth: 0 }}>
                         <div className="small" style={{ fontWeight: 700, overflowWrap: 'anywhere' }}>{c.name}</div>
-                        <div style={{ background: '#00000010', borderRadius: 999, height: 7, marginTop: '0.25rem', overflow: 'hidden' }}>
+                        <div style={{ background: 'var(--black-10)', borderRadius: 999, height: 7, marginTop: '0.25rem', overflow: 'hidden' }}>
                           <div style={{
                             width: `${Math.max(4, (c.delivered / Math.max(1, ...data.couriers.map((x) => x.delivered))) * 100)}%`,
                             height: '100%', background: 'var(--accent)', borderRadius: 999,
@@ -208,7 +208,7 @@ export default function CouriersPage() {
                   </div>
                   <div>
                     <span className="muted small">{t('couriers.delayed')}</span>
-                    <div style={{ fontWeight: 800, color: c.delayed > 0 ? '#b45309' : undefined }}>
+                    <div style={{ fontWeight: 800, color: c.delayed > 0 ? 'var(--amber-700)' : undefined }}>
                       {c.delayed} <span className="muted small">/ {c.delayLimitMinutes} {t('couriers.min')}</span>
                     </div>
                     <div className="muted small">
@@ -244,10 +244,10 @@ export default function CouriersPage() {
                       </thead>
                       <tbody>
                         {c.orders.map((o) => (
-                          <tr key={o.id} style={{ borderTop: '1px solid #00000010' }}>
+                          <tr key={o.id} style={{ borderTop: '1px solid var(--black-10)' }}>
                             <td style={{ padding: '0.3rem', fontWeight: 700 }}>
                               #{o.orderNumber}
-                              {o.delayed && <span style={{ color: '#b45309', marginInlineStart: '0.3rem' }}>⚠</span>}
+                              {o.delayed && <span style={{ color: 'var(--amber-700)', marginInlineStart: '0.3rem' }}>⚠</span>}
                               {o.status === 'CANCELLED' && <span className="muted small"> ({t('orders.status.CANCELLED')})</span>}
                             </td>
                             <td style={{ padding: '0.3rem' }}>{o.address ?? '—'}</td>

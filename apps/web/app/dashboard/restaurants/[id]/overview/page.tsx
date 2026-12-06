@@ -25,8 +25,9 @@ interface Order {
 }
 
 // Literal on purpose: these strings are appended with an alpha suffix
-// ("#2563eb" + "1f") and handed to SVG stroke attributes, neither of which
-// can take a var(). Same values as the tokens they mirror.
+// ("#2563eb" + "1f") and handed to SVG stroke attributes, neither of which can
+// take a var(). Same values as the tokens they mirror - if a token's value
+// changes, change it here too.
 const STATUS_COLORS: Record<string, string> = {
   NEW: '#c14e1d', CONFIRMED: '#2563eb', PREPARING: '#b45309', READY: '#15803d',
   OUT_FOR_DELIVERY: '#7c3aed', COMPLETED: '#4b5563', CANCELLED: '#9ca3af',

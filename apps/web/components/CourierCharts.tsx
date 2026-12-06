@@ -7,7 +7,7 @@ import { mediaUrl } from '../lib/api';
  * the page direction, so the bars grow from the inline start in Arabic too.
  */
 
-const PALETTE = ['var(--accent)', '#d9a441', 'var(--success)', '#6b7f8a', '#8a6d3b'];
+const PALETTE = ['var(--accent)', 'var(--gold-2)', 'var(--success)', 'var(--slate)', 'var(--brown)'];
 
 export function MethodSplit({ segments, total, format }: {
   segments: { label: string; value: number; color?: string }[];
@@ -20,7 +20,7 @@ export function MethodSplit({ segments, total, format }: {
     <div>
       <div style={{
         display: 'flex', height: 22, borderRadius: 999, overflow: 'hidden',
-        background: '#00000010', boxShadow: 'inset 0 0 0 1px #00000008',
+        background: 'var(--black-10)', boxShadow: 'inset 0 0 0 1px var(--black-08)',
       }}>
         {shown.map((s, i) => (
           <div
@@ -58,7 +58,7 @@ export function RankedBars({ items, format }: {
       {items.map((i) => (
         <div key={i.label} style={{ display: 'grid', gridTemplateColumns: 'minmax(84px, 1.1fr) 1.6fr auto', gap: '0.55rem', alignItems: 'center' }}>
           <span className="small" style={{ overflowWrap: 'anywhere', lineHeight: 1.25 }}>{i.label}</span>
-          <div style={{ background: '#00000010', borderRadius: 999, height: 10, overflow: 'hidden' }}>
+          <div style={{ background: 'var(--black-10)', borderRadius: 999, height: 10, overflow: 'hidden' }}>
             <div style={{
               width: `${(i.value / max) * 100}%`, height: '100%',
               background: 'var(--accent)', borderRadius: 999,
@@ -82,7 +82,7 @@ export function MiniBars({ items, format }: {
       {items.map((i) => (
         <div key={i.label} style={{ display: 'grid', gridTemplateColumns: 'minmax(90px, 1fr) 1.6fr auto', gap: '0.5rem', alignItems: 'center' }}>
           <span className="muted small">{i.label}</span>
-          <div style={{ background: '#00000010', borderRadius: 999, height: 8, overflow: 'hidden' }}>
+          <div style={{ background: 'var(--black-10)', borderRadius: 999, height: 8, overflow: 'hidden' }}>
             <div style={{
               width: `${i.value === null ? 0 : (i.value / max) * 100}%`, height: '100%',
               background: i.value === null ? 'transparent' : 'var(--accent-strong)', borderRadius: 999,
@@ -117,7 +117,7 @@ export function CourierAvatar({ name, photoUrl, size = 44 }: { name: string; pho
         width: size, height: size, borderRadius: '50%', flex: '0 0 auto',
         display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
         background: 'linear-gradient(140deg, var(--accent), var(--accent-strong))',
-        color: '#fff', fontWeight: 800, fontSize: size * 0.42,
+        color: 'var(--white)', fontWeight: 800, fontSize: size * 0.42,
       }}
     >{initial}</span>
   );
@@ -138,7 +138,7 @@ export function Donut({ segments, total, format, label }: {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: '1.1rem', flexWrap: 'wrap' }}>
       <svg width="132" height="132" viewBox="0 0 132 132" role="img" aria-label={label} style={{ flex: '0 0 auto' }}>
-        <circle cx="66" cy="66" r={R} fill="none" stroke="#00000010" strokeWidth="16" />
+        <circle cx="66" cy="66" r={R} fill="none" stroke="var(--black-10)" strokeWidth="16" />
         {shown.map((s, i) => {
           const len = sum > 0 ? (s.value / sum) * C : 0;
           const dash = `${len} ${C - len}`;

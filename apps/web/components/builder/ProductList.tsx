@@ -83,7 +83,7 @@ export default function ProductList({
                   <span key={img.id} style={{ position: 'relative', display: 'inline-block' }}>
                     <img src={mediaUrl(img.url) ?? ''} alt={p.name} width={64} height={64} style={{ borderRadius: 8, objectFit: 'cover' }} />
                     <button onClick={() => onRemoveImage(img.id)} aria-label={t('builder.deleteImage')}
-                      style={{ position: 'absolute', top: -6, insetInlineEnd: -6, width: 20, height: 20, borderRadius: '50%', border: 'none', background: '#b3261e', color: '#fff', cursor: 'pointer', lineHeight: 1 }}>×</button>
+                      style={{ position: 'absolute', top: -6, insetInlineEnd: -6, width: 20, height: 20, borderRadius: '50%', border: 'none', background: '#b3261e', color: 'var(--white)', cursor: 'pointer', lineHeight: 1 }}>×</button>
                   </span>
                 ))}
               </div>

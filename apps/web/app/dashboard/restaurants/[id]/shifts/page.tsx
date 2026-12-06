@@ -96,7 +96,7 @@ export default function ShiftsPage() {
       <style>{PRINT_CSS}</style>
       <div className="shifts-screen">
         <h1 style={{ fontSize: '1.4rem', fontWeight: 800, margin: 0 }}>{t('shift.logTitle')}</h1>
-        {err && <p role="alert" style={{ color: '#c0392b', marginTop: '0.6rem', fontWeight: 700 }}>{err}</p>}
+        {err && <p role="alert" style={{ color: 'var(--red-600)', marginTop: '0.6rem', fontWeight: 700 }}>{err}</p>}
 
         <section style={{ marginTop: '1rem' }}>
           <h2 style={{ fontSize: '1.05rem', margin: 0 }}>{t('shift.openNow')}</h2>
@@ -107,7 +107,7 @@ export default function ShiftsPage() {
                 className="card" style={{ padding: '0.8rem', textAlign: 'start', cursor: 'pointer', border: '1px solid #15803d55' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem' }}>
                   <strong>{s.cashierName ?? '—'}</strong>
-                  <span className="chip" style={{ background: '#15803d', color: '#fff' }}>{t('shift.open')}</span>
+                  <span className="chip" style={{ background: 'var(--green-600)', color: 'var(--white)' }}>{t('shift.open')}</span>
                 </div>
                 <p className="muted small" style={{ margin: '0.25rem 0 0' }}>{t('shift.since')} {when(s.openedAt)}</p>
                 <p className="small" style={{ margin: '0.25rem 0 0', fontWeight: 700 }}>{t('shift.collectedSoFar')}: {money(s.money?.collected ?? 0)}</p>
@@ -138,7 +138,7 @@ export default function ShiftsPage() {
                 </thead>
                 <tbody>
                   {log.map((s) => (
-                    <tr key={s.id} onClick={() => void openDetail(s)} style={{ cursor: 'pointer', borderTop: '1px solid #00000010' }}>
+                    <tr key={s.id} onClick={() => void openDetail(s)} style={{ cursor: 'pointer', borderTop: '1px solid var(--black-10)' }}>
                       <td style={{ padding: '0.4rem', fontWeight: 700 }}>{s.cashierName ?? '—'}</td>
                       <td style={{ padding: '0.4rem' }}>{s.day ? `${s.day} · ` : ''}{when(s.openedAt)}</td>
                       <td style={{ padding: '0.4rem' }}>{when(s.closedAt)}</td>
@@ -183,7 +183,7 @@ export default function ShiftsPage() {
                       <span>{t(`method.${m.method}`)} ({m.count})</span><span>{money(m.amount)}</span>
                     </div>
                   ))}
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, borderTop: '1px solid #00000022', marginTop: '0.25rem', paddingTop: '0.25rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, borderTop: '1px solid var(--black-22)', marginTop: '0.25rem', paddingTop: '0.25rem' }}>
                     <span>{t('shift.collected')}</span><span>{money(sel.money.collected)}</span>
                   </div>
                 </div>
@@ -258,7 +258,7 @@ export default function ShiftsPage() {
               {sel.money.byMethod.map((m) => (
                 <div key={m.method} style={{ display: 'flex', justifyContent: 'space-between' }}><span>{t(`method.${m.method}`)} ({m.count})</span><span>{money(m.amount)}</span></div>
               ))}
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, borderTop: '1px solid #000', marginTop: '0.3rem', paddingTop: '0.3rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, borderTop: '1px solid var(--black)', marginTop: '0.3rem', paddingTop: '0.3rem' }}>
                 <span>{t('shift.collected')}</span><span>{money(sel.money.collected)}</span>
               </div>
             </>
@@ -273,7 +273,7 @@ export default function ShiftsPage() {
           )}
           {r.kind === 'items' && (
             <>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, fontSize: '0.8rem', borderBottom: '1px solid #000' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, fontSize: '0.8rem', borderBottom: '1px solid var(--black)' }}>
                 <span>{t('orders.itemName')}</span><span>{t('shift.qty')} · {t('shift.itemsTotal')}</span>
               </div>
               {r.rows.map((row, i) => (
@@ -282,7 +282,7 @@ export default function ShiftsPage() {
                   <span>{row.quantity} · {formatPrice(String(row.amount), r.currency, locale)}</span>
                 </div>
               ))}
-              <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid #000', marginTop: '0.3rem', paddingTop: '0.3rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid var(--black)', marginTop: '0.3rem', paddingTop: '0.3rem' }}>
                 <span>{t('shift.deliveryFees')}</span><span>{formatPrice(String(r.deliveryFees), r.currency, locale)}</span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800 }}>

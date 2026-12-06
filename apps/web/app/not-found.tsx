@@ -37,7 +37,7 @@ export default function NotFound() {
           This page doesn&apos;t exist — the link may be wrong or the menu is unavailable.
         </p>
         <Link href="/" className="nf-rise nf-rise-1" style={{
-          display: 'inline-block', marginTop: '1.2rem', background: '#b5622e', color: '#fff',
+          display: 'inline-block', marginTop: '1.2rem', background: '#b5622e', color: 'var(--white)',
           padding: '0.7rem 1.6rem', borderRadius: 12, fontWeight: 800, textDecoration: 'none',
         }}>
           الرئيسية

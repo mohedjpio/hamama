@@ -65,7 +65,7 @@ export function OrderReturnClient({ slug, colors, radius, restaurantName, logoUr
     }
   };
 
-  const stateColor = status === 'PAID' ? '#1e8449' : status === 'FAILED' ? '#c0392b' : '#b9770e';
+  const stateColor = status === 'PAID' ? 'var(--green-800)' : status === 'FAILED' ? 'var(--red-600)' : 'var(--amber-600)';
 
   return (
     <main dir={isRtl ? 'rtl' : 'ltr'} style={{
@@ -203,14 +203,14 @@ export function OrderReturnClient({ slug, colors, radius, restaurantName, logoUr
           {payState.paymentMethod === 'ONLINE' && status === 'FAILED' && (
             <button type="button" onClick={retry} disabled={retrying} style={{
               width: '100%', marginTop: '1rem', padding: '0.75rem', borderRadius: 12, border: 'none',
-              background: colors.accent, color: '#fff', fontWeight: 800, fontSize: '1rem',
+              background: colors.accent, color: 'var(--white)', fontWeight: 800, fontSize: '1rem',
               cursor: retrying ? 'wait' : 'pointer', opacity: retrying ? 0.7 : 1,
               transition: 'transform 160ms ease, opacity 160ms ease',
             }}>
               {retrying ? t('order.payChecking') : t('order.payRetry')}
             </button>
           )}
-          {retryError && <p role="alert" style={{ color: '#c0392b', fontSize: '0.85rem', marginTop: '0.5rem' }}>{retryError}</p>}
+          {retryError && <p role="alert" style={{ color: 'var(--red-600)', fontSize: '0.85rem', marginTop: '0.5rem' }}>{retryError}</p>}
         </section>
 
         <a href={`/m/${slug}`} className={mounted ? 'ort-rise ort-rise-3' : undefined} style={{

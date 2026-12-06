@@ -71,7 +71,7 @@ export function PasswordPrompt({ restaurantId, role, token, title, lead, goLabel
             <input className="input" style={{ width: '100%' }} dir="ltr" type="password" maxLength={64} autoFocus ref={ref} aria-invalid={!!err}
               aria-label={t('orders.editPw')} value={pw} onChange={(e) => { setPw(e.target.value); if (err) setErr(''); }}
               onKeyDown={(e) => { if (e.key === 'Enter' && pw) void go(); }} />
-            {err && <p role="alert" data-testid="edit-password-prompt-error" style={{ color: '#c0392b', fontWeight: 700, margin: '0.45rem 0 0' }}>{err}</p>}
+            {err && <p role="alert" data-testid="edit-password-prompt-error" style={{ color: 'var(--red-600)', fontWeight: 700, margin: '0.45rem 0 0' }}>{err}</p>}
           </>
         )}
         <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.8rem', justifyContent: 'flex-end' }}>

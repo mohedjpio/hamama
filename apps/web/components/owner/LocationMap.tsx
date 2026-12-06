@@ -37,7 +37,7 @@ export default function LocationMap({
       // is worse than no map.
       const pinIcon = L.divIcon({
         className: 'map-pin',
-        html: '<svg width="26" height="34" viewBox="0 0 26 34" xmlns="http://www.w3.org/2000/svg"><path d="M13 0C6.4 0 1 5.4 1 12c0 8.6 12 22 12 22s12-13.4 12-22c0-6.6-5.4-12-12-12z" fill="#c14e1d" stroke="#fff" stroke-width="2"/><circle cx="13" cy="12" r="4.5" fill="#fff"/></svg>',
+        html: '<svg width="26" height="34" viewBox="0 0 26 34" xmlns="http://www.w3.org/2000/svg"><path d="M13 0C6.4 0 1 5.4 1 12c0 8.6 12 22 12 22s12-13.4 12-22c0-6.6-5.4-12-12-12z" fill="var(--accent)" stroke="var(--white)" stroke-width="2"/><circle cx="13" cy="12" r="4.5" fill="var(--white)"/></svg>',
         iconSize: [26, 34],
         iconAnchor: [13, 34],
       });

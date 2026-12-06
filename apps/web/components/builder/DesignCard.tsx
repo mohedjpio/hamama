@@ -65,11 +65,11 @@ export default function DesignCard({
         ))}
         <button onClick={onSave} className="btn btn-primary" style={{ padding: '0.45rem 1.1rem' }}>{t('builder.saveDesign')}</button>
       </div>
-      {message && <p className="small" style={{ marginTop: '0.6rem', color: 'var(--accent, #c14e1d)' }}>{message}</p>}
+      {message && <p className="small" style={{ marginTop: '0.6rem', color: 'var(--accent, var(--accent))' }}>{message}</p>}
 
       <h3 style={{ fontSize: '0.95rem', margin: '1rem 0 0.5rem' }}>{t('builder.livePreview')}</h3>
       <iframe key={previewUrl} src={previewUrl} title={t('builder.livePreview')}
-        style={{ width: '100%', maxWidth: 420, height: 560, border: '1px solid var(--border)', borderRadius: 12, background: '#fff' }} />
+        style={{ width: '100%', maxWidth: 420, height: 560, border: '1px solid var(--border)', borderRadius: 12, background: 'var(--white)' }} />
     </section>
   );
 }

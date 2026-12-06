@@ -160,7 +160,7 @@ function StickyMenuBar({ ctx, restaurant, logo, visible, cartCtl }: {
           <button type="button" className="menu-cart-btn" onClick={cartCtl.openCart}
             aria-label={translate(lang3, 'order.viewCart')} tabIndex={visible ? 0 : -1}
             style={{ background: ctx.colors.accent }}>
-            <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--white)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M6 7h12l1.5 13.5a1 1 0 0 1-1 1.1H5.5a1 1 0 0 1-1-1.1L6 7z" /><path d="M9 10V6a3 3 0 0 1 6 0v4" />
             </svg>
             {cartCtl.count > 0 && <span className="menu-cart-badge">{cartCtl.count}</span>}

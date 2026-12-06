@@ -187,7 +187,7 @@ export default function ProductOptionsEditor({ restaurantId, product, token, loc
         <button className="btn btn-ghost" style={{ padding: '0.35rem 0.8rem', fontSize: '0.9rem' }} disabled={busy}>{t('builder.createGroup')}</button>
       </form>
 
-      {msg && <p className="small" style={{ marginTop: '0.5rem', color: 'var(--accent, #c14e1d)' }}>{msg}</p>}
+      {msg && <p className="small" style={{ marginTop: '0.5rem', color: 'var(--accent, var(--accent))' }}>{msg}</p>}
     </div>
   );
 }

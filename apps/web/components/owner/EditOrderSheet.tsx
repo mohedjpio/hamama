@@ -23,7 +23,7 @@ export interface EditableOrder {
 interface Courier { userId: string; name: string }
 interface Line { key: string; orderItemId?: string; product?: Prod; variantId?: string; optionIds: string[]; label: string; unit: number; quantity: number }
 
-const T = { accent: '#c14e1d', line: '#00000018' };
+const T = { accent: 'var(--accent)', line: '#00000018' };
 const pick = (o: { name: string; nameEn?: string | null; nameFr?: string | null }, locale: string) =>
   (locale === 'en' && o.nameEn) || (locale === 'fr' && o.nameFr) || o.name;
 
@@ -149,7 +149,7 @@ export default function EditOrderSheet({ restaurantId, order, role, couriers, to
   };
 
   const lab = { display: 'block', fontSize: '0.8rem', fontWeight: 700, margin: '0.7rem 0 0.2rem' } as const;
-  const stepBtn = { width: 34, height: 34, borderRadius: 999, border: `1.5px solid ${T.line}`, background: '#fff', fontSize: '1.1rem', fontWeight: 800, cursor: 'pointer', color: 'inherit' } as const;
+  const stepBtn = { width: 34, height: 34, borderRadius: 999, border: `1.5px solid ${T.line}`, background: 'var(--white)', fontSize: '1.1rem', fontWeight: 800, cursor: 'pointer', color: 'inherit' } as const;
   const canPay = (m: string) => !(m === 'ONLINE' && order.paymentMethod !== 'ONLINE');
 
   return (
@@ -178,7 +178,7 @@ export default function EditOrderSheet({ restaurantId, order, role, couriers, to
             <button key={v} type="button" role="radio" aria-checked={type === v} disabled={moneyLocked || (onTheWay && v === 'PICKUP')}
               onClick={() => setType(v)} style={{
                 padding: '0.4rem 0.9rem', borderRadius: 999, cursor: 'pointer', fontWeight: 700, fontSize: '0.85rem', color: 'inherit',
-                border: `1.5px solid ${type === v ? T.accent : T.line}`, background: type === v ? '#c14e1d14' : 'transparent', opacity: moneyLocked || (onTheWay && v === 'PICKUP') ? 0.5 : 1,
+                border: `1.5px solid ${type === v ? T.accent : T.line}`, background: type === v ? 'var(--accent-14)' : 'transparent', opacity: moneyLocked || (onTheWay && v === 'PICKUP') ? 0.5 : 1,
               }}>{t(v === 'DELIVERY' ? 'orders.delivery' : 'orders.pickup')}</button>
           ))}
         </div>
@@ -200,7 +200,7 @@ export default function EditOrderSheet({ restaurantId, order, role, couriers, to
             {(['CASH', 'CARD', 'INSTAPAY', 'EWALLET'] as const).map((m) => (
               <button key={m} type="button" role="radio" aria-checked={collect === m} onClick={() => setCollect(m)} style={{
                 padding: '0.4rem 0.9rem', borderRadius: 999, cursor: 'pointer', fontWeight: 700, fontSize: '0.85rem', color: 'inherit',
-                border: `1.5px solid ${collect === m ? T.accent : T.line}`, background: collect === m ? '#c14e1d14' : 'transparent',
+                border: `1.5px solid ${collect === m ? T.accent : T.line}`, background: collect === m ? 'var(--accent-14)' : 'transparent',
               }}>{t(`method.${m}`)}</button>
             ))}
           </div>
@@ -226,7 +226,7 @@ export default function EditOrderSheet({ restaurantId, order, role, couriers, to
                 <strong style={{ minWidth: '1.6ch', textAlign: 'center' }}>{l.quantity}</strong>
                 <button type="button" aria-label="−" disabled={moneyLocked || l.quantity <= 1} style={stepBtn} onClick={() => setLines((ls) => ls.map((x) => (x.key === l.key ? { ...x, quantity: x.quantity - 1 } : x)))}>−</button>
               </span>
-              <button type="button" className="btn btn-ghost" disabled={moneyLocked || lines.length <= 1} style={{ padding: '0.25rem 0.55rem', fontSize: '0.8rem', color: '#c0392b' }}
+              <button type="button" className="btn btn-ghost" disabled={moneyLocked || lines.length <= 1} style={{ padding: '0.25rem 0.55rem', fontSize: '0.8rem', color: 'var(--red-600)' }}
                 onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}>{t('orders.editRemove')}</button>
             </li>
           ))}
@@ -269,10 +269,10 @@ export default function EditOrderSheet({ restaurantId, order, role, couriers, to
             <input id="eo-pw" className="input" style={{ width: '100%' }} dir="ltr" type="password" maxLength={64} ref={pwRef}
               aria-invalid={!!pwErr} value={pw} onChange={(e) => { setPw(e.target.value); if (pwErr) setPwErr(''); }}
               onKeyDown={(e) => { if (e.key === 'Enter' && pw) void save(); }} />
-            {pwErr && <p role="alert" data-testid="edit-password-error" style={{ color: '#c0392b', fontWeight: 700, margin: '0.45rem 0 0' }}>{pwErr}</p>}
+            {pwErr && <p role="alert" data-testid="edit-password-error" style={{ color: 'var(--red-600)', fontWeight: 700, margin: '0.45rem 0 0' }}>{pwErr}</p>}
           </>
         )}
-        {err && <p role="alert" style={{ color: '#c0392b', fontWeight: 700, margin: '0.5rem 0 0' }}>{err}</p>}
+        {err && <p role="alert" style={{ color: 'var(--red-600)', fontWeight: 700, margin: '0.5rem 0 0' }}>{err}</p>}
         <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end', marginTop: '0.9rem' }}>
           <button type="button" className="btn btn-ghost" onClick={onClose}>{t('orders.editCancel')}</button>
           <button type="button" className="btn btn-primary" disabled={busy || noPw || (needsPw && !pw)} onClick={() => void save()}>{t('orders.editSave')}</button>

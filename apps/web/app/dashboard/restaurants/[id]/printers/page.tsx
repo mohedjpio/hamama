@@ -45,9 +45,9 @@ export default function PrintersPage() {
   // The flag is rendered as its own LTR element: inside Arabic text a leading "--" jumps to the wrong end.
   const hint = t('printers.silentHint').split('{f}');
   const tiles = [
-    { key: 'waiting', label: t('printers.statWaiting'), value: queue?.waiting ?? 0, color: '#9d3d13' },
-    { key: 'failed', label: t('printers.statFailed'), value: queue?.failed ?? 0, color: '#c0392b' },
-    { key: 'printed', label: t('printers.statPrinted'), value: queue?.printedToday ?? 0, color: '#15803d' },
+    { key: 'waiting', label: t('printers.statWaiting'), value: queue?.waiting ?? 0, color: 'var(--accent-strong)' },
+    { key: 'failed', label: t('printers.statFailed'), value: queue?.failed ?? 0, color: 'var(--red-600)' },
+    { key: 'printed', label: t('printers.statPrinted'), value: queue?.printedToday ?? 0, color: 'var(--green-600)' },
   ];
 
   return (
@@ -57,8 +57,8 @@ export default function PrintersPage() {
         <p className="muted small" style={{ margin: '0.25rem 0 0', maxWidth: 620 }}>{t('printers.lead')}</p>
       </div>
 
-      {error && <p role="alert" style={{ color: '#c0392b', fontWeight: 700, marginTop: '0.6rem' }}>{error}</p>}
-      {okMsg && <p role="status" style={{ color: '#15803d', fontWeight: 700, marginTop: '0.6rem' }}>{okMsg}</p>}
+      {error && <p role="alert" style={{ color: 'var(--red-600)', fontWeight: 700, marginTop: '0.6rem' }}>{error}</p>}
+      {okMsg && <p role="status" style={{ color: 'var(--green-600)', fontWeight: 700, marginTop: '0.6rem' }}>{okMsg}</p>}
 
       <section className="card" style={{ marginTop: '0.8rem', padding: '0.9rem 1rem' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
@@ -82,7 +82,7 @@ export default function PrintersPage() {
         </div>
         <p className="muted small" style={{ margin: '0.7rem 0 0' }} data-testid="kiosk-hint">
           {hint[0]}
-          <code dir="ltr" style={{ direction: 'ltr', unicodeBidi: 'isolate', fontFamily: 'ui-monospace, monospace', background: '#00000010', padding: '0.05rem 0.3rem', borderRadius: 4 }}>--kiosk-printing</code>
+          <code dir="ltr" style={{ direction: 'ltr', unicodeBidi: 'isolate', fontFamily: 'ui-monospace, monospace', background: 'var(--black-10)', padding: '0.05rem 0.3rem', borderRadius: 4 }}>--kiosk-printing</code>
           {hint[1] ?? ''}
         </p>
       </section>

@@ -20,8 +20,8 @@ export interface OrderStats {
   topProducts: { name: string; quantity: number; revenue: number }[];
 }
 const STATUS_COLORS: Record<string, string> = {
-  NEW: '#c14e1d', CONFIRMED: '#2563eb', PREPARING: '#b45309',
-  READY: '#15803d', OUT_FOR_DELIVERY: '#7c3aed', COMPLETED: '#4b5563', CANCELLED: '#9ca3af',
+  NEW: 'var(--accent)', CONFIRMED: 'var(--blue-600)', PREPARING: 'var(--amber-700)',
+  READY: 'var(--green-600)', OUT_FOR_DELIVERY: 'var(--violet-600)', COMPLETED: 'var(--gray-600)', CANCELLED: 'var(--gray-400)',
 };
 const STATUS_KEYS = ['NEW', 'CONFIRMED', 'PREPARING', 'READY', 'OUT_FOR_DELIVERY', 'COMPLETED', 'CANCELLED'];
 
@@ -85,7 +85,7 @@ export default function AnalyticsBody({
                   <div style={{ display: 'flex', alignItems: 'flex-end', gap: 3, height: 90, borderBottom: '1px solid var(--border)' }}>
                     {viewsSeries.map((r, bi) => (
                       <div key={r.date} title={`${r.date}: ${r.menuViews}`} className="o-bar"
-                        style={{ '--bi': bi, flex: 1, minWidth: 3, maxWidth: 28, borderRadius: '3px 3px 0 0', background: 'var(--accent, #c14e1d)',
+                        style={{ '--bi': bi, flex: 1, minWidth: 3, maxWidth: 28, borderRadius: '3px 3px 0 0', background: 'var(--accent, var(--accent))',
                           height: r.menuViews ? `${Math.max(6, (r.menuViews / viewsMax) * 100)}%` : 2, opacity: r.menuViews ? 0.85 : 0.25 } as React.CSSProperties} />
                     ))}
                   </div>
@@ -118,14 +118,14 @@ export default function AnalyticsBody({
                     {orderStats.series.map((r, bi) => (
                       <div key={r.date} title={`${r.date}: ${r.orders} / ${fmtMoney(r.revenue)}`}
                         style={{ flex: 1, minWidth: 3, height: '100%', display: 'flex', alignItems: 'flex-end', gap: 1, '--bi': bi } as React.CSSProperties}>
-                        <div className="o-bar" style={{ flex: 1, borderRadius: 3, background: 'var(--accent, #c14e1d)', height: `${Math.max(r.orders ? 6 : 2, (r.orders / maxOrders) * 100)}%`, opacity: 0.9 }} />
-                        <div className="o-bar" style={{ flex: 1, borderRadius: 3, background: '#15803d', height: `${Math.max(r.revenue ? 6 : 2, (r.revenue / maxRevenue) * 100)}%`, opacity: 0.75 }} />
+                        <div className="o-bar" style={{ flex: 1, borderRadius: 3, background: 'var(--accent, var(--accent))', height: `${Math.max(r.orders ? 6 : 2, (r.orders / maxOrders) * 100)}%`, opacity: 0.9 }} />
+                        <div className="o-bar" style={{ flex: 1, borderRadius: 3, background: 'var(--green-600)', height: `${Math.max(r.revenue ? 6 : 2, (r.revenue / maxRevenue) * 100)}%`, opacity: 0.75 }} />
                       </div>
                     ))}
                   </div>
                   <div className="muted small" style={{ display: 'flex', gap: '1rem', marginTop: '0.4rem' }}>
-                    <span><span style={{ display: 'inline-block', width: 9, height: 9, borderRadius: 2, background: 'var(--accent, #c14e1d)', marginInlineEnd: 4 }} />{t('analytics.orders')}</span>
-                    <span><span style={{ display: 'inline-block', width: 9, height: 9, borderRadius: 2, background: '#15803d', marginInlineEnd: 4 }} />{t('analytics.revenue')}</span>
+                    <span><span style={{ display: 'inline-block', width: 9, height: 9, borderRadius: 2, background: 'var(--accent, var(--accent))', marginInlineEnd: 4 }} />{t('analytics.orders')}</span>
+                    <span><span style={{ display: 'inline-block', width: 9, height: 9, borderRadius: 2, background: 'var(--green-600)', marginInlineEnd: 4 }} />{t('analytics.revenue')}</span>
                   </div>
                 </section>
 
@@ -154,7 +154,7 @@ export default function AnalyticsBody({
                     <div style={{ display: 'flex', alignItems: 'flex-end', gap: 2, height: 56, direction: 'ltr' }}>
                       {orderStats.peakHours.map((h) => (
                         <div key={h.hour} title={`${h.hour}:00 · ${h.count}`} className="o-bar"
-                          style={{ '--bi': h.hour, flex: 1, minWidth: 2, borderRadius: 2, background: 'var(--accent, #c14e1d)', height: `${Math.max(h.count ? 8 : 2, (h.count / maxPeak) * 100)}%`, opacity: 0.8 } as React.CSSProperties} />
+                          style={{ '--bi': h.hour, flex: 1, minWidth: 2, borderRadius: 2, background: 'var(--accent, var(--accent))', height: `${Math.max(h.count ? 8 : 2, (h.count / maxPeak) * 100)}%`, opacity: 0.8 } as React.CSSProperties} />
                       ))}
                     </div>
                     <div className="muted small" style={{ display: 'flex', justifyContent: 'space-between', direction: 'ltr' }}><span>0:00</span><span>6:00</span><span>12:00</span><span>18:00</span><span>23:00</span></div>

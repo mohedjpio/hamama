@@ -92,7 +92,7 @@ export function BlendyHero({ products, ctx, restaurantName, restaurantLogo }: {
       onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)} onBlur={() => setPaused(false)}
       onClickCapture={(e) => { if (dragged.current) { dragged.current = false; e.preventDefault(); e.stopPropagation(); } }}
-      style={{ borderRadius: ctx.tpl.radius, background: `color-mix(in srgb, ${ctx.colors.accent} ${pastel(active)}%, #fff)` }}>
+      style={{ borderRadius: ctx.tpl.radius, background: `color-mix(in srgb, ${ctx.colors.accent} ${pastel(active)}%, var(--white))` }}>
       {/* 970ms accent panel wipe, retriggers per slide change; the panel carries
           the restaurant identity (logo when one exists, name always) */}
       <div key={wipeKey} className="blendy-wipe" aria-hidden style={{ background: ctx.colors.accent }}>

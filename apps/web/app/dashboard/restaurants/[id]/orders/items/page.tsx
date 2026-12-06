@@ -45,7 +45,7 @@ export default function OrdersItemsPage() {
         </div>
       </div>
 
-      {err && <p role="alert" style={{ color: '#c0392b' }}>{err}</p>}
+      {err && <p role="alert" style={{ color: 'var(--red-600)' }}>{err}</p>}
       {!data && !err && <p className="muted small">{t('common.loading')}</p>}
       {data && (
         <>
@@ -72,7 +72,7 @@ export default function OrdersItemsPage() {
                 )}
               </tbody>
               <tfoot>
-                <tr style={{ borderTop: '2px solid #00000022', fontWeight: 800 }}>
+                <tr style={{ borderTop: '2px solid var(--black-22)', fontWeight: 800 }}>
                   <td style={{ padding: '0.45rem 0' }}>{t('orders.itemTotals')}</td>
                   <td style={{ padding: '0.45rem 0' }}>{data.totalQuantity}</td>
                   <td style={{ padding: '0.45rem 0' }}>{money(data.totalAmount)}</td>
@@ -81,7 +81,7 @@ export default function OrdersItemsPage() {
             </table>
 
             {/* Delivery fees are money, but they belong to no item: kept apart so the page adds up. */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.6rem', marginTop: '0.7rem', paddingTop: '0.55rem', borderTop: '2px solid #00000022', fontSize: '0.9rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.6rem', marginTop: '0.7rem', paddingTop: '0.55rem', borderTop: '2px solid var(--black-22)', fontSize: '0.9rem' }}>
               <span>{t('orders.deliveryFees')} <span className="muted small">({data.deliveryFees.count})</span></span>
               <span style={{ fontWeight: 700 }}>{money(data.deliveryFees.amount)}</span>
             </div>

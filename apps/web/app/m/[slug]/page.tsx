@@ -105,7 +105,7 @@ export default async function PublicMenuPage({
         ? "Ce code de table n'est pas valide — demandez au personnel."
         : 'كود الطاولة مش صالح — اسأل الاستاف عن كود جديد.';
     return (
-      <main dir={loc === 'en' || loc === 'fr' ? 'ltr' : 'rtl'} style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: '2rem', background: '#fff', color: '#111', textAlign: 'center' }}>
+      <main dir={loc === 'en' || loc === 'fr' ? 'ltr' : 'rtl'} style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: '2rem', background: 'var(--white)', color: '#111', textAlign: 'center' }}>
         <p style={{ fontSize: '1.05rem', fontWeight: 700, maxWidth: 380, lineHeight: 1.7 }}>{msg}</p>
       </main>
     );

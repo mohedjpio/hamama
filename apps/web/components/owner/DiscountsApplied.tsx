@@ -78,11 +78,11 @@ export default function DiscountsApplied({
                   </thead>
                   <tbody>
                     {report.rows.map((r) => (
-                      <tr key={r.orderId} data-testid={`applied-${r.orderNumber}`} style={{ borderTop: '1px solid #00000010' }}>
+                      <tr key={r.orderId} data-testid={`applied-${r.orderNumber}`} style={{ borderTop: '1px solid var(--black-10)' }}>
                         <td style={{ padding: '0.35rem 0.4rem', fontWeight: 700 }}>#{r.orderNumber}</td>
                         <td style={{ padding: '0.35rem 0.4rem' }}>{r.presetName ?? <span className="muted">{t('discounts.manual')}</span>}</td>
                         <td style={{ padding: '0.35rem 0.4rem' }}>{r.kind === 'PERCENT' ? `${r.value}%` : money(r.value)}</td>
-                        <td style={{ padding: '0.35rem 0.4rem', fontWeight: 800, color: '#15803d' }}>-{money(r.amount)}</td>
+                        <td style={{ padding: '0.35rem 0.4rem', fontWeight: 800, color: 'var(--green-600)' }}>-{money(r.amount)}</td>
                         <td style={{ padding: '0.35rem 0.4rem' }}>{r.appliedBy ?? '-'}</td>
                         <td style={{ padding: '0.35rem 0.4rem', opacity: 0.75 }}>{r.reason ?? '-'}</td>
                         <td style={{ padding: '0.35rem 0.4rem', opacity: 0.75 }}>
