@@ -33,6 +33,13 @@ async function seed(request: APIRequestContext) {
       headers, data: { name: `طبق ${i + 1}`, basePrice: 60 + i * 15 },
     });
   }
+  // A second category, so the category navigation is part of the picture too.
+  const cat2 = await (await request.post(`${API}/restaurants/${rest.id}/menus/${menu.id}/categories`, { headers, data: { name: 'مشروبات' } })).json();
+  for (let i = 0; i < 2; i++) {
+    await request.post(`${API}/restaurants/${rest.id}/categories/${cat2.id}/products`, {
+      headers, data: { name: `مشروب ${i + 1}`, basePrice: 25 + i * 10 },
+    });
+  }
   const pub = await request.post(`${API}/restaurants/${rest.id}/menus/${menu.id}/publish`, { headers });
   expect(pub.ok()).toBe(true);
   return { rest };
@@ -77,13 +84,14 @@ test('guest opens the menu, adds a dish and reaches the order form', async ({ re
   await expect(drawer).toContainText('رقم الموبايل');
   if (OUT) await page.screenshot({ path: `${OUT}/guest-order-form.png` });
 
-  // The photo-card template is its own block of layouts; photograph it too so
-  // a later move of those has something to be compared against.
-  if (OUT) {
-    await page.goto(`http://localhost:3100/m/${rest.slug}?template=flavio`);
-    await expect(page.locator('article').first()).toBeVisible({ timeout: 30_000 });
+  // Each template that has its own block of layouts gets a picture, so moving
+  // one of those blocks has something to be compared against.
+  for (const tpl of ['flavio', 'orbit', 'slider', 'blendy']) {
+    await page.goto(`http://localhost:3100/m/${rest.slug}?template=${tpl}`);
+    // the slider has no <article> cards, so readiness is the menu itself
+    await expect(page.locator('main').first()).toBeVisible({ timeout: 30_000 });
     await page.waitForTimeout(1500);
-    await page.screenshot({ path: `${OUT}/guest-flavio.png`, fullPage: true });
+    if (OUT) await page.screenshot({ path: `${OUT}/guest-${tpl}.png`, fullPage: true });
   }
 
   expect(errors, `page errors: ${errors.join(' | ')}`).toHaveLength(0);
