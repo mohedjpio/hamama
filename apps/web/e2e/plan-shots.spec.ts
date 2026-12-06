@@ -1,3 +1,4 @@
+import { dbEnv } from './db-env';
 import { test, chromium, expect, type Page } from '@playwright/test';
 import { createHmac } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -19,7 +20,7 @@ function hmac(obj: Record<string, unknown>) {
   return createHmac('sha512', 'pw-paymob-hmac-secret').update(f.map((x) => String(x ?? '')).join('')).digest('hex');
 }
 function db(script: string, ...args: string[]) {
-  execFileSync(process.execPath, [path.resolve(__dirname, script), ...args], { env: { ...process.env, DATABASE_URL: 'postgresql://postgres:postgres@localhost:5433/menusaas' }, stdio: 'pipe' });
+  execFileSync(process.execPath, [path.resolve(__dirname, script), ...args], { env: dbEnv(), stdio: 'pipe' });
 }
 async function shot(page: Page, name: string, vp: string) {
   await page.waitForTimeout(1600);

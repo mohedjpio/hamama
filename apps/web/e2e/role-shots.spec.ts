@@ -1,3 +1,4 @@
+import { dbEnv } from './db-env';
 import { test, chromium, expect, type APIRequestContext, type Browser, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -11,7 +12,7 @@ const RUN = Date.now();
 
 function dbWrite(script: string, ...args: string[]) {
   execFileSync(process.execPath, [path.resolve(__dirname, script), ...args], {
-    env: { ...process.env, DATABASE_URL: 'postgresql://postgres:postgres@localhost:5433/menusaas' }, stdio: 'pipe',
+    env: dbEnv(), stdio: 'pipe',
   });
 }
 

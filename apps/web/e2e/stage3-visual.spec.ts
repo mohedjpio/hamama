@@ -1,3 +1,4 @@
+import { dbEnv } from './db-env';
 import { test, chromium, expect, type APIRequestContext } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -17,7 +18,7 @@ const API = 'http://localhost:3001/api/v1';
 const OUT = process.env.SHOTS ?? '';
 const upgrade = (id: string) =>
   execFileSync(process.execPath, [path.resolve(__dirname, 'upgrade-plan.mjs'), id, 'pro'], {
-    env: { ...process.env, DATABASE_URL: 'postgresql://postgres:postgres@localhost:5433/menusaas' }, stdio: 'pipe',
+    env: dbEnv(), stdio: 'pipe',
   });
 
 async function seed(request: APIRequestContext) {

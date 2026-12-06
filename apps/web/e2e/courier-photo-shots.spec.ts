@@ -1,3 +1,4 @@
+import { dbEnv } from './db-env';
 import { test, expect } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, mkdirSync } from 'node:fs';
@@ -5,7 +6,7 @@ import path from 'node:path';
 
 const API = 'http://localhost:3001/api/v1';
 const OUT = '/tmp/photo-shots';
-const DB = { ...process.env, DATABASE_URL: process.env.DATABASE_URL ?? 'postgresql://postgres:postgres@localhost:5433/menusaas' };
+const DB = dbEnv();
 const script = (f: string, ...a: string[]) => execFileSync(process.execPath, [path.resolve(__dirname, f), ...a], { env: DB }).toString();
 
 // Screenshots only (not a regression test): customer tracking card + chat with a real courier portrait.

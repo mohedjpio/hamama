@@ -1,3 +1,4 @@
+import { dbEnv } from './db-env';
 import { test, expect } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
@@ -6,7 +7,7 @@ const API = 'http://localhost:3001/api/v1';
 const RUN = Date.now();
 const upgrade = (id: string) =>
   execFileSync(process.execPath, [path.resolve(__dirname, 'upgrade-plan.mjs'), id, 'pro'], {
-    env: { ...process.env, DATABASE_URL: 'postgresql://postgres:postgres@localhost:5433/menusaas' }, stdio: 'pipe',
+    env: dbEnv(), stdio: 'pipe',
   });
 
 // The browser is given a position in Alexandria and the permission to use it,

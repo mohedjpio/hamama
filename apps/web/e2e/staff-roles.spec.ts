@@ -1,3 +1,4 @@
+import { dbEnv } from './db-env';
 import { test, expect, Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -10,7 +11,7 @@ const RUN = Date.now();
 /** Test-only DB write: switch the restaurant's subscription to a plan. */
 function upgrade(restaurantId: string, plan: string) {
   execFileSync(process.execPath, [path.resolve(__dirname, 'upgrade-plan.mjs'), restaurantId, plan], {
-    env: { ...process.env, DATABASE_URL: 'postgresql://postgres:postgres@localhost:5433/menusaas' },
+    env: dbEnv(),
     stdio: 'pipe',
   });
 }

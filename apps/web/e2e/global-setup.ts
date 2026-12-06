@@ -1,7 +1,8 @@
 import { spawn, ChildProcess } from 'node:child_process';
-import { openSync } from 'node:fs';
+import { openSync, writeFileSync } from 'node:fs';
 import { createServer, Server } from 'node:http';
 import path from 'node:path';
+import { API_DB_MARKER } from './db-env';
 
 declare global {
   var __SERVERS__: ChildProcess[] | undefined;
@@ -63,13 +64,24 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
   const apiDir = path.resolve(process.cwd(), '../api');
   const webDir = process.cwd();
   const paymob = await startMockPaymob();
+  // One database for the whole run: the API under test and the helper scripts
+  // the specs shell out to both read this. It used to default to the dev
+  // database in the specs and in this file, independently, so a run could have
+  // the API writing one database while the scripts read another.
+  const databaseUrl = process.env.DATABASE_URL;
+  if (!databaseUrl) {
+    throw new Error(
+      'DATABASE_URL must be set to run the web e2e suite: it decides the database the API under test and the helper scripts both use.',
+    );
+  }
+  writeFileSync(API_DB_MARKER, databaseUrl);
 
   const api = spawn(process.execPath, ['dist/main.js'], {
     cwd: apiDir,
     env: {
       ...process.env,
       API_PORT: '3001',
-      DATABASE_URL: process.env.DATABASE_URL ?? 'postgresql://postgres:postgres@localhost:5433/menusaas',
+      DATABASE_URL: databaseUrl,
       JWT_ACCESS_SECRET: 'pw-access-secret-0123456789abcdef0123456789',
       JWT_REFRESH_SECRET: 'pw-refresh-secret-0123456789abcdef012345678',
       BCRYPT_ROUNDS: '4',

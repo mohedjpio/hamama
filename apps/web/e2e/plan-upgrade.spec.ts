@@ -1,3 +1,4 @@
+import { dbEnv } from './db-env';
 import { test, expect, Page, APIRequestContext } from '@playwright/test';
 import { createHmac } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -28,7 +29,7 @@ async function webhook(request: APIRequestContext, invoice: { id: string; amount
 }
 function db(script: string, ...args: string[]) {
   execFileSync(process.execPath, [path.resolve(__dirname, script), ...args], {
-    env: { ...process.env, DATABASE_URL: 'postgresql://postgres:postgres@localhost:5433/menusaas' }, stdio: 'pipe',
+    env: dbEnv(), stdio: 'pipe',
   });
 }
 async function login(page: Page, email: string) {
