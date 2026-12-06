@@ -32,7 +32,10 @@ async function bootstrap(): Promise<void> {
   if (config.nodeEnv === 'production' && !process.env.CLOUDINARY_CLOUD_NAME) {
     assertUploadsOnVolume(process.env.UPLOAD_DIR ?? '');
   }
-  // Dev only: serve locally-stored uploads. Production uses Cloudinary URLs.
+  // Serve locally-stored uploads whenever the local driver is the one wired (no
+  // Cloudinary), which includes production on a mounted volume - see
+  // assertUploadsOnVolume above. With Cloudinary configured there is no mount,
+  // and the public menu points at Cloudinary URLs instead.
   if (!process.env.CLOUDINARY_CLOUD_NAME) {
     const express = await import('express');
     app.use('/uploads', express.static(process.env.UPLOAD_DIR ?? './uploads', {
