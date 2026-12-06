@@ -1,0 +1,46 @@
+/* The palette. Every colour in Hamama comes from here: one file, one source.
+   The values below are the ones the app shipped with, moved not changed, so a
+   change here is the only edit a recolour needs - public site and dashboard
+   alike. Alpha variants and shadows live here too, next to the colours they
+   soften. */
+:root {
+  /* --- palette --- */
+  --bg: #f6f1e8;
+  --surface: #fffdf8;
+  --card: #ffffff;
+  --ink: #221b13;
+  --ink-soft: #4a4136;
+  --muted: #6e6050;
+  --accent: #c14e1d;
+  --accent-strong: #9d3d13;
+  --accent-soft: #fbe9df;
+  --gold: #e0a526;
+  --gold-soft: #f3c969;
+  --border: #e7dcc9;
+  --success: #2e7d4f;
+  --danger: #b3372a;
+  --radius: 14px;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --radius-sm: 10px;
+  --shadow-sm: 0 1px 2px rgba(60, 40, 20, 0.08);
+  --shadow: 0 1px 2px rgba(60, 40, 20, 0.06), 0 8px 24px rgba(60, 40, 20, 0.07);
+  --shadow-lg: 0 2px 4px rgba(60, 40, 20, 0.05), 0 16px 40px rgba(60, 40, 20, 0.10);
+  --dur-fast: 120ms;
+  --dur-med: 240ms;
+
+  /* Base colours the stylesheets repeat. Same values as before, now named. */
+  --white: #ffffff;
+  --black: #000000;
+  --green-700: #166534;
+  --green-600: #15803d;
+  --green-50: #dcfce7;
+  --amber-700: #b45309;
+  --stone-900: #1c1917;
+  --stone-700: #44403c;
+  --stone-600: #57534e;
+  --stone-500: #78716c;
+  --stone-400: #a8a29e;
+  --sand-100: #efe6d7;
+  --amber-400: #f4b042;
+  --accent-deep: #b0451a;
+}

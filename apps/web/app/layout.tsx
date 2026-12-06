@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { Readex_Pro } from 'next/font/google';
+import './tokens.css';
 import './globals.css';
 import { catalogs, dirOf } from '../lib/i18n';
 import { getServerLocale } from '../lib/i18n/server';
