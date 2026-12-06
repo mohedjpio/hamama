@@ -21,7 +21,7 @@ interface Line { key: string; product: Prod; variantId?: string; optionIds: stri
 const loc = (o: { name: string; nameEn?: string | null; nameFr?: string | null }, l: string) =>
   (l === 'en' ? o.nameEn : l === 'fr' ? o.nameFr : null) || o.name;
 
-const T = { accent: '#c14e1d', accentSoft: '#c14e1d14', ink: '#291f27', line: '#00000018', cream: '#fff4e6' };
+const T = { accent: 'var(--accent)', accentSoft: 'var(--accent-14)', ink: '#291f27', line: '#00000018', cream: '#fff4e6' };
 
 /**
  * The counter (POS) screen: a visual menu of the published items, a cart on the
@@ -145,7 +145,7 @@ export default function PosPage() {
   }, [cats, cat]);
 
   const card: React.CSSProperties = {
-    border: `1px solid ${T.line}`, borderRadius: 16, background: '#fff', overflow: 'hidden',
+    border: `1px solid ${T.line}`, borderRadius: 16, background: 'var(--white)', overflow: 'hidden',
     cursor: 'pointer', textAlign: 'start', padding: 0, display: 'flex', flexDirection: 'column',
   };
   const thumb = (p: Prod) => {
@@ -186,12 +186,12 @@ export default function PosPage() {
               )}
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginTop: '0.35rem' }}>
                 <button type="button" aria-label="-" onClick={() => setLines((ls) => ls.map((x) => x.key === l.key ? { ...x, quantity: Math.max(1, x.quantity - 1) } : x))}
-                  style={{ width: 34, height: 34, borderRadius: 9, border: `1px solid ${T.line}`, background: '#fff', fontSize: '1.05rem', cursor: 'pointer' }}>−</button>
+                  style={{ width: 34, height: 34, borderRadius: 9, border: `1px solid ${T.line}`, background: 'var(--white)', fontSize: '1.05rem', cursor: 'pointer' }}>−</button>
                 <strong style={{ minWidth: 22, textAlign: 'center' }}>{l.quantity}</strong>
                 <button type="button" aria-label="+" onClick={() => setLines((ls) => ls.map((x) => x.key === l.key ? { ...x, quantity: Math.min(50, x.quantity + 1) } : x))}
-                  style={{ width: 34, height: 34, borderRadius: 9, border: `1px solid ${T.line}`, background: '#fff', fontSize: '1.05rem', cursor: 'pointer' }}>+</button>
+                  style={{ width: 34, height: 34, borderRadius: 9, border: `1px solid ${T.line}`, background: 'var(--white)', fontSize: '1.05rem', cursor: 'pointer' }}>+</button>
                 <button type="button" onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}
-                  style={{ marginInlineStart: 'auto', border: 0, background: 'transparent', color: '#c0392b', fontWeight: 800, cursor: 'pointer', fontSize: '0.82rem' }}>✕</button>
+                  style={{ marginInlineStart: 'auto', border: 0, background: 'transparent', color: 'var(--red-600)', fontWeight: 800, cursor: 'pointer', fontSize: '0.82rem' }}>✕</button>
               </div>
             </li>
           ))}
@@ -211,7 +211,7 @@ export default function PosPage() {
           {(['PICKUP', 'DELIVERY'] as const).map((k) => (
             <button key={k} type="button" onClick={() => setType(k)} style={{
               flex: 1, padding: '0.5rem 0.8rem', borderRadius: 10, cursor: 'pointer', fontWeight: 700, fontSize: '0.85rem',
-              border: `1.5px solid ${type === k ? T.accent : T.line}`, background: type === k ? T.accentSoft : '#fff', color: 'inherit',
+              border: `1.5px solid ${type === k ? T.accent : T.line}`, background: type === k ? T.accentSoft : 'var(--white)', color: 'inherit',
             }}>{t(k === 'PICKUP' ? 'orders.pickup' : 'orders.delivery')}</button>
           ))}
         </div>
@@ -239,7 +239,7 @@ export default function PosPage() {
         <span>{t('orders.total')}{fee > 0 ? ` (+${money(fee)})` : ''}</span>
         <span style={{ fontSize: '1.2rem' }}>{money(itemsTotal + fee)}</span>
       </div>
-      {err && <p role="alert" style={{ color: '#c0392b', margin: '0.4rem 0 0' }}>{err}</p>}
+      {err && <p role="alert" style={{ color: 'var(--red-600)', margin: '0.4rem 0 0' }}>{err}</p>}
       <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void submit()}
         style={{ width: '100%', padding: '0.7rem', marginTop: '0.6rem', fontSize: '1rem' }}>
         {busy ? t('common.busy') : t('counter.submit')}
@@ -256,10 +256,10 @@ export default function PosPage() {
           <p className="muted small" style={{ margin: '0.15rem 0 0' }}>{t('counter.hint')}</p>
         </div>
         {done !== null && (
-          <div role="status" style={{ background: '#15803d', color: '#fff', borderRadius: 12, padding: '0.45rem 0.9rem', fontWeight: 700 }}>
+          <div role="status" style={{ background: 'var(--green-600)', color: 'var(--white)', borderRadius: 12, padding: '0.45rem 0.9rem', fontWeight: 700 }}>
             {t('pos.created')} #{done}
             <button type="button" onClick={() => router.push(`/dashboard/restaurants/${restaurantId}/orders`)}
-              style={{ marginInlineStart: '0.6rem', background: 'transparent', border: '1px solid #ffffff88', color: '#fff', borderRadius: 8, padding: '0.2rem 0.5rem', cursor: 'pointer', fontSize: '0.8rem' }}>
+              style={{ marginInlineStart: '0.6rem', background: 'transparent', border: '1px solid #ffffff88', color: 'var(--white)', borderRadius: 8, padding: '0.2rem 0.5rem', cursor: 'pointer', fontSize: '0.8rem' }}>
               {t('pos.viewOrders')}
             </button>
           </div>
@@ -271,17 +271,17 @@ export default function PosPage() {
           <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', marginBottom: '0.7rem' }}>
             <button type="button" onClick={() => setCat('')} style={{
               padding: '0.5rem 1rem', borderRadius: 999, fontWeight: 700, fontSize: '0.9rem', cursor: 'pointer',
-              border: `1.5px solid ${cat === '' ? T.accent : T.line}`, background: cat === '' ? T.accent : '#fff', color: cat === '' ? '#fff' : 'inherit',
+              border: `1.5px solid ${cat === '' ? T.accent : T.line}`, background: cat === '' ? T.accent : 'var(--white)', color: cat === '' ? 'var(--white)' : 'inherit',
             }}>{t('pos.all')}</button>
             {(cats ?? []).map((c) => (
               <button key={c.id} type="button" onClick={() => setCat(c.id)} style={{
                 padding: '0.5rem 1rem', borderRadius: 999, fontWeight: 700, fontSize: '0.9rem', cursor: 'pointer',
-                border: `1.5px solid ${cat === c.id ? T.accent : T.line}`, background: cat === c.id ? T.accent : '#fff', color: cat === c.id ? '#fff' : 'inherit',
+                border: `1.5px solid ${cat === c.id ? T.accent : T.line}`, background: cat === c.id ? T.accent : 'var(--white)', color: cat === c.id ? 'var(--white)' : 'inherit',
               }}>{loc(c, locale)}</button>
             ))}
           </div>
 
-          {loadErr && <p role="alert" style={{ color: '#c0392b' }}>{loadErr}</p>}
+          {loadErr && <p role="alert" style={{ color: 'var(--red-600)' }}>{loadErr}</p>}
           {!cats && !loadErr && <p className="muted small">{t('common.loading')}</p>}
           {cats && shown.length === 0 && <p className="muted small">{t('pos.empty')}</p>}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: '0.7rem' }}>
@@ -301,13 +301,13 @@ export default function PosPage() {
         </div>
 
         {/* Desktop and tablet: the cart sits beside the menu. Phone: a sheet. */}
-        <aside className="pos-cart" style={{ border: `1px solid ${T.line}`, borderRadius: 16, background: '#fff', padding: '0.8rem', alignSelf: 'start', position: 'sticky', top: '0.8rem' }}>
+        <aside className="pos-cart" style={{ border: `1px solid ${T.line}`, borderRadius: 16, background: 'var(--white)', padding: '0.8rem', alignSelf: 'start', position: 'sticky', top: '0.8rem' }}>
           {cartBody}
         </aside>
       </div>
 
       {/* Phone: total bar opens the cart */}
-      <div className="pos-bar" style={{ position: 'fixed', insetInline: 0, bottom: 0, background: '#fff', borderTop: `1px solid ${T.line}`, padding: '0.6rem 0.8rem', display: 'none', justifyContent: 'space-between', alignItems: 'center', gap: '0.6rem', zIndex: 40 }}>
+      <div className="pos-bar" style={{ position: 'fixed', insetInline: 0, bottom: 0, background: 'var(--white)', borderTop: `1px solid ${T.line}`, padding: '0.6rem 0.8rem', display: 'none', justifyContent: 'space-between', alignItems: 'center', gap: '0.6rem', zIndex: 40 }}>
         <div>
           <div className="muted small" style={{ fontSize: '0.75rem' }}>{lines.length} {t('pos.items')}</div>
           <strong style={{ fontSize: '1.05rem' }}>{money(itemsTotal + fee)}</strong>
@@ -316,7 +316,7 @@ export default function PosPage() {
       </div>
       {cartOpen && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(30,20,10,0.4)', zIndex: 50, display: 'flex', alignItems: 'flex-end' }} onClick={() => setCartOpen(false)}>
-          <div onClick={(e) => e.stopPropagation()} style={{ background: '#fff', width: '100%', maxHeight: '88vh', overflowY: 'auto', borderTopLeftRadius: 18, borderTopRightRadius: 18, padding: '0.9rem' }}>
+          <div onClick={(e) => e.stopPropagation()} style={{ background: 'var(--white)', width: '100%', maxHeight: '88vh', overflowY: 'auto', borderTopLeftRadius: 18, borderTopRightRadius: 18, padding: '0.9rem' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.4rem' }}>
               <strong>{t('pos.cart')}</strong>
               <button type="button" className="btn btn-ghost" style={{ padding: '0.2rem 0.7rem' }} onClick={() => setCartOpen(false)}>{t('common.close')}</button>
@@ -329,7 +329,7 @@ export default function PosPage() {
       {/* Choosing a variant or a modifier for one item */}
       {picking && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(30,20,10,0.45)', zIndex: 60, display: 'grid', placeItems: 'center', padding: '1rem' }} onClick={() => setPicking(null)}>
-          <div onClick={(e) => e.stopPropagation()} style={{ background: '#fff', borderRadius: 18, padding: '1rem', width: 'min(460px, 96vw)', maxHeight: '86vh', overflowY: 'auto' }}>
+          <div onClick={(e) => e.stopPropagation()} style={{ background: 'var(--white)', borderRadius: 18, padding: '1rem', width: 'min(460px, 96vw)', maxHeight: '86vh', overflowY: 'auto' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <strong style={{ fontSize: '1.05rem' }}>{loc(picking, locale)}</strong>
               <button type="button" className="btn btn-ghost" style={{ padding: '0.2rem 0.7rem' }} onClick={() => setPicking(null)}>{t('common.close')}</button>
@@ -341,7 +341,7 @@ export default function PosPage() {
                   {picking.variants.map((v) => (
                     <button key={v.id} type="button" onClick={() => setVariantId(v.id)} style={{
                       padding: '0.5rem 0.9rem', borderRadius: 10, cursor: 'pointer', fontWeight: 700,
-                      border: `1.5px solid ${variantId === v.id ? T.accent : T.line}`, background: variantId === v.id ? T.accentSoft : '#fff', color: 'inherit',
+                      border: `1.5px solid ${variantId === v.id ? T.accent : T.line}`, background: variantId === v.id ? T.accentSoft : 'var(--white)', color: 'inherit',
                     }}>{loc(v, locale)} · {money(v.price)}</button>
                   ))}
                 </div>
@@ -363,12 +363,12 @@ export default function PosPage() {
               </fieldset>
             ))}
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.8rem' }}>
-              <button type="button" onClick={() => setPickQty((q) => Math.max(1, q - 1))} style={{ width: 40, height: 40, borderRadius: 10, border: `1px solid ${T.line}`, background: '#fff', fontSize: '1.15rem', cursor: 'pointer' }}>−</button>
+              <button type="button" onClick={() => setPickQty((q) => Math.max(1, q - 1))} style={{ width: 40, height: 40, borderRadius: 10, border: `1px solid ${T.line}`, background: 'var(--white)', fontSize: '1.15rem', cursor: 'pointer' }}>−</button>
               <strong style={{ minWidth: 26, textAlign: 'center', fontSize: '1.05rem' }}>{pickQty}</strong>
-              <button type="button" onClick={() => setPickQty((q) => Math.min(50, q + 1))} style={{ width: 40, height: 40, borderRadius: 10, border: `1px solid ${T.line}`, background: '#fff', fontSize: '1.15rem', cursor: 'pointer' }}>+</button>
+              <button type="button" onClick={() => setPickQty((q) => Math.min(50, q + 1))} style={{ width: 40, height: 40, borderRadius: 10, border: `1px solid ${T.line}`, background: 'var(--white)', fontSize: '1.15rem', cursor: 'pointer' }}>+</button>
               <button type="button" className="btn btn-primary" onClick={confirmPick} style={{ marginInlineStart: 'auto', padding: '0.6rem 1.3rem' }}>{t('pos.add')}</button>
             </div>
-            {err && <p role="alert" style={{ color: '#c0392b', margin: '0.5rem 0 0' }}>{err}</p>}
+            {err && <p role="alert" style={{ color: 'var(--red-600)', margin: '0.5rem 0 0' }}>{err}</p>}
           </div>
         </div>
       )}

@@ -185,8 +185,8 @@ export default function ShiftPage() {
         <h1 style={{ fontSize: '1.4rem', fontWeight: 800, margin: 0 }}>{t('shift.title')}</h1>
         <p className="muted small" style={{ margin: '0.2rem 0 0' }}>{t('shift.lead')}</p>
 
-        {msg && <p role="status" style={{ background: '#15803d', color: '#fff', borderRadius: 10, padding: '0.5rem 0.8rem', marginTop: '0.8rem', fontWeight: 700 }}>{msg}</p>}
-        {err && <p role="alert" style={{ color: '#c0392b', marginTop: '0.8rem', fontWeight: 700 }}>{err}</p>}
+        {msg && <p role="status" style={{ background: 'var(--green-600)', color: 'var(--white)', borderRadius: 10, padding: '0.5rem 0.8rem', marginTop: '0.8rem', fontWeight: 700 }}>{msg}</p>}
+        {err && <p role="alert" style={{ color: 'var(--red-600)', marginTop: '0.8rem', fontWeight: 700 }}>{err}</p>}
         {!loaded && <p className="muted small" style={{ marginTop: '0.8rem' }}>{t('common.loading')}</p>}
 
         {loaded && !current && !closed && (
@@ -234,7 +234,7 @@ export default function ShiftPage() {
                 </div>
                 <p className="muted small" style={{ margin: '0.15rem 0 0' }}>{current.money.orders} {t('orders.ordersCount')}</p>
                 {current.money.byMethod.map((m) => (
-                  <div key={m.method} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.88rem', padding: '0.2rem 0', borderBottom: '1px solid #00000010' }}>
+                  <div key={m.method} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.88rem', padding: '0.2rem 0', borderBottom: '1px solid var(--black-10)' }}>
                     <span>{t(`method.${m.method}`)} <span className="muted small">({m.count})</span></span>
                     <span>{money(m.amount)}</span>
                   </div>
@@ -253,7 +253,7 @@ export default function ShiftPage() {
                   </label>
                 </div>
                 {blocked && (
-                  <p role="alert" style={{ margin: '0.7rem 0 0', background: '#fef2f2', border: '1px solid #c0392b55', color: '#a02116', borderRadius: 10, padding: '0.55rem 0.75rem', fontSize: '0.85rem', fontWeight: 700 }}>
+                  <p role="alert" style={{ margin: '0.7rem 0 0', background: '#fef2f2', border: '1px solid var(--red-55)', color: '#a02116', borderRadius: 10, padding: '0.55rem 0.75rem', fontSize: '0.85rem', fontWeight: 700 }}>
                     {t('shift.undeliveredBlocked')} ({current?.money?.undelivered})
                   </p>
                 )}
@@ -262,7 +262,7 @@ export default function ShiftPage() {
                     style={{ marginTop: '0.8rem', border: '1px solid #00000018', borderRadius: 10, padding: '0.6rem 0.75rem' }}>
                     <strong style={{ fontSize: '0.92rem' }}>{t('shift.openTables')}</strong>
                     {carry.tables.map((tb) => (
-                      <div key={tb.tableId ?? tb.name} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.88rem', padding: '0.2rem 0', borderBottom: '1px solid #00000010' }}>
+                      <div key={tb.tableId ?? tb.name} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.88rem', padding: '0.2rem 0', borderBottom: '1px solid var(--black-10)' }}>
                         <span>{tb.name} <span className="muted small">({num(tb.orders)})</span></span>
                         <span>{money(tb.total)}</span>
                       </div>
@@ -284,7 +284,7 @@ export default function ShiftPage() {
                     </p>
                     <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.6rem' }}>
                       <button type="button" className="btn btn-primary" disabled={busy || blocked} onClick={() => void close()}
-                        style={{ flex: 1, padding: '0.6rem', background: blocked ? '#b9a49a' : '#9d3d13', cursor: blocked ? 'not-allowed' : 'pointer' }}>
+                        style={{ flex: 1, padding: '0.6rem', background: blocked ? '#b9a49a' : 'var(--accent-strong)', cursor: blocked ? 'not-allowed' : 'pointer' }}>
                         {busy ? t('common.busy') : t('shift.confirmYes')}
                       </button>
                       <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => setConfirming(false)}
@@ -295,7 +295,7 @@ export default function ShiftPage() {
                   </div>
                 ) : (
                   <button type="button" className="btn btn-primary" disabled={busy || blocked} onClick={() => setConfirming(true)}
-                    style={{ width: '100%', padding: '0.7rem', marginTop: '0.7rem', background: blocked ? '#b9a49a' : '#9d3d13', cursor: blocked ? 'not-allowed' : 'pointer' }}>
+                    style={{ width: '100%', padding: '0.7rem', marginTop: '0.7rem', background: blocked ? '#b9a49a' : 'var(--accent-strong)', cursor: blocked ? 'not-allowed' : 'pointer' }}>
                     {busy ? t('common.busy') : t('shift.close')}
                   </button>
                 )}
@@ -316,7 +316,7 @@ export default function ShiftPage() {
             {printing && <p className="muted small" style={{ margin: '0.4rem 0 0' }}>{t('shift.printing').replace('{n}', String(3 - queue.length))}</p>}
             <ul style={{ listStyle: 'none', padding: 0, margin: '0.6rem 0 0' }}>
               {shown.reports.map((r) => (
-                <li key={r.kind} style={{ display: 'flex', justifyContent: 'space-between', padding: '0.3rem 0', borderBottom: '1px solid #00000010' }}>
+                <li key={r.kind} style={{ display: 'flex', justifyContent: 'space-between', padding: '0.3rem 0', borderBottom: '1px solid var(--black-10)' }}>
                   <span>{r.kind === 'income' ? t('shift.printIncome') : r.kind === 'items' ? t('shift.printItems') : t('shift.printDrawer')}</span>
                   <button type="button" className="btn btn-ghost" style={{ padding: '0.15rem 0.55rem', fontSize: '0.8rem' }} onClick={() => setQueue([r])}>
                     {t('shift.print')}
@@ -350,7 +350,7 @@ export default function ShiftPage() {
                   <span>{t(`method.${m.method}`)} ({m.count})</span><span>{money(m.amount, r.currency)}</span>
                 </div>
               ))}
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, borderTop: '1px solid #000', marginTop: '0.3rem', paddingTop: '0.3rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, borderTop: '1px solid var(--black)', marginTop: '0.3rem', paddingTop: '0.3rem' }}>
                 <span>{t('shift.collected')}</span><span>{money(r.collected, r.currency)}</span>
               </div>
               {r.byType.map((b) => (
@@ -363,7 +363,7 @@ export default function ShiftPage() {
           {r.kind === 'items' && (
             <>
               <h3 style={{ fontSize: '1rem', margin: '0.6rem 0 0.3rem' }}>{t('shift.printItems')}</h3>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, fontSize: '0.8rem', borderBottom: '1px solid #000' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, fontSize: '0.8rem', borderBottom: '1px solid var(--black)' }}>
                 <span>{t('orders.itemName')}</span><span>{t('shift.qty')} · {t('shift.itemsTotal')}</span>
               </div>
               {r.rows.map((row, i) => (
@@ -372,7 +372,7 @@ export default function ShiftPage() {
                   <span>{row.quantity} · {money(row.amount, r.currency)}</span>
                 </div>
               ))}
-              <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid #000', marginTop: '0.3rem', paddingTop: '0.3rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid var(--black)', marginTop: '0.3rem', paddingTop: '0.3rem' }}>
                 <span>{t('shift.deliveryFees')}</span><span>{money(r.deliveryFees, r.currency)}</span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800 }}>
@@ -385,7 +385,7 @@ export default function ShiftPage() {
               <h3 style={{ fontSize: '1rem', margin: '0.6rem 0 0.3rem' }}>{t('shift.printDrawer')}</h3>
               <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.15rem 0' }}><span>{t('shift.opening')}</span><span>{money(r.openingCash, r.currency)}</span></div>
               <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.15rem 0' }}><span>{t('method.CASH')}</span><span>{money(r.cashCollected, r.currency)}</span></div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.15rem 0', borderTop: '1px solid #000', marginTop: '0.2rem', paddingTop: '0.3rem' }}><span>{t('shift.expected')}</span><span>{money(r.expected, r.currency)}</span></div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.15rem 0', borderTop: '1px solid var(--black)', marginTop: '0.2rem', paddingTop: '0.3rem' }}><span>{t('shift.expected')}</span><span>{money(r.expected, r.currency)}</span></div>
               <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.15rem 0' }}><span>{t('shift.counted')}</span><span>{money(r.countedCash, r.currency)}</span></div>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, padding: '0.15rem 0' }}><span>{t('shift.difference')}</span><span>{money(r.difference, r.currency)}</span></div>
             </>

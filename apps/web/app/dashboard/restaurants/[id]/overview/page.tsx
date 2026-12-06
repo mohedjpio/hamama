@@ -24,6 +24,9 @@ interface Order {
   total: string; status: string; type: string; createdAt: string;
 }
 
+// Literal on purpose: these strings are appended with an alpha suffix
+// ("#2563eb" + "1f") and handed to SVG stroke attributes, neither of which
+// can take a var(). Same values as the tokens they mirror.
 const STATUS_COLORS: Record<string, string> = {
   NEW: '#c14e1d', CONFIRMED: '#2563eb', PREPARING: '#b45309', READY: '#15803d',
   OUT_FOR_DELIVERY: '#7c3aed', COMPLETED: '#4b5563', CANCELLED: '#9ca3af',
@@ -130,10 +133,10 @@ export default function OwnerOverviewPage() {
   const weekRevenue = week.reduce((a, r) => a + r.revenue, 0);
 
   const kpis = stats && views ? ([
-    { icon: KPI_ICONS.orders, color: '#c14e1d', n: stats.totals.orders, fmt: (n: number) => num(Math.round(n), locale), label: t('owner.kpiOrders'), d: delta(stats.series.map((s) => s.orders)) },
-    { icon: KPI_ICONS.money, color: '#15803d', n: stats.totals.revenue, fmt: fmtMoney, label: t('owner.kpiRevenue'), d: delta(stats.series.map((s) => s.revenue)) },
-    { icon: KPI_ICONS.avg, color: '#2563eb', n: stats.totals.avgOrderValue, fmt: fmtMoney, label: t('owner.kpiAvg'), d: null },
-    { icon: KPI_ICONS.views, color: '#b45309', n: views.totals.menuViews, fmt: (n: number) => num(Math.round(n), locale), label: t('owner.kpiViews'), d: delta(views.series.map((s) => s.menuViews)) },
+    { icon: KPI_ICONS.orders, color: 'var(--accent)', n: stats.totals.orders, fmt: (n: number) => num(Math.round(n), locale), label: t('owner.kpiOrders'), d: delta(stats.series.map((s) => s.orders)) },
+    { icon: KPI_ICONS.money, color: 'var(--green-600)', n: stats.totals.revenue, fmt: fmtMoney, label: t('owner.kpiRevenue'), d: delta(stats.series.map((s) => s.revenue)) },
+    { icon: KPI_ICONS.avg, color: 'var(--blue-600)', n: stats.totals.avgOrderValue, fmt: fmtMoney, label: t('owner.kpiAvg'), d: null },
+    { icon: KPI_ICONS.views, color: 'var(--amber-700)', n: views.totals.menuViews, fmt: (n: number) => num(Math.round(n), locale), label: t('owner.kpiViews'), d: delta(views.series.map((s) => s.menuViews)) },
   ] as const) : [];
   const cnt = (n: number) => <CountTo value={n} format={(x) => num(Math.round(x), locale)} delayMs={enterMs} />;
 
@@ -193,7 +196,7 @@ export default function OwnerOverviewPage() {
                 {stats.series.map((r, bi) => (
                   <div key={r.date} title={`${r.date}: ${fmtMoney(r.revenue)} · ${r.orders}`}
                     style={{ flex: 1, minWidth: 3, height: '100%', display: 'flex', alignItems: 'flex-end' }}>
-                    <div className="o-bar" style={{ '--bi': bi, flex: 1, borderRadius: 4, background: 'var(--accent, #c14e1d)', opacity: 0.88,
+                    <div className="o-bar" style={{ '--bi': bi, flex: 1, borderRadius: 4, background: 'var(--accent, var(--accent))', opacity: 0.88,
                       height: `${Math.max(r.revenue ? 5 : 1.5, (r.revenue / maxRevenue) * 100)}%` } as React.CSSProperties} />
                   </div>
                 ))}
@@ -207,7 +210,7 @@ export default function OwnerOverviewPage() {
               <h2>{t('owner.performance')}</h2>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.9rem' }}>
                 <svg width="104" height="104" viewBox="0 0 42 42" role="img" aria-label={t('owner.performance')} style={{ flexShrink: 0 }}>
-                  <circle cx="21" cy="21" r={R} fill="none" stroke="var(--accent-soft, #fbe9df)" strokeWidth="6" />
+                  <circle cx="21" cy="21" r={R} fill="none" stroke="var(--accent-soft, var(--accent-soft))" strokeWidth="6" />
                   {segments.map((s) => (
                     <circle className="o-seg" key={s.key} cx="21" cy="21" r={R} fill="none"
                       stroke={STATUS_COLORS[s.key]} strokeWidth="6"
@@ -257,7 +260,7 @@ export default function OwnerOverviewPage() {
                 <span className="muted small">{t('owner.uniqueCustomers')}</span>
               </div>
               <div className="cust-bar" role="img" aria-label={`${stats.customers.returning}/${stats.customers.unique}`}>
-                <div style={{ width: `${stats.customers.unique ? (stats.customers.returning / stats.customers.unique) * 100 : 0}%`, background: 'var(--accent, #c14e1d)' }} />
+                <div style={{ width: `${stats.customers.unique ? (stats.customers.returning / stats.customers.unique) * 100 : 0}%`, background: 'var(--accent, var(--accent))' }} />
               </div>
               <div className="muted small" style={{ display: 'flex', gap: '1rem' }}>
                 <span>{t('owner.returning')}: {num(stats.customers.returning, locale)}</span>
@@ -278,7 +281,7 @@ export default function OwnerOverviewPage() {
                   </div>
                   <span className="leader" aria-hidden="true" />
                   <span className="small" style={{ fontWeight: 700, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{fmtMoney(Number(o.total))}</span>
-                  <span className="status-chip" style={{ background: `${STATUS_COLORS[o.status] ?? '#9ca3af'}1f`, color: `color-mix(in srgb, ${STATUS_COLORS[o.status] ?? '#6b7280'} 72%, #000)` }}>
+                  <span className="status-chip" style={{ background: `${STATUS_COLORS[o.status] ?? 'var(--gray-400)'}1f`, color: `color-mix(in srgb, ${STATUS_COLORS[o.status] ?? '#6b7280'} 72%, var(--black))` }}>
                     {t(`orders.status.${o.status}`)}
                   </span>
                 </div>

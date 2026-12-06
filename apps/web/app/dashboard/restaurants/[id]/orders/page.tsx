@@ -398,12 +398,12 @@ export default function OrdersPage() {
               aria-invalid={!!cancelErr}
               value={cancelPw} onChange={(e) => { setCancelPw(e.target.value); if (cancelErr) setCancelErr(''); }} aria-label={t('orders.cancelPw')}
               onKeyDown={(e) => { if (e.key === 'Enter' && cancelPw) void act(cancelFor, 'CANCELLED', cancelPw); }} />
-            {cancelErr && <p role="alert" data-testid="cancel-password-error" style={{ color: '#c0392b', fontWeight: 700, margin: '0.45rem 0 0' }}>{cancelErr}</p>}
+            {cancelErr && <p role="alert" data-testid="cancel-password-error" style={{ color: 'var(--red-600)', fontWeight: 700, margin: '0.45rem 0 0' }}>{cancelErr}</p>}
             </>)}
             <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.8rem', justifyContent: 'flex-end' }}>
               <button type="button" className="btn btn-ghost" onClick={() => { setCancelFor(null); setCancelPw(''); setCancelErr(''); setCancelNoPw(false); }}>{t('common.cancel')}</button>
               {!cancelMissing && <button type="button" className="btn btn-primary" disabled={busyId === cancelFor.id || !cancelPw}
-                onClick={() => void act(cancelFor, 'CANCELLED', cancelPw)} style={{ background: '#c0392b' }}>
+                onClick={() => void act(cancelFor, 'CANCELLED', cancelPw)} style={{ background: 'var(--red-600)' }}>
                 {t('orders.cancelPwGo')}
               </button>}
             </div>
@@ -412,7 +412,7 @@ export default function OrdersPage() {
       )}
 
       {toast && (
-        <div role="status" style={{ position: 'fixed', top: '4rem', insetInline: 0, marginInline: 'auto', width: 'fit-content', maxWidth: '92vw', background: '#15803d', color: '#fff', padding: '0.6rem 1.1rem', borderRadius: 12, fontWeight: 700, boxShadow: '0 8px 24px rgba(0,0,0,0.18)', zIndex: 60 }}>
+        <div role="status" style={{ position: 'fixed', top: '4rem', insetInline: 0, marginInline: 'auto', width: 'fit-content', maxWidth: '92vw', background: 'var(--green-600)', color: 'var(--white)', padding: '0.6rem 1.1rem', borderRadius: 12, fontWeight: 700, boxShadow: '0 8px 24px rgba(0,0,0,0.18)', zIndex: 60 }}>
           {toast}
         </div>
       )}
@@ -421,14 +421,14 @@ export default function OrdersPage() {
           <h1 style={{ fontSize: '1.4rem', fontWeight: 800 }}>
             {t('orders.title')}
             {newCount > 0 && (
-              <span style={{ background: '#c14e1d', color: '#fff', borderRadius: 999, fontSize: '0.8rem', padding: '0.15rem 0.6rem', marginInlineStart: '0.5rem', verticalAlign: 'middle' }}>
+              <span style={{ background: 'var(--accent)', color: 'var(--white)', borderRadius: 999, fontSize: '0.8rem', padding: '0.15rem 0.6rem', marginInlineStart: '0.5rem', verticalAlign: 'middle' }}>
                 {newCount} {t('orders.newBadge')}
               </span>
             )}
           </h1>
           <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
             {live && (
-              <span title={t('orders.live')} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.78rem', color: '#15803d', fontWeight: 700 }}>
+              <span title={t('orders.live')} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.78rem', color: 'var(--green-600)', fontWeight: 700 }}>
                 <span style={{ width: 8, height: 8, borderRadius: 999, background: '#16a34a', display: 'inline-block' }} />
                 {t('orders.live')}
               </span>
@@ -442,8 +442,8 @@ export default function OrdersPage() {
           {(['orders', 'tables'] as const).map((v) => (
             <button key={v} type="button" role="tab" aria-selected={view === v} onClick={() => setView(v)} style={{
               padding: '0.4rem 0.95rem', borderRadius: 999, cursor: 'pointer', fontSize: '0.85rem', fontWeight: 800,
-              border: `1.5px solid ${view === v ? '#c14e1d' : '#00000022'}`,
-              background: view === v ? '#c14e1d' : 'transparent', color: view === v ? '#fff' : 'inherit',
+              border: `1.5px solid ${view === v ? 'var(--accent)' : 'var(--black-22)'}`,
+              background: view === v ? 'var(--accent)' : 'transparent', color: view === v ? 'var(--white)' : 'inherit',
             }}>
               {t(v === 'orders' ? 'orders.tabOrders' : 'orders.tabTables')}
             </button>
@@ -461,7 +461,7 @@ export default function OrdersPage() {
               </button>
             )}
             {printerState && (printerState.waiting > 0 || printerState.failed > 0) && (
-              <span data-testid="printer-status" style={{ fontSize: '0.8rem', fontWeight: 700, padding: '0.2rem 0.6rem', borderRadius: 999, background: printerState.failed > 0 ? '#c0392b14' : '#9d3d1314', color: printerState.failed > 0 ? '#c0392b' : '#9d3d13' }}>
+              <span data-testid="printer-status" style={{ fontSize: '0.8rem', fontWeight: 700, padding: '0.2rem 0.6rem', borderRadius: 999, background: printerState.failed > 0 ? '#c0392b14' : '#9d3d1314', color: printerState.failed > 0 ? 'var(--red-600)' : 'var(--accent-strong)' }}>
                 {printerState.failed > 0 ? t('printers.boardFailed').replace('{n}', String(printerState.failed)) : ''}{printerState.failed > 0 && printerState.waiting > 0 ? ' · ' : ''}
                 {printerState.waiting > 0 ? t('printers.boardWaiting').replace('{n}', String(printerState.waiting)) : ''}
                 {' '}
@@ -490,8 +490,8 @@ export default function OrdersPage() {
           {(['ALL', ...STATUSES] as const).map((s) => (
             <button key={s} type="button" onClick={() => setFilter(s)} style={{
               padding: '0.35rem 0.8rem', borderRadius: 999, cursor: 'pointer', fontSize: '0.82rem', fontWeight: 700,
-              border: `1.5px solid ${filter === s ? '#c14e1d' : '#00000022'}`,
-              background: filter === s ? '#c14e1d14' : 'transparent', color: 'inherit',
+              border: `1.5px solid ${filter === s ? 'var(--accent)' : 'var(--black-22)'}`,
+              background: filter === s ? 'var(--accent-14)' : 'transparent', color: 'inherit',
             }}>
               {s === 'ALL' ? t('orders.filterAll') : t(`orders.status.${s}`)}
             </button>
@@ -503,19 +503,19 @@ export default function OrdersPage() {
           {(['all', '2h', '6h', 'today'] as const).map((v) => (
             <button key={v} type="button" onClick={() => pickAge(v)} aria-pressed={maxAge === v} style={{
               padding: '0.25rem 0.7rem', borderRadius: 999, cursor: 'pointer', fontSize: '0.8rem', fontWeight: 700,
-              border: `1.5px solid ${maxAge === v ? '#c14e1d' : '#00000022'}`,
-              background: maxAge === v ? '#c14e1d14' : 'transparent', color: 'inherit',
+              border: `1.5px solid ${maxAge === v ? 'var(--accent)' : 'var(--black-22)'}`,
+              background: maxAge === v ? 'var(--accent-14)' : 'transparent', color: 'inherit',
             }}>{t(`orders.age_${v}`)}</button>
           ))}
           {hiddenOld > 0 && (
-            <span role="status" style={{ fontSize: '0.8rem', color: '#9d3d13', fontWeight: 700 }}>
+            <span role="status" style={{ fontSize: '0.8rem', color: 'var(--accent-strong)', fontWeight: 700 }}>
               {t('orders.ageHidden').replace('{n}', String(hiddenOld))}{' '}
               <button type="button" onClick={() => pickAge('all')} style={{ background: 'none', border: 'none', textDecoration: 'underline', cursor: 'pointer', color: 'inherit', font: 'inherit' }}>{t('orders.ageShowAll')}</button>
             </span>
           )}
         </div>
 
-        {error && <p role="alert" style={{ color: '#c0392b', marginTop: '1rem' }}>{error}</p>}
+        {error && <p role="alert" style={{ color: 'var(--red-600)', marginTop: '1rem' }}>{error}</p>}
         {orders && sorted.length === 0 && <p style={{ opacity: 0.6, marginTop: '2rem', textAlign: 'center' }}>{t('orders.empty')}</p>}
 
         <div style={{ display: 'grid', gap: '0.8rem', marginTop: '1rem' }}>
@@ -558,6 +558,6 @@ export default function OrdersPage() {
 }
 
 const ghostBtn: React.CSSProperties = {
-  padding: '0.4rem 0.9rem', borderRadius: 9, border: '1.5px solid #00000022',
+  padding: '0.4rem 0.9rem', borderRadius: 9, border: '1.5px solid var(--black-22)',
   background: 'transparent', cursor: 'pointer', fontWeight: 700, fontSize: '0.85rem', color: 'inherit',
 };

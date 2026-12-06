@@ -39,8 +39,8 @@ const NEXT: Partial<Record<CStatus, { to: 'OUT_FOR_DELIVERY' | 'COMPLETED'; labe
 };
 
 const STATUS_COLOR: Record<CStatus, string> = {
-  NEW: '#a16207', CONFIRMED: '#a16207', PREPARING: '#b45309',
-  READY: '#15803d', OUT_FOR_DELIVERY: '#c14e1d', COMPLETED: '#4b5563', CANCELLED: '#b91c1c',
+  NEW: '#a16207', CONFIRMED: '#a16207', PREPARING: 'var(--amber-700)',
+  READY: 'var(--green-600)', OUT_FOR_DELIVERY: 'var(--accent)', COMPLETED: 'var(--gray-600)', CANCELLED: '#b91c1c',
 };
 
 type Tab = 'orders' | 'history' | 'profile';
@@ -349,11 +349,11 @@ export default function CourierPage() {
         </div>
         <svg className="c-hero-art" viewBox="0 0 120 90" aria-hidden>
           <rect x="6" y="58" width="108" height="3" rx="1.5" fill="#ffffff33" />
-          <circle cx="30" cy="68" r="8" fill="#ffffff26" stroke="#ffffff55" strokeWidth="2" />
-          <circle cx="90" cy="68" r="8" fill="#ffffff26" stroke="#ffffff55" strokeWidth="2" />
-          <path d="M30 68h22l10-26h20l8 26h0" fill="none" stroke="#fff" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
-          <rect x="58" y="22" width="26" height="18" rx="4" fill="#fff" opacity="0.92" />
-          <path d="M62 30h18M62 35h12" stroke="#c14e1d" strokeWidth="2" strokeLinecap="round" />
+          <circle cx="30" cy="68" r="8" fill="var(--white-26)" stroke="var(--white-55)" strokeWidth="2" />
+          <circle cx="90" cy="68" r="8" fill="var(--white-26)" stroke="var(--white-55)" strokeWidth="2" />
+          <path d="M30 68h22l10-26h20l8 26h0" fill="none" stroke="var(--white)" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
+          <rect x="58" y="22" width="26" height="18" rx="4" fill="var(--white)" opacity="0.92" />
+          <path d="M62 30h18M62 35h12" stroke="var(--accent)" strokeWidth="2" strokeLinecap="round" />
         </svg>
       </section>
 

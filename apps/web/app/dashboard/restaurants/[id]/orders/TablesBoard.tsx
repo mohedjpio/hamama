@@ -83,7 +83,7 @@ export default function TablesBoard({ restaurantId }: { restaurantId: string }) 
         <span style={{
           fontSize: '0.82rem', fontWeight: 700, borderRadius: 999, padding: '0.2rem 0.7rem',
           background: data.shiftOpen ? '#15803d14' : '#9d3d1314',
-          color: data.shiftOpen ? '#15803d' : '#9d3d13',
+          color: data.shiftOpen ? 'var(--green-600)' : 'var(--accent-strong)',
         }}>
           {data.shiftOpen ? t('tablesBoard.shiftOpen') : t('tablesBoard.shiftClosed')}
         </span>
@@ -98,12 +98,12 @@ export default function TablesBoard({ restaurantId }: { restaurantId: string }) 
         {data.tables.map((table) => {
           // Owing money outranks busy: a table that is done but unpaid must be seen.
           const state = table.state === 'OWING'
-            ? { label: t('tablesBoard.owing'), bg: '#c0392b14', fg: '#c0392b' }
+            ? { label: t('tablesBoard.owing'), bg: '#c0392b14', fg: 'var(--red-600)' }
             : table.state === 'WAITING'
-              ? { label: t('tablesBoard.waiting'), bg: '#b9770e14', fg: '#b9770e' }
+              ? { label: t('tablesBoard.waiting'), bg: '#b9770e14', fg: 'var(--amber-600)' }
               : table.state === 'BUSY'
-                ? { label: t('tablesBoard.busy'), bg: '#c14e1d14', fg: '#c14e1d' }
-                : { label: t('tablesBoard.free'), bg: '#15803d14', fg: '#15803d' };
+                ? { label: t('tablesBoard.busy'), bg: 'var(--accent-14)', fg: 'var(--accent)' }
+                : { label: t('tablesBoard.free'), bg: '#15803d14', fg: 'var(--green-600)' };
           return (
             <article key={table.id} className="card" data-testid={`table-${table.name}`}
               style={{ padding: '0.8rem 0.9rem', borderInlineStart: `4px solid ${state.fg}` }}>
@@ -124,11 +124,11 @@ export default function TablesBoard({ restaurantId }: { restaurantId: string }) 
                 <>
                   <ul style={{ listStyle: 'none', padding: 0, margin: '0.5rem 0 0' }}>
                     {table.orders.map((o) => (
-                      <li key={o.id} style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem', fontSize: '0.85rem', padding: '0.2rem 0', borderBottom: '1px solid #00000010' }}>
+                      <li key={o.id} style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem', fontSize: '0.85rem', padding: '0.2rem 0', borderBottom: '1px solid var(--black-10)' }}>
                         <span style={{ minWidth: 0 }}>
                           <strong>#{o.orderNumber}</strong> {o.guestName}
-                          {o.queued && <span style={{ color: '#b9770e', fontWeight: 700 }}> · {t('tablesBoard.held')}</span>}
-                          {o.collected && <span style={{ color: '#1e8449', fontWeight: 700 }}> · {t('tablesBoard.paid')}</span>}
+                          {o.queued && <span style={{ color: 'var(--amber-600)', fontWeight: 700 }}> · {t('tablesBoard.held')}</span>}
+                          {o.collected && <span style={{ color: 'var(--green-800)', fontWeight: 700 }}> · {t('tablesBoard.paid')}</span>}
                         </span>
                         <span style={{ whiteSpace: 'nowrap' }}>{formatPrice(o.total, data.currency, locale)}</span>
                       </li>
@@ -139,7 +139,7 @@ export default function TablesBoard({ restaurantId }: { restaurantId: string }) 
                     <span>{formatPrice(table.openTotal, data.currency, locale)}</span>
                   </p>
                   {table.state === 'OWING' && (
-                    <p style={{ margin: '0.2rem 0 0', fontSize: '0.85rem', fontWeight: 800, display: 'flex', justifyContent: 'space-between', color: '#c0392b' }}>
+                    <p style={{ margin: '0.2rem 0 0', fontSize: '0.85rem', fontWeight: 800, display: 'flex', justifyContent: 'space-between', color: 'var(--red-600)' }}>
                       <span>{t('tablesBoard.owed')}</span>
                       <span>{formatPrice(table.owedTotal, data.currency, locale)}</span>
                     </p>
@@ -151,7 +151,7 @@ export default function TablesBoard({ restaurantId }: { restaurantId: string }) 
                   </button>
                   {notice?.tableId === table.id && (
                     <p role={notice.ok ? 'status' : 'alert'} data-testid={`clear-note-${table.name}`}
-                      style={{ margin: '0.35rem 0 0', fontSize: '0.82rem', fontWeight: 700, color: notice.ok ? '#15803d' : '#c0392b' }}>
+                      style={{ margin: '0.35rem 0 0', fontSize: '0.82rem', fontWeight: 700, color: notice.ok ? 'var(--green-600)' : 'var(--red-600)' }}>
                       {notice.text}
                     </p>
                   )}

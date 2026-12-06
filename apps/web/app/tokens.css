@@ -43,4 +43,27 @@
   --sand-100: #efe6d7;
   --amber-400: #f4b042;
   --accent-deep: #b0451a;
+
+  /* Status inks and tints the dashboard screens use. Same values as before. */
+  --red-600: #c0392b;
+  --green-800: #1e8449;
+  --amber-600: #b9770e;
+  --blue-600: #2563eb;
+  --violet-600: #7c3aed;
+  --gray-600: #4b5563;
+  --gray-400: #9ca3af;
+  --gold-2: #d9a441;
+  --slate: #6b7f8a;
+  --brown: #8a6d3b;
+  /* Alpha tints: the same colour at the alpha in the name's suffix. */
+  --black-08: #00000008;
+  --black-10: #00000010;
+  --black-22: #00000022;
+  --accent-14: #c14e1d14;
+  --red-1c: #c0392b1c;
+  --red-55: #c0392b55;
+  --green-1c: #1e84491c;
+  --amber-1c: #b9770e1c;
+  --white-26: #ffffff26;
+  --white-55: #ffffff55;
 }

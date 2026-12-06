@@ -28,8 +28,8 @@ const NEXT_ACTIONS: Record<Status, { to: Status; labelKey: string }[]> = {
 };
 
 const STATUS_COLORS: Record<Status, string> = {
-  NEW: '#c14e1d', CONFIRMED: '#2563eb', PREPARING: '#b45309',
-  READY: '#15803d', OUT_FOR_DELIVERY: '#7c3aed', COMPLETED: '#4b5563', CANCELLED: '#9ca3af',
+  NEW: 'var(--accent)', CONFIRMED: 'var(--blue-600)', PREPARING: 'var(--amber-700)',
+  READY: 'var(--green-600)', OUT_FOR_DELIVERY: 'var(--violet-600)', COMPLETED: 'var(--gray-600)', CANCELLED: 'var(--gray-400)',
 };
 
 export default function OrderCard({
@@ -64,7 +64,7 @@ export default function OrderCard({
   return (
             <article className={'o-order' + (isNew ? ' o-order-new' : '')} style={{
               '--i': Math.min(index, 8),
-              background: 'var(--card, #fff)', borderRadius: 14, padding: '1rem',
+              background: 'var(--card, var(--white))', borderRadius: 14, padding: '1rem',
               boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
               borderInlineStart: `4px solid ${STATUS_COLORS[o.status]}`,
             } as React.CSSProperties}>
@@ -72,7 +72,7 @@ export default function OrderCard({
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.55rem' }}>
                   <strong style={{ fontSize: '1.15rem' }}>#{o.orderNumber}</strong>
                   <span style={{ fontSize: '0.8rem', opacity: 0.6 }}>{ago(o.createdAt, t)}</span>
-                  <span style={{ fontSize: '0.8rem', background: '#00000010', borderRadius: 6, padding: '0.1rem 0.5rem' }}>
+                  <span style={{ fontSize: '0.8rem', background: 'var(--black-10)', borderRadius: 6, padding: '0.1rem 0.5rem' }}>
                     {o.type === 'DINE_IN'
                       ? `${t('orders.dineIn')}${o.tableLabel ? ` · ${o.tableLabel}` : ''}`
                       : t(o.type === 'DELIVERY' ? 'orders.delivery' : 'orders.pickup')}{o.deliveryZone ? ` · ${o.deliveryZone}` : ''}
@@ -80,21 +80,21 @@ export default function OrderCard({
                   {o.paymentMethod === 'ONLINE' && (
                     <span style={{
                       fontSize: '0.78rem', borderRadius: 6, padding: '0.1rem 0.5rem', fontWeight: 800,
-                      background: o.paymentStatus === 'PAID' ? '#1e84491c' : o.paymentStatus === 'FAILED' ? '#c0392b1c' : '#b9770e1c',
-                      color: o.paymentStatus === 'PAID' ? '#1e8449' : o.paymentStatus === 'FAILED' ? '#c0392b' : '#b9770e',
+                      background: o.paymentStatus === 'PAID' ? 'var(--green-1c)' : o.paymentStatus === 'FAILED' ? 'var(--red-1c)' : 'var(--amber-1c)',
+                      color: o.paymentStatus === 'PAID' ? 'var(--green-800)' : o.paymentStatus === 'FAILED' ? 'var(--red-600)' : 'var(--amber-600)',
                     }}>
                       {t('orders.payOnline')} · {t(`orders.pay.${o.paymentStatus ?? 'UNPAID'}`)}
                     </span>
                   )}
                   {o.paymentMethod === 'CASH' && (
-                    <span style={{ fontSize: '0.78rem', background: '#00000010', borderRadius: 6, padding: '0.1rem 0.5rem', fontWeight: 700, opacity: 0.75 }}>
+                    <span style={{ fontSize: '0.78rem', background: 'var(--black-10)', borderRadius: 6, padding: '0.1rem 0.5rem', fontWeight: 700, opacity: 0.75 }}>
                       {t('orders.payCash')}
                     </span>
                   )}
                 </div>
                 <span style={{ color: STATUS_COLORS[o.status], fontWeight: 800, fontSize: '0.85rem' }}>
                   {o.delayed && (
-                    <span style={{ background: '#c0392b', color: '#fff', borderRadius: 6, padding: '0.1rem 0.5rem', fontSize: '0.75rem', marginInlineEnd: '0.4rem' }}>
+                    <span style={{ background: 'var(--red-600)', color: 'var(--white)', borderRadius: 6, padding: '0.1rem 0.5rem', fontSize: '0.75rem', marginInlineEnd: '0.4rem' }}>
                       ⏱ {t('orders.delayed')}
                     </span>
                   )}
@@ -106,7 +106,7 @@ export default function OrderCard({
                 <strong>{o.customerName}</strong>{' '}
                 {/* A table order has no phone to call: the guest is in the room. */}
                 {o.type !== 'DINE_IN' && (o.customerPhone ? (
-                  <a href={`tel:${o.customerPhone}`} dir="ltr" style={{ color: '#c14e1d', fontWeight: 700, textDecoration: 'none' }}>
+                  <a href={`tel:${o.customerPhone}`} dir="ltr" style={{ color: 'var(--accent)', fontWeight: 700, textDecoration: 'none' }}>
                     {o.customerPhone}
                   </a>
                 ) : (
@@ -160,7 +160,7 @@ export default function OrderCard({
               )}
 
               {o.collectedMethod && (
-                <p style={{ margin: '0.5rem 0 0', fontSize: '0.82rem', fontWeight: 700, color: '#15803d' }}>
+                <p style={{ margin: '0.5rem 0 0', fontSize: '0.82rem', fontWeight: 700, color: 'var(--green-600)' }}>
                   ✓ {t('orders.collected')}: {t(`method.${o.collectedMethod}`)}
                 </p>
               )}
@@ -191,7 +191,7 @@ export default function OrderCard({
                     </p>
                   )}
                   {Number(o.discountAmount ?? 0) > 0 && (
-                    <p style={{ margin: 0, fontSize: '0.78rem', fontWeight: 800, color: '#15803d' }} data-testid={`discount-line-${o.orderNumber}`}>
+                    <p style={{ margin: 0, fontSize: '0.78rem', fontWeight: 800, color: 'var(--green-600)' }} data-testid={`discount-line-${o.orderNumber}`}>
                       {t('orders.discountOnOrder')}: -{formatPrice(String(o.discountAmount), o.currency, locale)}
                     </p>
                   )}
@@ -202,12 +202,12 @@ export default function OrderCard({
                     <span style={{ display: 'inline-flex', gap: '0.25rem', alignItems: 'center' }}>
                       <select value={payMethod} onChange={(e) => onPayMethod(e.target.value as typeof COLLECT_METHODS[number])}
                         aria-label={t('orders.collect')}
-                        style={{ padding: '0.35rem 0.4rem', borderRadius: 8, border: '1px solid #00000022', fontSize: '0.82rem' }}>
+                        style={{ padding: '0.35rem 0.4rem', borderRadius: 8, border: '1px solid var(--black-22)', fontSize: '0.82rem' }}>
                         {COLLECT_METHODS.map((m) => <option key={m} value={m}>{t(`method.${m}`)}</option>)}
                       </select>
                       <button type="button" className="till-btn till-btn-calm" disabled={busy} onClick={() => onCollect(payMethod)} style={{
                         padding: '0.45rem 0.85rem', borderRadius: 9, cursor: 'pointer', fontWeight: 700, fontSize: '0.85rem',
-                        border: 'none', background: '#15803d', color: '#fff', opacity: busy ? 0.6 : 1,
+                        border: 'none', background: 'var(--green-600)', color: 'var(--white)', opacity: busy ? 0.6 : 1,
                       }}>
                         {t('orders.collect')}
                       </button>
@@ -232,9 +232,9 @@ export default function OrderCard({
                   {NEXT_ACTIONS[o.status].filter((a) => !(isCashier && a.to === 'CANCELLED' && o.paymentStatus === 'PAID')).map((a) => (
                     <button key={a.to} type="button" className={a.to === 'CANCELLED' ? 'till-btn till-btn-calm' : 'till-btn'} disabled={busy} onClick={() => (a.to === 'CANCELLED' ? onCancel() : onAct(a.to))} style={{
                       padding: '0.45rem 0.95rem', borderRadius: 9, cursor: 'pointer', fontWeight: 700, fontSize: '0.85rem',
-                      border: a.to === 'CANCELLED' ? '1.5px solid #c0392b55' : 'none',
-                      background: a.to === 'CANCELLED' ? 'transparent' : '#c14e1d',
-                      color: a.to === 'CANCELLED' ? '#c0392b' : '#fff',
+                      border: a.to === 'CANCELLED' ? '1.5px solid var(--red-55)' : 'none',
+                      background: a.to === 'CANCELLED' ? 'transparent' : 'var(--accent)',
+                      color: a.to === 'CANCELLED' ? 'var(--red-600)' : 'var(--white)',
                       opacity: busy ? 0.6 : 1,
                     }}>
                       {t(a.labelKey)}
