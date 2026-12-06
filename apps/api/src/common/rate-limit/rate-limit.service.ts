@@ -44,21 +44,29 @@ export class RateLimitService implements OnModuleDestroy {
 
   /** Returns true when the action is allowed, false when limited. */
   async allow(key: string, limit: number, windowMs: number): Promise<boolean> {
+    return (await this.consume(key, limit, windowMs)).allowed;
+  }
+
+  /**
+   * Same check as allow(), but also returns the count this request brought the
+   * window to, so a tripped cap can say how far over it went in the log.
+   */
+  async consume(key: string, limit: number, windowMs: number): Promise<{ allowed: boolean; count: number }> {
     const namespaced = `ratelimit:${key}`;
     if (this.redis) {
       const count = await this.redis.incr(namespaced);
       if (count === 1) await this.redis.pexpire(namespaced, windowMs);
-      return count <= limit;
+      return { allowed: count <= limit, count };
     }
     const now = Date.now();
     const entry = this.memory.get(namespaced);
     if (!entry || entry.resetAt < now) {
       this.evictMemoryIfNeeded(now);
       this.memory.set(namespaced, { count: 1, resetAt: now + windowMs });
-      return true;
+      return { allowed: 1 <= limit, count: 1 };
     }
     entry.count += 1;
-    return entry.count <= limit;
+    return { allowed: entry.count <= limit, count: entry.count };
   }
 
   /**

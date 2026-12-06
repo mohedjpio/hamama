@@ -1,6 +1,6 @@
 import { isUsable } from '../billing/subscriptions.service';
 import { randomBytes } from 'node:crypto';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { OrderStatus, Prisma } from '@prisma/client';
 import { PaymobService } from '../billing/paymob.service';
 import { AdminPrismaService } from '../prisma/admin-prisma.service';
@@ -21,6 +21,36 @@ const ACTIVE_ORDER_STATUSES: OrderStatus[] = ['NEW', 'CONFIRMED', 'PREPARING'];
 const MAX_ACTIVE_PER_PHONE = 3;
 
 /**
+ * Abuse limits on new public orders, per ten minutes.
+ *
+ * `ORDER_IP_RESTAURANT_LIMIT` is one IP at one restaurant. Carrier NAT puts
+ * many real customers behind one address, so the ceiling is set where a busy
+ * restaurant's genuine traffic never reaches it: 60 orders in ten minutes is
+ * one every ten seconds from a single address, far past any real mix of
+ * customers, while a script is still capped hard.
+ *
+ * `ORDER_IP_PLATFORM_LIMIT` is the backstop for one IP spraying every
+ * restaurant. It sits well above a single restaurant's share, so one
+ * restaurant's busy night can never lock another restaurant's customers out.
+ *
+ * The abuse protection that matters most is per phone (MAX_ACTIVE_PER_PHONE):
+ * it does not depend on the address at all.
+ *
+ * The two ORDER_*_LIMIT_OVERRIDE variables exist so tests can exercise the
+ * trip paths without making sixty or two hundred real orders; production runs
+ * on the numbers above.
+ */
+const ORDER_WINDOW_MS = 10 * 60 * 1000;
+const ORDER_IP_RESTAURANT_LIMIT = 60;
+const ORDER_IP_PLATFORM_LIMIT = 200;
+const PUBLIC_ORDER_ROUTE = 'POST /public/menus/:slug/orders';
+
+function capLimit(envName: string, fallback: number): number {
+  const raw = Number(process.env[envName]);
+  return Number.isFinite(raw) && raw > 0 ? raw : fallback;
+}
+
+/**
  * Normalize a phone to digits only, so '+2010 111 2222' and '20101112222'
  * match at lookup time no matter how the customer typed it.
  */
@@ -35,6 +65,8 @@ export function normalizePhone(raw: string): string {
  */
 @Injectable()
 export class PublicOrdersService {
+  private readonly logger = new Logger(PublicOrdersService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly adminDb: AdminPrismaService,
@@ -153,6 +185,30 @@ export class PublicOrdersService {
    * between the read and the insert, roll back to a savepoint and try once with
    * the next number instead of failing the order.
    */
+  /** Count one request against a cap; log the trip with its numbers. */
+  private async consumeOrderCap(
+    cap: 'ip_platform' | 'ip_restaurant',
+    key: string,
+    limit: number,
+    restaurantId: string,
+  ): Promise<boolean> {
+    const { allowed, count } = await this.rateLimit.consume(key, limit, ORDER_WINDOW_MS);
+    if (!allowed) this.logCapTripped(cap, key, count, limit, restaurantId);
+    return allowed;
+  }
+
+  private logCapTripped(cap: string, key: string, count: number, limit: number, restaurantId: string): void {
+    this.logger.warn(JSON.stringify({
+      event: 'order_rate_cap_tripped',
+      cap,
+      key,
+      count,
+      limit,
+      restaurantId,
+      route: PUBLIC_ORDER_ROUTE,
+    }));
+  }
+
   private async createWithOrderNumber<T>(
     tx: Prisma.TransactionClient,
     restaurantId: string,
@@ -348,13 +404,16 @@ export class PublicOrdersService {
     if (!isOpenAt(hours, new Date(), restaurant.timezoneOffsetMinutes)) throw errors.restaurantClosed();
     return this.prisma.withTenant(restaurant.id, async () => {
 
-    // Abuse limits: a global per-IP flood cap, a per-restaurant burst limit,
-    // AND a per-phone cap on open orders, so one script or one prankster
-    // cannot bury an owner in fake orders.
-    const flood = await this.rateLimit.allow(`order:${ip}`, 20, 10 * 60 * 1000);
-    if (!flood) throw errors.tooMany();
-    const allowed = await this.rateLimit.allow(`order:${ip}:${restaurant.id}`, 5, 10 * 60 * 1000);
-    if (!allowed) throw errors.tooMany();
+    // Abuse limits: a backstop for one IP across the platform, a ceiling for
+    // one IP at one restaurant, and the per-phone cap on open orders below.
+    // Every trip is logged, so a cap that fires in production is visible in
+    // the logs instead of being discovered from an angry owner.
+    if (!(await this.consumeOrderCap('ip_platform', `order:${ip}`, capLimit('ORDER_IP_PLATFORM_LIMIT_OVERRIDE', ORDER_IP_PLATFORM_LIMIT), restaurant.id))) {
+      throw errors.tooMany();
+    }
+    if (!(await this.consumeOrderCap('ip_restaurant', `order:${ip}:${restaurant.id}`, capLimit('ORDER_IP_RESTAURANT_LIMIT_OVERRIDE', ORDER_IP_RESTAURANT_LIMIT), restaurant.id))) {
+      throw errors.tooMany();
+    }
 
     const phone = normalizePhone(dto.customerPhone);
     const digitCount = phone.replace(/\D/g, '').length;
@@ -368,7 +427,10 @@ export class PublicOrdersService {
     const activeForPhone = await this.prisma.client.order.count({
       where: { restaurantId: restaurant.id, customerPhone: phone, status: { in: ACTIVE_ORDER_STATUSES } },
     });
-    if (activeForPhone >= MAX_ACTIVE_PER_PHONE) throw errors.tooMany();
+    if (activeForPhone >= MAX_ACTIVE_PER_PHONE) {
+      this.logCapTripped('phone_open_orders', `order:phone:${restaurant.id}:${phone}`, activeForPhone, MAX_ACTIVE_PER_PHONE, restaurant.id);
+      throw errors.tooMany();
+    }
 
     const { itemCreates, total: itemsTotal } = await this.pricing.priceItems(restaurant.id, dto.items);
     const { deliveryFee, deliveryZoneName } = await this.pricing.resolveDelivery(restaurant.id, dto.type, dto.deliveryZoneId, itemsTotal);

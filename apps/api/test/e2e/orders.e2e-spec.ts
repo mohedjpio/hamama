@@ -1,3 +1,5 @@
+import { jest } from '@jest/globals';
+import { Logger } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { TestApp, cleanAll, createRestaurant, createTestApp, registerAndLogin } from './app.helper';
 
@@ -137,20 +139,60 @@ describe('Customer orders (e2e)', () => {
     void rice;
   });
 
-  it('caps open orders per phone and bursts per IP', async () => {
+  it('per-phone cap: three open orders on one phone, the fourth is refused, another phone is untouched', async () => {
     const { rest, plain } = await setup();
     const item = { productId: plain.id, quantity: 1 };
-    // 3 active orders on one phone, 4th capped
     for (let i = 0; i < 3; i++) {
       await postOrder(rest.slug, { ...base, items: [item] }).expect(201);
     }
     const capped = await postOrder(rest.slug, { ...base, items: [item] }).expect(429);
     expect(capped.body.code).toBe('RATE_LIMITED');
-    // a different phone still works (5th request inside the IP window)
     await postOrder(rest.slug, { ...base, customerPhone: '01099998888', items: [item] }).expect(201);
-    // 6th request from the same IP inside 10 minutes is burst-limited
-    const burst = await postOrder(rest.slug, { ...base, customerPhone: '01099997777', items: [item] }).expect(429);
-    expect(burst.body.code).toBe('RATE_LIMITED');
+  });
+
+  it('per-restaurant IP ceiling: it trips at its own threshold and logs cap, key, count, restaurant and route', async () => {
+    const { rest, plain } = await setup();
+    const item = { productId: plain.id, quantity: 1 };
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    try {
+      process.env.ORDER_IP_RESTAURANT_LIMIT_OVERRIDE = '2';
+      await postOrder(rest.slug, { ...base, items: [item] }).expect(201);
+      await postOrder(rest.slug, { ...base, customerPhone: '01099990001', items: [item] }).expect(201);
+      const third = await postOrder(rest.slug, { ...base, customerPhone: '01099990002', items: [item] }).expect(429);
+      expect(third.body.code).toBe('RATE_LIMITED');
+      const line = warn.mock.calls.map((c) => String(c[0])).find((l) => l.includes('order_rate_cap_tripped'));
+      expect(line).toBeDefined();
+      expect(JSON.parse(line!)).toMatchObject({
+        event: 'order_rate_cap_tripped',
+        cap: 'ip_restaurant',
+        count: 3,
+        limit: 2,
+        restaurantId: rest.id,
+        route: 'POST /public/menus/:slug/orders',
+      });
+    } finally {
+      delete process.env.ORDER_IP_RESTAURANT_LIMIT_OVERRIDE;
+      warn.mockRestore();
+    }
+  });
+
+  it('platform backstop: one IP across restaurants trips its own cap, not the per-restaurant one', async () => {
+    const { rest, plain } = await setup();
+    const item = { productId: plain.id, quantity: 1 };
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    try {
+      process.env.ORDER_IP_PLATFORM_LIMIT_OVERRIDE = '1';
+      await postOrder(rest.slug, { ...base, items: [item] }).expect(201);
+      // a different phone and a different restaurant would still be refused:
+      // the backstop counts the address across the platform
+      const second = await postOrder(rest.slug, { ...base, customerPhone: '01099990003', items: [item] }).expect(429);
+      expect(second.body.code).toBe('RATE_LIMITED');
+      const line = warn.mock.calls.map((c) => String(c[0])).find((l) => l.includes('order_rate_cap_tripped'));
+      expect(JSON.parse(line!)).toMatchObject({ cap: 'ip_platform', count: 2, limit: 1, restaurantId: rest.id });
+    } finally {
+      delete process.env.ORDER_IP_PLATFORM_LIMIT_OVERRIDE;
+      warn.mockRestore();
+    }
   });
 
   it('customer status lookup needs the right phone and stays minimal', async () => {
