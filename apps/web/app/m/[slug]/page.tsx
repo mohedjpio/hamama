@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation';
-import { API_URL } from '../../../lib/api';
+import { headers } from 'next/headers';
+import { API_URL, mediaUrl } from '../../../lib/api';
 import { asHex, getTemplate } from '../../../lib/templates';
 import { MenuRenderer, PublicMenuData } from '../../../components/menu-templates/MenuRenderer';
 import type { TableCtx } from '../../../components/menu-templates/ordering';
@@ -30,9 +31,25 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const r = data.restaurant;
   const name = r.locale === 'en' ? r.nameEn ?? r.name : r.locale === 'fr' ? r.nameFr ?? r.nameEn ?? r.name : r.name;
   const menuName = r.locale === 'en' ? data.menu.nameEn ?? data.menu.name : r.locale === 'fr' ? data.menu.nameFr ?? data.menu.nameEn ?? data.menu.name : data.menu.name;
+  // What a guest would type into a search box: the restaurant's own name, then
+  // the dishes. The name is kept exactly as the owner wrote it.
+  const dishes = data.menu.categories.flatMap((c) => c.products.map((p) => p.name)).slice(0, 6).join(' · ');
+  const description = r.description?.trim()
+    ? `${r.description.trim().slice(0, 150)} — منيو ${name} على حمامة.`
+    : `منيو ${name}${dishes ? `: ${dishes}` : ''} — الأسعار والأصناف كاملة على حمامة.`;
   return {
-    title: `${name} - Menu`,
-    description: `${name} - ${menuName}`,
+    title: `${name} — منيو وأسعار`,
+    description,
+    alternates: { canonical: `/m/${slug}` },
+    openGraph: {
+      title: `${name} — منيو وأسعار`,
+      description,
+      type: 'website',
+      url: `/m/${slug}`,
+      locale: 'ar_EG',
+      ...(r.logoUrl ? { images: [mediaUrl(r.logoUrl) ?? ''] } : {}),
+    },
+    other: { 'og:site_name': 'حمامة' },
   };
 }
 
@@ -114,5 +131,47 @@ export default async function PublicMenuPage({
   const eff = lang === 'en' || lang === 'fr' || lang === 'ar' ? lang : data.restaurant.locale;
   const strLang = eff === 'en' ? 'en' : eff === 'fr' ? 'fr' : 'ar';
   const strings = { lang: strLang, dict: menuStringsFor(strLang) };
-  return <MenuRenderer data={data} tpl={tpl} colors={colors} lang={lang} preview={isPreview} strings={strings} table={table} />;
+  // Structured data: the restaurant, its menu, and every dish with its price.
+  // Names are the base (Arabic) ones, because that is what a guest searches for.
+  const h = await headers();
+  const host = h.get('x-forwarded-host') ?? h.get('host') ?? '';
+  const origin = host ? `${h.get('x-forwarded-proto') ?? 'http'}://${host}` : '';
+  const r = data.restaurant;
+  const baseName = (o: { name: string }) => o.name;
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'Restaurant',
+    name: r.name,
+    url: `${origin}/m/${slug}`,
+    ...(r.logoUrl ? { image: mediaUrl(r.logoUrl) ?? undefined } : {}),
+    ...(r.description ? { description: r.description } : {}),
+    ...(r.phone ? { telephone: r.phone } : {}),
+    ...(r.deliveryZones && r.deliveryZones.length > 0 ? { hasDeliveryMethod: 'http://purl.org/goodrelations/v1#DeliveryModeOwnFleet' } : {}),
+    hasMenu: {
+      '@type': 'Menu',
+      name: baseName(data.menu),
+      inLanguage: 'ar',
+      hasMenuSection: data.menu.categories.map((c) => ({
+        '@type': 'MenuSection',
+        name: c.name,
+        hasMenuItem: c.products
+          .filter((p) => p.isAvailable)
+          .map((p) => ({
+            '@type': 'MenuItem',
+            name: p.name,
+            ...(p.description ? { description: p.description } : {}),
+            offers: { '@type': 'Offer', price: p.basePrice, priceCurrency: r.currency },
+          })),
+      })),
+    },
+  };
+
+  return (
+    <>
+      <MenuRenderer data={data} tpl={tpl} colors={colors} lang={lang} preview={isPreview} strings={strings} table={table} />
+      {!isPreview && (
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      )}
+    </>
+  );
 }

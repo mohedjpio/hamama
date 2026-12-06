@@ -12,7 +12,7 @@ test.describe('i18n (real browser + real API)', () => {
     await page.waitForLoadState('networkidle');
     await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-    await expect(page.locator('h1')).toContainText('Digital menus');
+    await expect(page.locator('h1')).toContainText('Every Hamama restaurant in one place');
 
     await page.goto('/pricing');
     await expect(page.locator('h1')).toHaveText('Pricing');

@@ -4,7 +4,7 @@ const AR_PHRASES = ['لمطعمك أو كافيهك', 'لمطعمك', 'لكاف�
 
 test.describe('typing animations (real browser)', () => {
   test('hero typewriter cycles phrases with a visible caret', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/welcome');
     await expect(page.locator('.typing-caret').first()).toBeVisible();
     const first = await page.locator('h1').textContent();
     await page.waitForTimeout(5200);
@@ -14,7 +14,7 @@ test.describe('typing animations (real browser)', () => {
 
   test('Arabic typing only ever shows a grapheme-consistent prefix of a phrase', async ({ page, context }) => {
     await context.addCookies([{ name: 'menusaas_locale', value: 'ar', url: 'http://localhost:3100' }]);
-    await page.goto('/');
+    await page.goto('/welcome');
     const samples: string[] = [];
     for (let i = 0; i < 24; i++) {
       const h1 = await page.locator('h1').textContent();
@@ -33,7 +33,7 @@ test.describe('typing animations (real browser)', () => {
   });
 
   test('menu mock dish name types and rotates with its price', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/welcome');
     const row = page.locator('.menu-mock-item').first();
     const initial = await row.textContent();
     // Sample over a full cycle: typing must produce a partial name at some
@@ -50,7 +50,7 @@ test.describe('typing animations (real browser)', () => {
     const context = await browser.newContext({ reducedMotion: 'reduce' });
     await context.addCookies([{ name: 'menusaas_locale', value: 'en', url: 'http://localhost:3100' }]);
     const page = await context.newPage();
-    await page.goto('/');
+    await page.goto('/welcome');
     await expect(page.locator('h1')).toContainText('Digital menus');
     expect(await page.locator('.typing-caret').count()).toBe(0);
     const a = await page.locator('h1').textContent();

@@ -13,14 +13,14 @@ test.describe('menu journey (real browser + real API + real DB)', () => {
   let slug = '';
 
   test('marketing pages render with security headers', async ({ page }) => {
-    const res = await page.goto('/');
+    const res = await page.goto('/welcome');
     expect(res).not.toBeNull();
     const headers = res!.headers();
     expect(headers['x-content-type-options']).toBe('nosniff');
     expect(headers['x-frame-options']).toBe('SAMEORIGIN');
     expect(headers['content-security-policy']).toContain("default-src 'self'");
     await expect(page.locator('h1')).toContainText('قوائم طعام');
-    for (const p of ['/features', '/pricing', '/faq', '/contact']) {
+    for (const p of ['/', '/features', '/pricing', '/faq', '/contact']) {
       await page.goto(p);
       await expect(page.locator('h1')).toBeVisible();
     }

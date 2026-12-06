@@ -4,7 +4,7 @@ test.describe('landing motion (real browser)', () => {
   test('ticker animates, cards reveal on scroll, no horizontal overflow on mobile', async ({ browser }) => {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const page = await ctx.newPage();
-    await page.goto('/');
+    await page.goto('/welcome');
     const track = page.locator('.ticker-track');
     await expect(track).toBeVisible();
     const name = await track.evaluate((el) => getComputedStyle(el).animationName);
@@ -20,7 +20,7 @@ test.describe('landing motion (real browser)', () => {
   test('prefers-reduced-motion: content visible immediately, ticker and aurora static', async ({ browser }) => {
     const ctx = await browser.newContext({ reducedMotion: 'reduce' });
     const page = await ctx.newPage();
-    await page.goto('/');
+    await page.goto('/welcome');
     await expect(page.locator('.spot-card').first()).toBeVisible();
     const op = await page.locator('.reveal').first().evaluate((el) => getComputedStyle(el).opacity);
     expect(op).toBe('1');
@@ -32,7 +32,7 @@ test.describe('landing motion (real browser)', () => {
   test('v2: stats count up, titles split-reveal, chips float, progress bar moves, dish never duplicates', async ({ browser }) => {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
     const page = await ctx.newPage();
-    await page.goto('/');
+    await page.goto('/welcome');
     expect(await page.locator('.float-chip-in').first().evaluate((el) => getComputedStyle(el).animationName)).toBe('chip-bob');
     await page.locator('.stats').scrollIntoViewIfNeeded();
     await expect(page.locator('.stat-num').first()).not.toHaveText('');
@@ -56,7 +56,7 @@ test.describe('landing motion (real browser)', () => {
   test('v2 reduced motion: titles visible, chips static', async ({ browser }) => {
     const ctx = await browser.newContext({ reducedMotion: 'reduce' });
     const page = await ctx.newPage();
-    await page.goto('/');
+    await page.goto('/welcome');
     expect(await page.locator('.split-word').first().evaluate((el) => getComputedStyle(el).opacity)).toBe('1');
     expect(await page.locator('.float-chip-in').first().evaluate((el) => getComputedStyle(el).animationName)).toBe('none');
     await ctx.close();

@@ -19,6 +19,8 @@ export interface PublicMenuData {
     name: string; nameEn?: string | null; nameFr?: string | null;
     description?: string | null; descriptionEn?: string | null; descriptionFr?: string | null;
     slug: string; currency: string; locale: string; logoUrl: string | null;
+    /** Shown to customers only as structured data (telephone), never printed on the menu. */
+    phone?: string | null;
     prepMinutes?: number | null;
     onlinePayment?: boolean;
     deliveryZones?: Array<{ id: string; name: string; fee: string; minOrder: string; etaMinutes: number | null }>;
