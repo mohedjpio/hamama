@@ -57,12 +57,13 @@ test.describe('online payment flow (real browser + real API + mock Paymob)', () 
     expect(pub.ok()).toBe(true);
   });
 
-  async function orderIdOf(request: APIRequestContext, orderNumber: number): Promise<string> {
+  /** This test's own order, found by the phone it was placed with. */
+  async function orderIdOf(request: APIRequestContext, phone: string): Promise<string> {
     const res = await request.get(`${API}/restaurants/${restaurantId}/orders`, {
       headers: { authorization: `Bearer ${token}` },
     });
     const orders = await res.json();
-    return orders.find((o: { orderNumber: number }) => o.orderNumber === orderNumber).id;
+    return orders.find((o: { customerPhone: string }) => o.customerPhone === phone).id;
   }
 
   /** Place a PICKUP order through the real UI (drawer opens on add). */
@@ -100,7 +101,7 @@ test.describe('online payment flow (real browser + real API + mock Paymob)', () 
     await expect(page.getByText('في انتظار الدفع', { exact: true })).toBeVisible();
 
     // Paymob webhook arrives -> page polls and flips to Paid
-    const id = await orderIdOf(request, 1);
+    const id = await orderIdOf(request, '01010101010');
     await sendWebhook(request, id, 10000, true);
     await expect(page.getByText('تم الدفع', { exact: true })).toBeVisible({ timeout: 15000 });
     await page.waitForTimeout(1300); // let the check-draw celebration finish
@@ -115,7 +116,8 @@ test.describe('online payment flow (real browser + real API + mock Paymob)', () 
 
   test('bad or suspended slug gets the styled not-found page', async ({ page }) => {
     await page.goto('/m/no-such-restaurant-zzz');
-    await expect(page.getByText('الصفحة دي مش موجودة')).toBeVisible();
+    // a guest who scans a dead code gets the menu-specific page, not the raw 404
+    await expect(page.getByText('المنيو ده مش متاح دلوقتي')).toBeVisible();
     await page.waitForTimeout(800);
     await page.screenshot({ path: '/downloads/pay-6-notfound.png' });
   });
@@ -128,7 +130,7 @@ test.describe('online payment flow (real browser + real API + mock Paymob)', () 
     await page.getByRole('link', { name: 'Fail payment' }).click();
     await page.waitForURL(new RegExp(`/m/${slug}/order`));
 
-    const id = await orderIdOf(request, 2);
+    const id = await orderIdOf(request, '01020202020');
     await sendWebhook(request, id, 10000, false);
 
     const retryBtn = page.getByRole('button', { name: 'حاول الدفع تاني' });

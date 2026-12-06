@@ -159,7 +159,9 @@ test.describe.serial('plan upgrade, cancel, resume, expiry (real browser + API +
     await expect(page.locator('.oside-nav')).toContainText('التحليلات', { timeout: 10000 });
     await expect(page.locator('.oside-nav')).not.toContainText('الاشتراك');
     await page.goto(`/dashboard/restaurants/${restaurantId}/billing`);
-    await page.waitForURL(new RegExp(`/dashboard/restaurants/${restaurantId}/overview`), { timeout: 10000 });
+    // billing is not a manager's section: the page shows the blocked panel instead
+    await expect(page.locator('[data-testid="not-allowed"]')).toBeVisible({ timeout: 10000 });
+    await expect(page.getByText('الاشتراك')).toHaveCount(0);
     await ctx.close();
   });
 });

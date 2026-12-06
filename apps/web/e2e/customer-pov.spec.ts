@@ -203,8 +203,12 @@ test('customer point of view on a phone', async ({ browser, request }) => {
   await hold(page, 2000);
 
   /* 7. out for delivery: the courier's name and number */
+  // The number on the tracking page is the courier's own, and only while he shares
+  // it: he sets it on his profile first, then the order takes it when it is assigned.
+  await request.patch(`${API}/restaurants/${rest.id}/courier/profile`, {
+    headers: { authorization: `Bearer ${courierAuth.accessToken}` }, data: { phone: '01005556677', sharePhone: true },
+  });
   await request.patch(`${API}/restaurants/${rest.id}/orders/${order.id}/courier-assignment`, { headers: H, data: { courierUserId: courierRow[0].userId } });
-  await request.patch(`${API}/restaurants/${rest.id}/orders/${order.id}/courier`, { headers: H, data: { name: 'كابتن سيد', phone: '01005556677' } });
   await setStatus('OUT_FOR_DELIVERY');
   await refreshStatus.click();
   await expect(page.getByText('طلبك في الطريق إليك')).toBeVisible({ timeout: 20000 });

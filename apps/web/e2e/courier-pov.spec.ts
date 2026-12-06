@@ -160,7 +160,7 @@ test('courier point of view on a phone', async ({ browser, request }) => {
   await expect(page.locator('text=في الطريق').first()).toBeVisible({ timeout: 15000 });
   await cap(page, '14. No method buttons on a paid order: just "delivered"');
   await page.waitForTimeout(2200);
-  await page.locator('button:has-text("اتسلّم")').first().click();
+  await page.locator('button:has-text("تم التسليم")').first().click();
   await page.waitForTimeout(2500);
 
   /* 7. his own contact card, on its own tab */

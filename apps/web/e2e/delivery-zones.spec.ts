@@ -78,7 +78,8 @@ test.describe('delivery zones (real browser + real API + real DB)', () => {
     // save prep time
     const card = page.locator('[data-testid="delivery-card"]');
     await card.locator('input[placeholder="30"]').fill('35');
-    await card.locator('button:has-text("حفظ")').click();
+    // the card has a second save button for opening hours; this is the prep-time one
+    await card.getByRole('button', { name: 'حفظ', exact: true }).click();
     await expect(card.locator('text=اتحفظ وقت التحضير.')).toBeVisible();
   });
 

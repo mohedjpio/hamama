@@ -88,7 +88,8 @@ test.describe.serial('staff roles: plan limits, invites, kitchen flow (real brow
     await page.fill('input[type=email]', cashierEmail);
     await page.locator('.team-roleopt', { hasText: 'كاشير' }).click();
     await page.getByRole('button', { name: 'ابعت الدعوة' }).click();
-    await expect(page.getByText('الدعوة اتبعتت لـ')).toBeVisible({ timeout: 10000 });
+    // the owner who sends the invitation is the one told it went out
+    await expect(page.locator('.team-ok')).toContainText('الدعوة اتبعتت لـ', { timeout: 10000 });
     // the pending invite occupies the cashier role
     await expect(page.locator('.team-roleopt.taken', { hasText: 'كاشير' })).toBeVisible();
     await expect(page.locator('.team-list').nth(1)).toContainText(cashierEmail);
@@ -106,10 +107,11 @@ test.describe.serial('staff roles: plan limits, invites, kitchen flow (real brow
     await expect(page.locator('.oside-nav')).not.toContainText('التحليلات');
     await expect(page.locator('.oside-nav')).not.toContainText('الفريق');
     await expect(page.locator('.oside-nav')).not.toContainText('المطبخ');
-    await page.goto(`/dashboard/restaurants/${restaurantId}/analytics`);
-    await page.waitForURL(new RegExp(`/dashboard/restaurants/${restaurantId}/orders`), { timeout: 10000 });
-    await page.goto(`/dashboard/restaurants/${restaurantId}/team`);
-    await page.waitForURL(new RegExp(`/dashboard/restaurants/${restaurantId}/orders`), { timeout: 10000 });
+    // a section his role does not have shows the blocked panel, not the page
+    for (const section of ['analytics', 'team']) {
+      await page.goto(`/dashboard/restaurants/${restaurantId}/${section}`);
+      await expect(page.locator('[data-testid="not-allowed"]')).toBeVisible({ timeout: 10000 });
+    }
     await ctx.close();
   });
 
@@ -181,10 +183,14 @@ test.describe.serial('staff roles: plan limits, invites, kitchen flow (real brow
     await expect(page.locator('.oside-nav')).toContainText('الطلبات');
     await expect(page.locator('.oside-nav')).toContainText('المطبخ');
     await expect(page.locator('.oside-nav')).toContainText('المنيو');
-    await expect(page.locator('.oside-nav')).not.toContainText('الفريق');
-    // team is owner-only: direct URL redirects to the manager home
+    // a manager may read the team, but only the owner invites: no invitation form
+    await expect(page.locator('.oside-nav')).toContainText('الفريق');
     await page.goto(`/dashboard/restaurants/${restaurantId}/team`);
-    await page.waitForURL(new RegExp(`/dashboard/restaurants/${restaurantId}/overview`), { timeout: 10000 });
+    await expect(page.getByRole('heading', { name: 'الفريق' })).toBeVisible({ timeout: 10000 });
+    await expect(page.getByRole('button', { name: 'ابعت الدعوة' })).toHaveCount(0);
+    // billing is not a manager's section: the blocked panel, not the page
+    await page.goto(`/dashboard/restaurants/${restaurantId}/billing`);
+    await expect(page.locator('[data-testid="not-allowed"]')).toBeVisible({ timeout: 10000 });
     await ctx.close();
 
     // the API agrees: billing/subscription is owner-only, cashier gets no analytics

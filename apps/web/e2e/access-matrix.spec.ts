@@ -112,7 +112,10 @@ test('who sees what: roles x data, executed', async ({ request, browser }) => {
   record('orders:status', 'kitchen', 'PATCH PREPARING -> READY', '200', await code(setStatus(oK.id, 'READY', 'kitchen')));
   record('orders:detail', 'kitchen', 'GET /orders/:id while cooking', '200', await code(request.get(`${API}/restaurants/${A.id}/orders/${oK.id}`, { headers: H('kitchen') })));
   record('orders:assign', 'kitchen', 'assign courier', '403', await code(request.patch(`${API}/restaurants/${A.id}/orders/${oK.id}/courier-assignment`, { headers: H('kitchen'), data: { courierUserId: courierRow.userId } })));
-  record('orders:assign', 'cashier', 'assign courier', '200', await code(request.patch(`${API}/restaurants/${A.id}/orders/${oK.id}/courier-assignment`, { headers: H('cashier'), data: { courierUserId: courierRow.userId } })));
+  // Changing the courier is an edit: a cashier needs the restaurant's edit password,
+  // and with none set the API refuses the change instead of letting it through.
+  await request.put(`${API}/restaurants/${A.id}/order-edit-password`, { headers: H('owner'), data: { password: 'edit1234' } });
+  record('orders:assign', 'cashier', 'assign courier', '200', await code(request.patch(`${API}/restaurants/${A.id}/orders/${oK.id}/courier-assignment`, { headers: H('cashier'), data: { courierUserId: courierRow.userId, editPassword: 'edit1234' } })));
   record('orders:assign', 'other restaurant', 'assign courier on A', '403,404', await code(request.patch(`${API}/restaurants/${A.id}/orders/${oK.id}/courier-assignment`, { headers: H('other'), data: { courierUserId: courierRow.userId } })));
 
   /* ---------- chat ---------- */
@@ -156,15 +159,23 @@ test('who sees what: roles x data, executed', async ({ request, browser }) => {
   record('menu:write', 'other restaurant', 'PATCH product price on A', '403,404', await code(request.patch(`${API}/restaurants/${A.id}/products/${prod.id}`, { headers: H('other'), data: { basePrice: 1 } })));
 
   /* super admin */
-  repoScript('make-admin.mjs');
-  T.admin = await login('admin@menusaas.local');
+  // make-admin.mjs refuses a well-known password and generates one it prints once,
+  // so the test brings its own account with a password it knows.
+  const adminEmail = `pw-admin-${stamp}@menusaas.local`;
+  const adminPassword = 'pw-admin-secret-123';
+  repoScript('make-admin.mjs', '--email', adminEmail, '--password', adminPassword);
+  T.admin = (await (await request.post(`${API}/auth/login`, { data: { email: adminEmail, password: adminPassword } })).json()).accessToken as string;
   record('console', 'super admin', 'GET /admin/restaurants', '200', await code(request.get(`${API}/admin/restaurants`, { headers: H('admin') })));
   record('console', 'owner', 'GET /admin/restaurants', '403', await code(request.get(`${API}/admin/restaurants`, { headers: H('owner') })));
   record('console', 'manager', 'GET /admin/users', '403', await code(request.get(`${API}/admin/users`, { headers: H('manager') })));
 
   /* ---------- plan limits ---------- */
   record('plans', 'free owner', 'invite a courier (limit 0)', '403', await code(request.post(`${API}/restaurants/${C.id}/staff/invites`, { headers: H('freeOwner'), data: { email: `pw-cl-${stamp}@test.com`, role: 'COURIER' } })));
-  record('plans', 'pro owner', 'invite a courier (limit 5)', '201', await code(request.post(`${API}/restaurants/${A.id}/staff/invites`, { headers: H('owner'), data: { email: `pw-cl2-${stamp}@test.com`, role: 'COURIER' } })));
+  // Pro carries two courier seats, and A already has both filled, so the third is
+  // refused; B is pro with no couriers yet and takes the invitation.
+  script('upgrade-plan.mjs', B.id, 'pro');
+  record('plans', 'pro owner', 'invite a courier (seats free)', '201', await code(request.post(`${API}/restaurants/${B.id}/staff/invites`, { headers: H('other'), data: { email: `pw-cl2-${stamp}@test.com`, role: 'COURIER' } })));
+  record('plans', 'pro owner', 'invite a third courier (2 of 2 seats used)', '403', await code(request.post(`${API}/restaurants/${A.id}/staff/invites`, { headers: H('owner'), data: { email: `pw-cl3-${stamp}@test.com`, role: 'COURIER' } })));
 
   /* ---------- customer side ---------- */
   const lookup = (orderNumber: number, phone?: string) =>
