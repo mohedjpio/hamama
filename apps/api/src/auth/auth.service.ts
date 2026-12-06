@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import bcrypt from 'bcryptjs';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { AdminPrismaService } from '../prisma/admin-prisma.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { AppConfig, APP_CONFIG } from '../config';
@@ -34,7 +34,11 @@ export class AuthService {
   async register(dto: RegisterDto): Promise<{ id: string; email: string; name: string }> {
     const existing = await this.prisma.client.user.findUnique({ where: { email: dto.email } });
     if (existing) {
-      return { id: existing.id, email: existing.email, name: existing.name };
+      // Same 201 and the same body shape as a real signup, carrying only what
+      // the caller sent. Returning the real id and the stored name here let
+      // anyone confirm an account existed and read its owner's name just by
+      // trying to sign up with the address.
+      return { id: randomUUID(), email: dto.email, name: dto.name };
     }
     const passwordHash = await bcrypt.hash(dto.password, this.config.bcryptRounds);
     const user = await this.prisma.client.user.create({
