@@ -2,16 +2,17 @@
 import { clearTokenCookie } from '../../lib/token-cookie';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useI18n } from '../I18n';
 import LanguageSwitcher from '../LanguageSwitcher';
 import { apiFetch } from '../../lib/api';
 import DashSplash, { shouldSplash } from './DashSplash';
-import { Role, SECTIONS, Section, sectionHref } from '../../lib/roles';
+import { Role, SECTIONS, Section, sectionHref, sectionOf } from '../../lib/roles';
 import PrintRunner from './PrintRunner';
 import { BrandMark } from '../Brand';
 import Copyright from '../Copyright';
 import { OwnerShellCtx } from './ShellContext';
+import NotAllowed from './NotAllowed';
 
 /**
  * Dribbble-style owner shell: inline-start sidebar navigation + top header
@@ -79,8 +80,14 @@ export default function OwnerShell({
     const id = setTimeout(() => setOpening(false), 3600);
     return () => clearTimeout(id);
   }, [splash]);
-  const firstPath = useRef(pathKey);
-  useEffect(() => { if (pathKey !== firstPath.current) setOpening(false); }, [pathKey]);
+  // The path is read here, on the client, not taken from a prop: a shared
+  // server layout is not re-rendered when the browser navigates between
+  // sibling pages, so anything it computed from the request would go stale.
+  const pathname = usePathname() ?? '';
+  const section: NavKey = pathname ? sectionOf(pathname) : active;
+  const allowedNow = !role || SECTIONS[role].includes(section as Section);
+  const firstPath = useRef(pathname);
+  useEffect(() => { if (pathname !== firstPath.current) setOpening(false); }, [pathname]);
   const [collapsed, setCollapsed] = useState(false);
   useEffect(() => { try { setCollapsed(localStorage.getItem('menusaas_sidebar_collapsed') === '1'); } catch { /* private mode */ } }, []);
   const toggleCollapsed = () => setCollapsed((c) => {
@@ -184,7 +191,7 @@ export default function OwnerShell({
     if (collapsed) toggleCollapsed();
     setTimeout(() => sideInput.current?.focus(), 60);
   };
-  const title = menuLinks.find((l) => l.key === active)?.label ?? '';
+  const title = menuLinks.find((l) => l.key === section)?.label ?? '';
 
   return (
     <div className="oshell" data-splash={opening ? '1' : undefined} data-collapsed={collapsed ? '1' : '0'}>
@@ -215,7 +222,7 @@ export default function OwnerShell({
           {shownMenu.map((l, i) => (
             <Link key={l.key} style={{ '--i': i } as React.CSSProperties} href={l.href} onClick={() => setOpen(false)}
               data-tip={l.label}
-              className={'oside-link' + (active === l.key ? ' active' : '')} aria-current={active === l.key ? 'page' : undefined}>
+              className={'oside-link' + (section === l.key ? ' active' : '')} aria-current={section === l.key ? 'page' : undefined}>
               <Icon d={ICONS[l.icon]} /><span className="oside-lbl">{l.label}</span>
               {l.key === 'orders' && newOrders > 0 && <span className="oside-badge" aria-label={`${newOrders} ${t('owner.newOrders')}`}>{newOrders}</span>}
             </Link>
@@ -299,7 +306,11 @@ export default function OwnerShell({
         </header>
         {/* The page below the shell reads the header search through this context. */}
         <OwnerShellCtx.Provider value={ctx}>
-          <div className="ocontent" key={pathKey}>{children}</div>
+          <div className="ocontent" key={pathname}>
+            {/* The server gates the first request; this gates every client-side
+                navigation, which the server layout never sees. */}
+            {allowedNow ? children : role ? <NotAllowed role={role} restaurantId={restaurantId} /> : null}
+          </div>
         </OwnerShellCtx.Provider>
         {/* Any open dashboard page is the till's printer: it leases and prints due checks. */}
         {restaurantId && <PrintRunner />}

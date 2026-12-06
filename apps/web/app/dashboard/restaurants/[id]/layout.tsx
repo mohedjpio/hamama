@@ -6,6 +6,7 @@ import { translate } from '../../../../lib/i18n';
 import { getServerLocale } from '../../../../lib/i18n/server';
 import { API_URL } from '../../../../lib/api';
 import OwnerShell, { Membership } from '../../../../components/owner/OwnerShell';
+import NotAllowed from '../../../../components/owner/NotAllowed';
 
 /**
  * One persistent owner shell for every page of a restaurant (builder,
@@ -97,13 +98,7 @@ export default async function RestaurantLayout({
       ) : allowed ? (
         children
       ) : (
-        <div className="staff-disabled" role="alert" data-testid="not-allowed">
-          <h2>{t('notAllowed.title')}</h2>
-          <p>{t('notAllowed.body')}</p>
-          <Link href={sectionHref(restaurantId, HOME[role])} className="btn btn-primary">
-            {t('notAllowed.back')}
-          </Link>
-        </div>
+        <NotAllowed role={role} restaurantId={restaurantId} />
       )}
     </OwnerShell>
   );
