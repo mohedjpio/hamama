@@ -83,6 +83,16 @@ export class RestaurantsService {
       include: { settings: true },
     });
     if (!restaurant) throw errors.restaurantNotFound();
+    // A logo has to be a file this restaurant owns. A bare path is how another
+    // tenant's upload would otherwise reach this restaurant's menu and slips; the
+    // cloud driver's absolute URLs are kept as they come.
+    if (dto.logoUrl !== undefined && dto.logoUrl !== null && !/^https?:\/\//i.test(dto.logoUrl)) {
+      const own = await this.prisma.client.mediaAsset.findFirst({
+        where: { restaurantId, url: dto.logoUrl },
+        select: { id: true },
+      });
+      if (!own) throw errors.logoNotOwned();
+    }
     const previousLogo = restaurant.settings?.logoUrl ?? null;
     const settings = await this.prisma.client.restaurantSetting.upsert({
       where: { restaurantId },

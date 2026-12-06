@@ -139,6 +139,37 @@ describe('Media uploads, storage quota, logo & themes (e2e, real PostgreSQL)', (
     expect(pub2.body.restaurant.logoUrl).toBeNull();
   });
 
+  it('a logo must be this restaurant\'s own upload; an absolute URL is still allowed', async () => {
+    const a = await setup(t, 'owner-a@m.com');
+    const b = await setup(t, 'owner-b@m.com');
+    const upA = await t.http.post(`/api/v1/restaurants/${a.rest.id}/uploads?kind=logo`)
+      .set('Authorization', a.auth)
+      .attach('file', PNG_1PX, 'logo-a.png')
+      .expect(201);
+
+    // its own file: accepted
+    await t.http.patch(`/api/v1/restaurants/${a.rest.id}/settings`)
+      .set('Authorization', a.auth).send({ logoUrl: upA.body.url }).expect(200);
+
+    // the same path on another restaurant: refused, and nothing is written
+    const refused = await t.http.patch(`/api/v1/restaurants/${b.rest.id}/settings`)
+      .set('Authorization', b.auth).send({ logoUrl: upA.body.url }).expect(400);
+    expect(refused.body.code).toBe('LOGO_NOT_OWNED');
+    expect(refused.body.message).toContain('this restaurant');
+    const bSettings = (await t.http.get(`/api/v1/restaurants/${b.rest.id}`)
+      .set('Authorization', b.auth).expect(200)).body.settings;
+    expect(bSettings?.logoUrl ?? null).toBeNull();
+
+    // a path nobody uploaded is refused too
+    const madeUp = await t.http.patch(`/api/v1/restaurants/${b.rest.id}/settings`)
+      .set('Authorization', b.auth).send({ logoUrl: '/uploads/not-a-real-file.png' }).expect(400);
+    expect(madeUp.body.code).toBe('LOGO_NOT_OWNED');
+
+    // the cloud driver hands back absolute URLs: those still pass
+    await t.http.patch(`/api/v1/restaurants/${b.rest.id}/settings`)
+      .set('Authorization', b.auth).send({ logoUrl: 'https://res.cloudinary.com/demo/image/upload/logo.png' }).expect(200);
+  });
+
   it('deleting an uploaded asset unreferences it and busts the public menu cache', async () => {
     const { rest, auth, product } = await setupPublishedMenu(t);
     const up = await t.http.post(`/api/v1/restaurants/${rest.id}/uploads?kind=product`)
