@@ -254,14 +254,10 @@ export default function TeamPage() {
           </fieldset>
           {data && free.length === 0 && <p className="muted small">{t('staff.allTaken')}</p>}
           <button className="btn btn-primary" disabled={busy || !role || !email}>{busy ? t('staff.sending') : t('staff.send')}</button>
+          {/* the owner sends the invitation, so the owner is who needs the answer */}
+          {okMsg && <p className="team-ok" role="status">{okMsg}</p>}
           {error && <p className="alert-error" role="alert">{error}</p>}
         </form>
-        )}
-        {!isOwner && (okMsg || error) && (
-          <div className="card team-card">
-            {okMsg && <p className="team-ok" role="status">{okMsg}</p>}
-            {error && <p className="alert-error" role="alert">{error}</p>}
-          </div>
         )}
       </div>
     </main>
