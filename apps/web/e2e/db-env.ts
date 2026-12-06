@@ -39,3 +39,18 @@ export function dbEnv(): NodeJS.ProcessEnv {
   }
   return { ...process.env, DATABASE_URL: url };
 }
+
+/**
+ * Connection settings for the specs that open their own pg Client, taken from
+ * the same DATABASE_URL (and the same marker check) as the helper scripts.
+ */
+export function pgConfig(): { host: string; port: number; user: string; password: string; database: string } {
+  const u = new URL(dbEnv().DATABASE_URL as string);
+  return {
+    host: u.hostname,
+    port: Number(u.port || 5432),
+    user: decodeURIComponent(u.username),
+    password: decodeURIComponent(u.password),
+    database: u.pathname.replace(/^\//, ''),
+  };
+}

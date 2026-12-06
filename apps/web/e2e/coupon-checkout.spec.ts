@@ -1,5 +1,6 @@
 import { test, expect, type Page, type APIRequestContext } from '@playwright/test';
 import { Client } from 'pg';
+import { pgConfig } from './db-env';
 import { createHmac, randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 
@@ -29,7 +30,7 @@ async function webhook(request: APIRequestContext, invoiceId: string, amountCent
   return request.post(`${API}/billing/webhooks/paymob?hmac=${paymobHmac(obj)}`, { data: { obj } });
 }
 async function grantAdmin(email: string) {
-  const db = new Client({ host: 'localhost', port: 5433, user: 'postgres', password: 'postgres', database: 'menusaas' });
+  const db = new Client(pgConfig());
   await db.connect();
   try {
     const u = await db.query('SELECT id FROM "User" WHERE email = $1', [email]);

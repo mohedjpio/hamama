@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { Client } from 'pg';
+import { pgConfig } from './db-env';
 import { randomUUID } from 'node:crypto';
 import { totpCode } from '../../api/src/common/totp.util';
 
@@ -8,7 +9,7 @@ const PERMS = ['restaurants.read', 'restaurants.suspend', 'users.read', 'audit.r
 
 /** Grant platform admin directly in the DB (no API bootstrap for security). */
 async function grantAdmin(email: string) {
-  const db = new Client({ host: 'localhost', port: 5433, user: 'postgres', password: 'postgres', database: 'menusaas' });
+  const db = new Client(pgConfig());
   await db.connect();
   try {
     const u = await db.query('SELECT id FROM "User" WHERE email = $1', [email]);

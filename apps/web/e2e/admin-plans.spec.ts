@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { Client } from 'pg';
+import { pgConfig } from './db-env';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 
@@ -10,7 +11,7 @@ const OUT = process.env.SHOTS ?? '';
 const PERMS = ['restaurants.read', 'restaurants.suspend', 'users.read', 'audit.read', 'coupons.manage', 'admins.manage', 'plans.manage'];
 
 async function grant(email: string, perms: string[], role: string) {
-  const db = new Client({ host: 'localhost', port: 5433, user: 'postgres', password: 'postgres', database: 'menusaas' });
+  const db = new Client(pgConfig());
   await db.connect();
   try {
     const u = await db.query('SELECT id FROM "User" WHERE email = $1', [email]);

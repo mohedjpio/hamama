@@ -1,4 +1,4 @@
-import { dbEnv } from './db-env';
+import { dbEnv, pgConfig } from './db-env';
 import { test, expect, APIRequestContext } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { Client } from 'pg';
@@ -194,7 +194,7 @@ test('who sees what: roles x data, executed', async ({ request, browser }) => {
   record('customer', 'cancelled order', 'cancel a started order', '400', await code(request.post(`${API}/public/menus/${A.slug}/orders/${oK.orderNumber}/cancel`, { data: { customerPhone: '01099887702' } })));
 
   /* ---------- data correctness against the DB ---------- */
-  const db = new Client({ host: 'localhost', port: 5433, user: 'postgres', password: 'postgres', database: 'menusaas' });
+  const db = new Client(pgConfig());
   await db.connect();
   try {
     const q = async (sql: string, args: unknown[] = []) => (await db.query(sql, args)).rows;
