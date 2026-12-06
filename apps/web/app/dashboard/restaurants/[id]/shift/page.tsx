@@ -7,6 +7,12 @@ import ShiftClient from './ShiftClient';
  * the device id this browser keeps in localStorage, which the server cannot
  * read. So the shift itself still loads on the client, and the server saves
  * what it can: the cashier's name, one round trip less before the form fills.
+ *
+ * Deliberately partial. Do not "finish" this by mirroring the device id into a
+ * cookie: this is the cash-reconciliation surface, and a device id that
+ * disagrees between the cookie and localStorage could scope someone's shift to
+ * the wrong device, or open the wrong one. The remaining ~60 ms is not worth
+ * that class of bug on a money screen.
  */
 async function getName(token: string): Promise<string | null> {
   try {
