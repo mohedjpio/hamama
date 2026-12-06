@@ -45,6 +45,18 @@ export class CreateRestaurantDto {
   @MaxLength(500)
   descriptionFr?: string;
 
+  /** What the place serves, as the public directory prints it. Free text. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  cuisine?: string;
+
+  /** The district the guest knows it by, as the directory prints it. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  area?: string;
+
   @IsOptional()
   @IsString()
   @Matches(/^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$/, {
@@ -106,6 +118,18 @@ export class UpdateRestaurantDto {
   @IsString()
   @MaxLength(500)
   descriptionFr?: string;
+
+  /** What the place serves, as the public directory prints it. Free text. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  cuisine?: string;
+
+  /** The district the guest knows it by, as the directory prints it. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  area?: string;
 
   @IsOptional()
   @IsIn(SUPPORTED_CURRENCIES as unknown as string[])

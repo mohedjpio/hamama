@@ -42,6 +42,8 @@ export class RestaurantsService {
         description: dto.description,
         descriptionEn: dto.descriptionEn,
         descriptionFr: dto.descriptionFr,
+        cuisine: dto.cuisine?.trim() || null,
+        area: dto.area?.trim() || null,
         slug,
         currency: dto.currency ?? 'EGP',
         locale: dto.locale ?? 'ar',
@@ -165,6 +167,9 @@ export class RestaurantsService {
         ...(dto.description !== undefined ? { description: dto.description } : {}),
         ...(dto.descriptionEn !== undefined ? { descriptionEn: dto.descriptionEn } : {}),
         ...(dto.descriptionFr !== undefined ? { descriptionFr: dto.descriptionFr } : {}),
+        // Blank clears the chip; the directory prints nothing for an empty value.
+        ...(dto.cuisine !== undefined ? { cuisine: dto.cuisine.trim() || null } : {}),
+        ...(dto.area !== undefined ? { area: dto.area.trim() || null } : {}),
         ...(dto.currency !== undefined ? { currency: dto.currency } : {}),
         ...(dto.locale !== undefined ? { locale: dto.locale } : {}),
         ...(dto.timezoneOffsetMinutes !== undefined ? { timezoneOffsetMinutes: dto.timezoneOffsetMinutes } : {}),

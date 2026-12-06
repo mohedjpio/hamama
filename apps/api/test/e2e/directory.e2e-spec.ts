@@ -144,4 +144,33 @@ describe('Public directory (e2e)', () => {
     const ids = [...page1.body.items, ...page2.body.items].map((i: { id: string }) => i.id);
     expect(new Set(ids).size).toBe(3);
   });
+
+  it('the owner sets cuisine and area from the settings route and the directory prints them', async () => {
+    const made = await makeRestaurant('مطعم الشرق', { dishes: ['كبسة'] });
+    // Exactly what the settings form sends.
+    await t.http.patch(`/api/v1/restaurants/${made.rest.id}`)
+      .set('Authorization', made.auth)
+      .send({ cuisine: 'مشويات', area: 'العجمي' })
+      .expect(200);
+
+    const listed = await list().expect(200);
+    expect(listed.body.items[0]).toMatchObject({ cuisine: 'مشويات', area: 'العجمي' });
+    expect(listed.body.areas).toEqual(['العجمي']);
+    expect(listed.body.cuisines).toEqual(['مشويات']);
+
+    // A blank clears the chip instead of printing an empty one.
+    await t.http.patch(`/api/v1/restaurants/${made.rest.id}`)
+      .set('Authorization', made.auth)
+      .send({ cuisine: '', area: '' })
+      .expect(200);
+    const cleared = await list().expect(200);
+    expect(cleared.body.items[0].cuisine).toBeNull();
+    expect(cleared.body.items[0].area).toBeNull();
+
+    // Same 60-character ceiling as the directory's own filters.
+    await t.http.patch(`/api/v1/restaurants/${made.rest.id}`)
+      .set('Authorization', made.auth)
+      .send({ cuisine: 'x'.repeat(61) })
+      .expect(400);
+  });
 });
