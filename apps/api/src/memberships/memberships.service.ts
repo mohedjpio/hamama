@@ -44,6 +44,14 @@ export class MembershipsService {
   }
 
   async clearPin(restaurantId: string, userId: string) {
+    // Scoped on purpose: an unconditional update threw "record not found" for a
+    // user who is not a member here, which surfaced as a 500 and told the caller
+    // the id was worth trying.
+    const member = await this.prisma.client.restaurantMember.findUnique({
+      where: { restaurantId_userId: { restaurantId, userId } },
+      select: { userId: true },
+    });
+    if (!member) throw errors.memberNotFound();
     await this.prisma.client.restaurantMember.update({
       where: { restaurantId_userId: { restaurantId, userId } },
       data: { pinHash: null },
