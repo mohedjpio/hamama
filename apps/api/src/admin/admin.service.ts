@@ -174,7 +174,12 @@ export class AdminService {
     return { id: updated.id, restaurantId, status: updated.status };
   }
 
-  /** Unsuspend back to the strongest still-valid status. */
+  /**
+   * Unsuspend back to the strongest still-valid status. A row only reaches
+   * SUSPENDED by lapsing past its grace, so the fallback is PAST_DUE (behind
+   * the paywall, recoverable with a payment), never EXPIRED: that status is
+   * reserved for a trial or a cancellation that ran out.
+   */
   async unsuspendRestaurant(restaurantId: string, adminId: string) {
     const sub = await this.latestSubscription(restaurantId);
     if (sub.status !== 'SUSPENDED') throw errors.badRequest('NOT_SUSPENDED', 'Restaurant is not suspended');
@@ -182,7 +187,7 @@ export class AdminService {
     const next: SubscriptionStatus =
       sub.trialEndsAt && sub.trialEndsAt > now ? 'TRIAL'
       : sub.currentPeriodEnd && sub.currentPeriodEnd > now ? 'ACTIVE'
-      : 'EXPIRED';
+      : 'PAST_DUE';
     const updated = await this.prisma.client.subscription.update({ where: { id: sub.id }, data: { status: next } });
     await this.audit(adminId, 'restaurants.unsuspend', 'restaurant', restaurantId, { to: next });
     await this.invalidatePublicMenu(restaurantId);

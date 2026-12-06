@@ -198,9 +198,14 @@ export class SubscriptionsService {
 
   /**
    * Lifecycle sweeper (called by an interval job in the module and directly
-   * by tests): TRIAL past trial end -> EXPIRED; CANCELLED past period end ->
-   * EXPIRED; ACTIVE past period end + grace -> SUSPENDED; ACTIVE past period
-   * end within grace -> PAST_DUE.
+   * by tests). One ladder, no overlaps:
+   *   ACTIVE    past period end          -> PAST_DUE   (still usable)
+   *   PAST_DUE  past period end + grace  -> SUSPENDED  (not usable, recoverable)
+   *   TRIAL     past trial end           -> EXPIRED
+   *   CANCELLED past period end          -> EXPIRED
+   * EXPIRED therefore means "the trial ran out" or "a cancellation ran out",
+   * never "missed a payment": that restaurant is suspended and a payment brings
+   * it back.
    */
   async sweep(now = new Date()): Promise<{ expired: number; suspended: number; pastDue: number }> {
     // Cross-tenant by nature: there is no restaurant in the request, so there is
@@ -215,7 +220,6 @@ export class SubscriptionsService {
         OR: [
           { status: 'TRIAL', trialEndsAt: { lt: now } },
           { status: 'CANCELLED', currentPeriodEnd: { lt: now } },
-          { status: 'PAST_DUE', currentPeriodEnd: { lt: graceCutoff } },
         ],
       },
       data: { status: 'EXPIRED' },
