@@ -1,4 +1,5 @@
 'use client';
+import { mirrorTokenCookie } from '../lib/token-cookie';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { apiFetch } from '../lib/api';
@@ -63,6 +64,7 @@ function LoginForm({ onSwitch }: { onSwitch: () => void }) {
 
   function finish(res: { accessToken: string; refreshToken: string; user?: { email: string } }) {
     localStorage.setItem('accessToken', res.accessToken);
+    mirrorTokenCookie(res.accessToken);
     localStorage.setItem('refreshToken', res.refreshToken);
     if (res.user?.email) localStorage.setItem('userEmail', res.user.email);
     router.push('/dashboard');
@@ -145,6 +147,7 @@ function RegisterForm({ onSwitch }: { onSwitch: () => void }) {
       await apiFetch('/auth/register', { method: 'POST', body: JSON.stringify({ name, email, password, locale }) });
       const res = await apiFetch<{ accessToken: string; refreshToken: string }>('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) });
       localStorage.setItem('accessToken', res.accessToken);
+    mirrorTokenCookie(res.accessToken);
       localStorage.setItem('refreshToken', res.refreshToken);
       router.push('/dashboard');
     } catch (err) {

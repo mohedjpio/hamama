@@ -1,4 +1,5 @@
 'use client';
+import { clearTokenCookie } from '../../lib/token-cookie';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -137,6 +138,7 @@ export default function OwnerShell({
 
   function logout() {
     localStorage.removeItem('accessToken');
+    clearTokenCookie();
     localStorage.removeItem('refreshToken');
     localStorage.removeItem('userEmail');
     router.push('/login');
