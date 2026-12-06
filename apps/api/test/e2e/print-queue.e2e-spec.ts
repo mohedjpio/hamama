@@ -56,6 +56,25 @@ describe('Print queue (browser) (e2e)', () => {
     expect((await jobs({ orderId: o2.id })).length).toBe(0);
   });
 
+  it('1b. the queued check carries that restaurant\'s own logo, and none when it has not uploaded one', async () => {
+    const { owner, rest } = await setup();
+    const other = await registerAndLogin(t.http, 'other@print.com', 'Other');
+    const otherRest = await createRestaurant(t.http, other.accessToken, 'Other Bistro');
+    await upgradeToPro(t.prisma, otherRest.id);
+    await t.http.patch(`/api/v1/restaurants/${rest.id}/settings`).set('Authorization', bearer(owner))
+      .send({ logoUrl: '/uploads/logo-of-this-restaurant.png' }).expect(200);
+
+    const mine = await mkOrder(rest.id, 1);
+    await complete(rest.id, mine.id, owner).expect(201);
+    const theirs = await mkOrder(otherRest.id, 1);
+    await complete(otherRest.id, theirs.id, other).expect(201);
+
+    const [a] = await jobs({ orderId: mine.id });
+    const [b] = await jobs({ orderId: theirs.id });
+    expect((a.payload as { logoUrl: string | null }).logoUrl).toBe('/uploads/logo-of-this-restaurant.png');
+    expect((b.payload as { logoUrl: string | null }).logoUrl).toBeNull();
+  });
+
   it('2. two open pages never get the same check; ACK printed is final', async () => {
     const { owner, rest, cashier } = await setup();
     const o = await mkOrder(rest.id, 1);

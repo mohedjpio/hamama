@@ -1,14 +1,14 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
-import { apiFetch } from '../../lib/api';
+import { apiFetch, mediaUrl } from '../../lib/api';
 import { waitForPrintReady } from '../../lib/print-ready';
 
 type Line =
   | { k: 'title'; a: string } | { k: 'center'; a: string } | { k: 'rule' }
   | { k: 'row'; a: string; b: string; bold?: boolean };
 
-interface Job { id: string; kind: string; orderId: string | null; payload: { lines: Line[] } }
+interface Job { id: string; kind: string; orderId: string | null; payload: { lines: Line[]; logoUrl?: string | null } }
 
 /**
  * The till's printer is whichever dashboard page is open. Mounted in the app
@@ -81,6 +81,19 @@ export default function PrintRunner() {
   return (
     <div className="receipt-root" data-testid="print-runner" aria-hidden>
       <div className="receipt" dir="rtl" style={{ width: '72mm', background: '#fff', color: '#000', padding: '2mm', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: '11px', lineHeight: 1.5 }}>
+        {/* The tenant's own logo, from the job the server built for this order. A file
+            that is missing or unreadable drops out instead of printing a hole. */}
+        {job.payload.logoUrl && (
+          <img
+            src={mediaUrl(job.payload.logoUrl) ?? undefined}
+            alt=""
+            onError={(e) => { e.currentTarget.style.display = 'none'; }}
+            style={{
+              display: 'block', margin: '0 auto 1.5mm', width: '24mm', maxHeight: '24mm', objectFit: 'contain',
+              filter: 'grayscale(1) brightness(0.8) contrast(6)',
+            }}
+          />
+        )}
         {job.payload.lines.map((l, i) => {
           if (l.k === 'rule') return <div key={i} style={{ borderTop: '1px dashed #000', margin: '2mm 0' }} />;
           if (l.k === 'title') return <div key={i} style={{ textAlign: 'center', fontWeight: 800, fontSize: '14px' }}>{l.a}</div>;

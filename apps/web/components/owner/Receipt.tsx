@@ -42,6 +42,8 @@ export default function Receipt({ order, restaurantName, logoUrl }: { order: Rec
         <img
           src={logoUrl}
           alt=""
+          // A logo whose file is gone must not print a broken box over the name.
+          onError={(e) => { e.currentTarget.style.display = 'none'; }}
           style={{
             display: 'block', margin: '0 auto 1.5mm', width: '24mm', maxHeight: '24mm', objectFit: 'contain',
             // A thermal head prints black dots only: a luminance threshold, not a grey wash.

@@ -11,6 +11,12 @@ export type ReceiptLine =
 
 export interface ReceiptInput {
   restaurantName: string;
+  /**
+   * The restaurant's own uploaded logo, read from its settings for this order's
+   * tenant. Absent (or null) prints the name alone: there is no house mark and
+   * no default image, so one restaurant's logo can never land on another's slip.
+   */
+  logoUrl?: string | null;
   /** Minutes east of UTC the receipt prints the order time in. */
   timezoneOffsetMinutes: number;
   orderNumber: number;
@@ -40,7 +46,7 @@ export function money(v: unknown, currency: string): string {
   return `${txt} ${currency === 'EGP' ? 'ج.م' : currency}`;
 }
 
-export function composeReceipt(o: ReceiptInput): { lines: ReceiptLine[] } {
+export function composeReceipt(o: ReceiptInput): { lines: ReceiptLine[]; logoUrl: string | null } {
   // Shift the instant by the restaurant's offset and print it as UTC, so the
   // receipt shows the shop's clock without naming a zone.
   const when = new Intl.DateTimeFormat('ar-EG', { timeZone: 'UTC', dateStyle: 'short', timeStyle: 'short' })
@@ -77,7 +83,7 @@ export function composeReceipt(o: ReceiptInput): { lines: ReceiptLine[] } {
   if (Number(String(o.discountAmount ?? 0)) > 0) lines.push({ k: 'row', a: 'خصم', b: `-${money(o.discountAmount, o.currency)}` });
   lines.push({ k: 'row', a: 'الإجمالي', b: money(o.total, o.currency), bold: true });
   lines.push({ k: 'row', a: 'الدفع', b: paidBy }, { k: 'rule' }, { k: 'center', a: 'شكراً لزيارتكم' });
-  return { lines };
+  return { lines, logoUrl: o.logoUrl ?? null };
 }
 
 export function composeTestPage(restaurantName: string, deviceName: string): { lines: ReceiptLine[] } {
