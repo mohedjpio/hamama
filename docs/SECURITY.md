@@ -54,8 +54,12 @@ guarded request holds one pool connection for its duration.
 
 **Upload handling** — PASS (hardened this phase)
 - Authenticated + MANAGER role. Allowlist: JPEG/PNG/WebP.
-- Magic-byte content sniffing added (client-supplied mimetype is not
-  trusted): spoofed content -> 400 UPLOAD_CONTENT_INVALID (e2e-tested).
+- Magic-byte content sniffing in the upload controller, before any driver
+  runs (client-supplied mimetype is not trusted and is never passed to
+  storage): spoofed content -> 400 UPLOAD_CONTENT_INVALID, and a real image
+  sent under the wrong declared type is stored as what it actually is
+  (e2e-tested on the local driver; the Cloudinary driver inherits the same
+  check but is not live-tested here - no credentials in this environment).
 - 5 MB limit enforced at the multipart layer (multer limits) before
   buffering, and re-checked in the driver.
 - Random UUID filenames, no original names on disk, path jail, X-Content-

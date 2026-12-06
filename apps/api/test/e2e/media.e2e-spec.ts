@@ -258,4 +258,29 @@ describe('Media uploads, storage quota, logo & themes (e2e, real PostgreSQL)', (
       c.products.map((p) => p.name));
     expect(names).not.toContain('Kofta');
   });
+
+  // The multipart mimetype is the client's claim. The controller sniffs the
+  // header itself, so the check holds on every driver - the local one always
+  // sniffed, the Cloudinary one (production) used to trust the claim.
+  it('stores a file by its real type, not the declared one', async () => {
+    const { rest, auth } = await setup(t);
+    const res = await t.http.post(`/api/v1/restaurants/${rest.id}/uploads?kind=product`)
+      .set('Authorization', auth)
+      .attach('file', PNG_1PX, { filename: 'dish.jpg', contentType: 'image/jpeg' });
+    // eslint-disable-next-line no-console
+    console.log('SNIFF png-declared-jpeg ->', res.status, res.body?.mimeType ?? res.body?.code);
+    expect(res.status).toBe(201);
+    expect(res.body.mimeType).toBe('image/png');
+  });
+
+  it('refuses content that is not an image whatever it claims to be', async () => {
+    const { rest, auth } = await setup(t);
+    const res = await t.http.post(`/api/v1/restaurants/${rest.id}/uploads?kind=product`)
+      .set('Authorization', auth)
+      .attach('file', Buffer.from('<html>not an image</html>'), { filename: 'x.png', contentType: 'image/png' });
+    // eslint-disable-next-line no-console
+    console.log('SNIFF html-declared-png ->', res.status, res.body?.code);
+    expect(res.status).toBe(400);
+    expect(res.body.code).toBe('UPLOAD_CONTENT_INVALID');
+  });
 });

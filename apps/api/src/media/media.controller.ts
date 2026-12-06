@@ -7,7 +7,7 @@ import { RestaurantGuard } from '../common/guards/restaurant.guard';
 import { CurrentMembership, MembershipInfo, RestaurantRoles } from '../common/decorators';
 import { PrismaService } from '../prisma/prisma.service';
 import { SubscriptionsService } from '../billing/subscriptions.service';
-import { MAX_UPLOAD_BYTES, STORAGE_DRIVER, StorageDriver } from './storage.driver';
+import { MAX_UPLOAD_BYTES, STORAGE_DRIVER, StorageDriver, extensionFor, sniffImageMime } from './storage.driver';
 import { releaseAsset } from './assets.util';
 import { errors } from '../common/errors';
 import { CacheService, PUBLIC_MENU_KEY } from '../cache/cache.service';
@@ -46,6 +46,15 @@ export class MediaController {
     @UploadedFile() file?: { buffer: Buffer; mimetype: string; originalname: string },
   ) {
     if (!file) throw errors.badRequest('UPLOAD_MISSING', 'Attach a file field named "file"');
+    // The multipart mimetype is the client's claim, and the drivers differ: the
+    // local one sniffs for itself, the Cloudinary one only looked the claim up
+    // in the allowlist. Sniff here, once, so every driver gets the real type and
+    // the client's string never reaches storage.
+    if (!extensionFor(file.mimetype)) {
+      throw errors.badRequest('UPLOAD_TYPE_INVALID', 'Only JPEG, PNG and WebP images are accepted');
+    }
+    const mimeType = sniffImageMime(file.buffer);
+    if (!mimeType) throw errors.badRequest('UPLOAD_CONTENT_INVALID', 'The file content is not a valid image');
     const assetKind = kind && KINDS.has(kind) ? kind : 'other';
     // Cheap refusal before touching the disk; the binding check is the one
     // under the restaurant lock below, so two uploads landing together cannot
@@ -53,7 +62,7 @@ export class MediaController {
     await this.subscriptions.assertStorageAvailable(m.restaurantId, file.buffer.length);
     const stored = await this.storage.store({
       buffer: file.buffer,
-      mimeType: file.mimetype,
+      mimeType,
       originalName: file.originalname,
     });
     try {
