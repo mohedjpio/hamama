@@ -34,7 +34,7 @@ async function authedPage(browser: Browser, tokens: { accessToken: string; refre
     ...(video ? { recordVideo: { dir: `${OUT}/video-${vp}`, size } } : {}),
   });
   await ctx.addInitScript(([a, r]) => {
-    try { localStorage.setItem('accessToken', a); localStorage.setItem('refreshToken', r); } catch { /* ignore */ }
+    try { localStorage.setItem('accessToken', a); document.cookie = 'accessToken=' + a + '; path=/; samesite=lax'; localStorage.setItem('refreshToken', r); } catch { /* ignore */ }
   }, [tokens.accessToken, tokens.refreshToken]);
   const page = await ctx.newPage();
   return { ctx, page };

@@ -61,7 +61,7 @@ test('lighthouse: logged-in dashboard overview (only with LH=1 LH_DASH=1)', asyn
   const seedCtx = await chromium.launchPersistentContext(dir, { args: ['--no-sandbox'] });
   const pg = await seedCtx.newPage();
   await pg.goto('http://localhost:3100/login');
-  await pg.evaluate(([a, r]) => { localStorage.setItem('accessToken', a); localStorage.setItem('refreshToken', r); }, [login.accessToken, login.refreshToken]);
+  await pg.evaluate(([a, r]) => { localStorage.setItem('accessToken', a); document.cookie = 'accessToken=' + a + '; path=/; samesite=lax'; localStorage.setItem('refreshToken', r); }, [login.accessToken, login.refreshToken]);
   await seedCtx.close();
   const chrome = spawn(CHROME, ['--headless=new', '--no-sandbox', '--remote-debugging-port=9333', `--user-data-dir=${dir}`, 'about:blank'], { stdio: 'ignore' });
   await new Promise((r) => setTimeout(r, 2500));

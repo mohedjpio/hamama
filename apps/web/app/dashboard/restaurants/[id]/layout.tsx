@@ -1,80 +1,108 @@
-'use client';
-import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useParams, usePathname, useRouter } from 'next/navigation';
-import { HOME, SECTIONS, Role, isRole, sectionHref, sectionOf } from '../../../../lib/roles';
-import { useI18n } from '../../../../components/I18n';
-import OwnerShell from '../../../../components/owner/OwnerShell';
-import { OwnerShellCtx } from '../../../../components/owner/ShellContext';
-import { apiFetch } from '../../../../lib/api';
+import { cookies, headers } from 'next/headers';
+import { redirect } from 'next/navigation';
+import { HOME, SECTIONS, isRole, sectionHref, sectionOf } from '../../../../lib/roles';
+import { translate } from '../../../../lib/i18n';
+import { getServerLocale } from '../../../../lib/i18n/server';
+import { API_URL } from '../../../../lib/api';
+import OwnerShell, { Membership } from '../../../../components/owner/OwnerShell';
+import NotAllowed from '../../../../components/owner/NotAllowed';
+import SessionBootstrap from '../../../../components/owner/SessionBootstrap';
 
 /**
  * One persistent owner shell for every page of a restaurant (builder,
- * overview, orders, analytics). It stays mounted across navigation so the
- * sidebar, header and splash never remount or re-animate; only the page
- * content (keyed by path inside the shell) transitions.
+ * overview, orders, analytics).
+ *
+ * This layout is a server component on purpose: the sidebar, the header, the
+ * restaurant identity and the role gate are decided here, from the token
+ * cookie, so the first paint is server HTML instead of something assembled
+ * after hydration. The pages below it receive `children` and are rendered on
+ * the server too.
+ *
+ * The role gate is enforced here and not in the browser: a section the role
+ * may not open never renders its children at all, whatever URL was typed.
  */
-export default function RestaurantLayout({ children }: { children: React.ReactNode }) {
-  const params = useParams<{ id: string }>();
-  const pathname = usePathname() ?? '';
-  const restaurantId = params.id;
-  const router = useRouter();
-  const { t } = useI18n();
-  const [meta, setMeta] = useState<{ name: string; slug: string } | null>(null);
-  const [role, setRole] = useState<Role | null>(null);
-  const [disabled, setDisabled] = useState(false);
-  // client-only shell: it reads localStorage/sessionStorage in its initial state, so mount after hydration
-  const [ready, setReady] = useState(false);
-  useEffect(() => setReady(true), []);
-  const [search, setSearch] = useState('');
-  const [searchOn, setSearchOn] = useState(false);
-  const setSearchEnabled = useCallback((on: boolean) => setSearchOn(on), []);
-  const setSearchStable = useCallback((q: string) => setSearch(q), []);
 
-  useEffect(() => {
-    const tk = localStorage.getItem('accessToken');
-    if (!tk) return;
-    apiFetch<{ role: string; restaurant: { id: string; name?: string; slug?: string } }[]>('/restaurants', { token: tk })
-      .then((list) => {
-        const mine = list.find((m) => m.restaurant.id === restaurantId);
-        if (!mine || !isRole(mine.role)) { router.replace('/dashboard'); return; }
-        setRole(mine.role);
-        // The courier cannot read the restaurant record (403): take the name from the membership list instead.
-        if (mine.role === 'COURIER') {
-          setMeta({ name: mine.restaurant.name ?? '', slug: mine.restaurant.slug ?? '' });
-          return;
-        }
-        return apiFetch<{ name: string; slug: string }>(`/restaurants/${restaurantId}`, { token: tk })
-          .then(setMeta).catch((e) => { if ((e as { code?: string }).code === 'STAFF_DISABLED_BY_PLAN') setDisabled(true); });
-      }).catch(() => {});
-  }, [restaurantId, router]);
+type MembershipList = Membership[];
+
+async function getJson<T>(path: string, token: string): Promise<{ data: T | null; status: number; code?: string }> {
+  try {
+    const res = await fetch(`${API_URL}${path}`, {
+      headers: { authorization: `Bearer ${token}` },
+      cache: 'no-store',
+    });
+    if (!res.ok) {
+      const body = (await res.json().catch(() => null)) as { code?: string } | null;
+      return { data: null, status: res.status, code: body?.code };
+    }
+    const text = await res.text();
+    return { data: text ? (JSON.parse(text) as T) : null, status: res.status };
+  } catch {
+    return { data: null, status: 0 };
+  }
+}
+
+export default async function RestaurantLayout({
+  children,
+  params,
+}: {
+  children: React.ReactNode;
+  params: Promise<{ id: string }>;
+}) {
+  const { id: restaurantId } = await params;
+  const [cookieStore, headerStore, locale] = await Promise.all([cookies(), headers(), getServerLocale()]);
+  const t = (key: string) => translate(locale, key);
+  const pathname = headerStore.get('x-pathname') ?? '';
+
+  const token = cookieStore.get('accessToken')?.value;
+  // A session that only has the token in localStorage is moved into the cookie
+  // by the client and comes back as a normal server render.
+  if (!token) return <SessionBootstrap />;
+
+  const list = await getJson<MembershipList>('/restaurants', token);
+  if (!list.data) redirect(list.status === 401 ? '/login' : '/dashboard');
+
+  const mine = list.data.find((m) => m.restaurant.id === restaurantId);
+  if (!mine || !isRole(mine.role)) redirect('/dashboard');
+  const role = mine.role;
+
+  // The courier cannot read the restaurant record; the membership carries the name.
+  let name = mine.restaurant.name ?? '';
+  let slug = mine.restaurant.slug ?? '';
+  let disabled = false;
+  if (role !== 'COURIER') {
+    const rest = await getJson<{ name: string; slug: string }>(`/restaurants/${restaurantId}`, token);
+    if (rest.data) {
+      name = rest.data.name;
+      slug = rest.data.slug;
+    } else if (rest.code === 'STAFF_DISABLED_BY_PLAN') {
+      disabled = true;
+    }
+  }
 
   const section = sectionOf(pathname);
-  const allowed = role ? SECTIONS[role].includes(section) : false;
+  const allowed = SECTIONS[role].includes(section);
 
-  const active = section;
-
-  const ctx = useMemo(() => ({ search, setSearch: setSearchStable, setSearchEnabled }), [search, setSearchStable, setSearchEnabled]);
-
-  if (!ready) return null;
   return (
-    <OwnerShellCtx.Provider value={ctx}>
-      <OwnerShell restaurantId={restaurantId} restaurantName={meta?.name ?? ''} slug={meta?.slug ?? ''}
-        active={active} pathKey={pathname} role={role}
-        searchValue={searchOn ? search : undefined} onSearch={searchOn ? setSearchStable : undefined}>
-        {disabled ? (
-          <div className="staff-disabled" role="alert">
-            <h2>{t('disabled.title')}</h2>
-            <p>{t('disabled.body')}</p>
-          </div>
-        ) : role && !allowed ? (
-          <div className="staff-disabled" role="alert" data-testid="not-allowed">
-            <h2>{t('notAllowed.title')}</h2>
-            <p>{t('notAllowed.body')}</p>
-            <Link href={sectionHref(restaurantId, HOME[role])} className="btn btn-primary">{t('notAllowed.back')}</Link>
-          </div>
-        ) : allowed ? children : null}
-      </OwnerShell>
-    </OwnerShellCtx.Provider>
+    <OwnerShell
+      restaurantId={restaurantId}
+      restaurantName={name}
+      slug={slug}
+      active={section}
+      pathKey={pathname}
+      role={role}
+      memberships={list.data}
+    >
+      {disabled ? (
+        <div className="staff-disabled" role="alert">
+          <h2>{t('disabled.title')}</h2>
+          <p>{t('disabled.body')}</p>
+        </div>
+      ) : allowed ? (
+        children
+      ) : (
+        <NotAllowed role={role} restaurantId={restaurantId} />
+      )}
+    </OwnerShell>
   );
 }

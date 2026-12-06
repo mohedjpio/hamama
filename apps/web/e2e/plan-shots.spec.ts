@@ -54,7 +54,7 @@ test('plan upgrade visual pass', async ({ request }) => {
   const ctxFor = (vp: 'desktop' | 'mobile', tokens: { accessToken: string; refreshToken: string }, video = false) =>
     browser.newContext({ viewport: sizes[vp], isMobile: vp === 'mobile', hasTouch: vp === 'mobile',
       ...(video ? { recordVideo: { dir: `${OUT}/video-${vp}`, size: sizes[vp] } } : {}) }).then(async (ctx) => {
-      await ctx.addInitScript(([a, r]) => { try { localStorage.setItem('accessToken', a); localStorage.setItem('refreshToken', r); } catch { /* */ } }, [tokens.accessToken, tokens.refreshToken]);
+      await ctx.addInitScript(([a, r]) => { try { localStorage.setItem('accessToken', a); document.cookie = 'accessToken=' + a + '; path=/; samesite=lax'; localStorage.setItem('refreshToken', r); } catch { /* */ } }, [tokens.accessToken, tokens.refreshToken]);
       return ctx;
     });
   const url = `${WEB}/dashboard/restaurants/${rest.id}/billing`;

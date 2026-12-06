@@ -17,7 +17,7 @@ async function ctx(browser: import('@playwright/test').Browser, file: string): P
 
 async function signIn(page: Page, token: string, refreshToken: string, url: string) {
   await page.addInitScript(([a, r]) => {
-    localStorage.setItem('accessToken', a);
+    localStorage.setItem('accessToken', a); document.cookie = 'accessToken=' + a + '; path=/; samesite=lax';
     localStorage.setItem('refreshToken', r);
     localStorage.setItem('locale', 'ar');
   }, [token, refreshToken]);

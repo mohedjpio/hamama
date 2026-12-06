@@ -90,7 +90,7 @@ test.describe('menu journey (real browser + real API + real DB)', () => {
     await request.post(`${API}/auth/register`, { data: { email, password: 'password123', name: 'PW' } });
     const login = await request.post(`${API}/auth/login`, { data: { email, password: 'password123' } });
     const { accessToken } = await login.json();
-    await page.addInitScript((t) => localStorage.setItem('accessToken', t), accessToken);
+    await page.addInitScript((t) => { localStorage.setItem('accessToken', t); document.cookie = 'accessToken=' + t + '; path=/; samesite=lax'; }, accessToken);
     await page.goto('/admin');
     await expect(page.getByText('ليس مدير منصة')).toBeVisible();
   });

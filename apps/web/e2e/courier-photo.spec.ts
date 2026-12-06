@@ -19,7 +19,7 @@ test('the courier sets and removes their own photo, with type and size checks', 
   script('add-member.mjs', rest.id, courierEmail, 'COURIER');
   const c = await (await request.post(`${API}/auth/login`, { data: { email: courierEmail, password: 'password123' } })).json();
 
-  await page.addInitScript(([a, r]) => { localStorage.setItem('accessToken', a); localStorage.setItem('refreshToken', r); localStorage.setItem('locale', 'ar'); }, [c.accessToken, c.refreshToken]);
+  await page.addInitScript(([a, r]) => { localStorage.setItem('accessToken', a); document.cookie = 'accessToken=' + a + '; path=/; samesite=lax'; localStorage.setItem('refreshToken', r); localStorage.setItem('locale', 'ar'); }, [c.accessToken, c.refreshToken]);
   await page.goto(`/dashboard/restaurants/${rest.id}/courier`);
   await page.locator('button[role="tab"]').nth(2).click();
   const input = page.getByTestId('courier-photo-input');

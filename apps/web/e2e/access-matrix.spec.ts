@@ -239,7 +239,7 @@ test('who sees what: roles x data, executed', async ({ request, browser }) => {
   /* ---------- browser: what each actually sees ---------- */
   const seen = async (k: string, url: string, probe: string) => {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
-    await ctx.addInitScript(([a, r]) => { localStorage.setItem('accessToken', a); localStorage.setItem('refreshToken', r); }, [T[k], '']);
+    await ctx.addInitScript(([a, r]) => { localStorage.setItem('accessToken', a); document.cookie = 'accessToken=' + a + '; path=/; samesite=lax'; localStorage.setItem('refreshToken', r); }, [T[k], '']);
     const page = await ctx.newPage();
     await page.goto(url);
     await page.waitForTimeout(2500);

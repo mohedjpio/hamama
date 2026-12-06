@@ -70,7 +70,7 @@ test('stage 3 screens', async ({ request }) => {
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'ar-EG', timezoneId: 'Africa/Cairo' });
   await ctx.addInitScript(([a, r]) => {
-    try { localStorage.setItem('accessToken', a); localStorage.setItem('refreshToken', r); } catch { /* storage unavailable */ }
+    try { localStorage.setItem('accessToken', a); document.cookie = 'accessToken=' + a + '; path=/; samesite=lax'; localStorage.setItem('refreshToken', r); } catch { /* storage unavailable */ }
   }, [login.accessToken, login.refreshToken]);
   const page = await ctx.newPage();
   const errors: string[] = [];
