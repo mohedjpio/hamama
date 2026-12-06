@@ -27,6 +27,7 @@ import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { ApiExceptionFilter } from './common/filters/http-exception.filter';
 import { TenantInterceptor } from './common/interceptors/tenant.interceptor';
 import { LoggingInterceptor } from './common/interceptors/logging.interceptor';
+import { StripSecretFieldsInterceptor } from './common/interceptors/strip-secret-fields.interceptor';
 import { NotificationsModule } from './notifications/notifications.module';
 
 @Module({
@@ -59,6 +60,8 @@ import { NotificationsModule } from './notifications/notifications.module';
     { provide: APP_FILTER, useClass: ApiExceptionFilter },
     { provide: APP_INTERCEPTOR, useClass: LoggingInterceptor },
     { provide: APP_INTERCEPTOR, useClass: TenantInterceptor },
+    // Last in the chain, so it sees the body every handler produced.
+    { provide: APP_INTERCEPTOR, useClass: StripSecretFieldsInterceptor },
     {
       provide: APP_PIPE,
       useValue: new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
