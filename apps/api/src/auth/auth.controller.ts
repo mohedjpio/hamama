@@ -56,6 +56,7 @@ export class AuthController {
   }
 
   @Public()
+  @UseGuards(IpRateLimitGuard)
   @Post('logout')
   @HttpCode(204)
   async logout(@Body() dto: RefreshDto): Promise<void> {
