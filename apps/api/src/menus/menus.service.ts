@@ -82,7 +82,9 @@ export class MenusService {
     if (!menu) throw errors.menuNotFound();
 
     if (dto.themeId !== undefined && dto.themeId !== null) {
-      // R-6: single-column theme link, so the tenant match is enforced here.
+      // R-6: the composite FK now refuses a cross-tenant theme at the database,
+      // so this check is what turns that into a clear themeNotFound instead of a
+      // 500, and it keeps the read honest under RLS.
       const theme = await this.prisma.client.menuTheme.findUnique({ where: { id: dto.themeId } });
       if (!theme || theme.restaurantId !== restaurantId) throw errors.themeNotFound();
     }

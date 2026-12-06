@@ -382,10 +382,16 @@ model Menu {
   nameEn       String?
   nameFr       String?
   status       MenuStatus @default(DRAFT)
-  // NOTE: theme link is single-column; services must assert
-  // theme.restaurantId == menu.restaurantId before assigning (R-6).
+  // NOTE: the theme link is composite on purpose - (themeId, restaurantId) ->
+  // (id, restaurantId) - so a menu cannot point at another restaurant's theme
+  // even if a service forgets the check. MATCH SIMPLE (the default) skips the
+  // check while themeId is NULL, so a menu without a theme still writes.
+  // Services still assert the tenant match (R-6): the FK is the floor.
+  // Consequence: changing a menu's restaurantId would also require updating its
+  // theme relation, and the FK refuses it while themeId is set. restaurantId
+  // never changes today; this note is so nobody finds out the hard way.
   themeId      String?    @db.Uuid
-  theme        MenuTheme? @relation(fields: [themeId], references: [id])
+  theme        MenuTheme? @relation(fields: [themeId, restaurantId], references: [id, restaurantId], onDelete: NoAction, onUpdate: NoAction)
   publishedAt  DateTime?  @db.Timestamptz
   createdAt    DateTime   @default(now()) @db.Timestamptz
   updatedAt    DateTime   @updatedAt @db.Timestamptz
@@ -524,6 +530,9 @@ model MenuTheme {
 
   menus Menu[]
 
+  // The target of Menu's composite FK: one theme can only ever belong to one
+  // restaurant, so (id, restaurantId) is unique by construction.
+  @@unique([id, restaurantId])
   @@index([restaurantId])
 }
 
