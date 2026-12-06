@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useI18n } from '../I18n';
@@ -10,6 +10,7 @@ import { Role, SECTIONS, Section, sectionHref } from '../../lib/roles';
 import PrintRunner from './PrintRunner';
 import { BrandMark } from '../Brand';
 import Copyright from '../Copyright';
+import { OwnerShellCtx } from './ShellContext';
 
 /**
  * Dribbble-style owner shell: inline-start sidebar navigation + top header
@@ -47,28 +48,31 @@ const ICONS = {
   logout: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4m7 14 5-5-5-5m5 5H9',
 };
 
-interface Membership { role: string; restaurant: { id: string; name: string; slug: string } }
+export interface Membership { role: string; restaurant: { id: string; name: string; slug: string } }
 
 export default function OwnerShell({
   restaurantId, restaurantName, slug, active, children,
-  searchValue, onSearch, pathKey, role,
+  pathKey, role, memberships: initialMemberships, email: initialEmail,
 }: {
   restaurantId: string;
   restaurantName: string;
   slug: string;
   active: NavKey;
   children: React.ReactNode;
-  searchValue?: string;
-  onSearch?: (q: string) => void;
   pathKey?: string;
   role?: Role | null;
+  /** Fetched on the server so the header has them in the first paint. */
+  memberships?: Membership[];
+  email?: string;
 }) {
   const { t } = useI18n();
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [splash] = useState(() => shouldSplash());
+  // Session-only state, read after mount so the server render is deterministic.
+  const [splash, setSplash] = useState(false);
   // the shell is persistent: once the opening has played, later page changes must not wait on it
-  const [opening, setOpening] = useState(splash);
+  const [opening, setOpening] = useState(false);
+  useEffect(() => { const s = shouldSplash(); setSplash(s); setOpening(s); }, []);
   useEffect(() => {
     if (!splash) return;
     const id = setTimeout(() => setOpening(false), 3600);
@@ -76,19 +80,26 @@ export default function OwnerShell({
   }, [splash]);
   const firstPath = useRef(pathKey);
   useEffect(() => { if (pathKey !== firstPath.current) setOpening(false); }, [pathKey]);
-  const [collapsed, setCollapsed] = useState(() => {
-    try { return typeof window !== 'undefined' && localStorage.getItem('menusaas_sidebar_collapsed') === '1'; } catch { return false; }
-  });
+  const [collapsed, setCollapsed] = useState(false);
+  useEffect(() => { try { setCollapsed(localStorage.getItem('menusaas_sidebar_collapsed') === '1'); } catch { /* private mode */ } }, []);
   const toggleCollapsed = () => setCollapsed((c) => {
     try { localStorage.setItem('menusaas_sidebar_collapsed', c ? '0' : '1'); } catch { /* private mode */ }
     return !c;
   });
+  // Header search: the page below the shell opts in through the context and
+  // reads what the owner types here.
+  const [search, setSearch] = useState('');
+  const [searchOn, setSearchOn] = useState(false);
+  const setSearchEnabled = useCallback((on: boolean) => setSearchOn(on), []);
+  const setSearchStable = useCallback((q: string) => setSearch(q), []);
+  const ctx = useMemo(() => ({ search, setSearch: setSearchStable, setSearchEnabled }),
+    [search, setSearchStable, setSearchEnabled]);
   const [sq, setSq] = useState('');
   const sideInput = useRef<HTMLInputElement | null>(null);
   const [menuOpen, setMenuOpen] = useState<'none' | 'restaurants' | 'profile'>('none');
-  const [memberships, setMemberships] = useState<Membership[]>([]);
+  const [memberships, setMemberships] = useState<Membership[]>(initialMemberships ?? []);
   const [newOrders, setNewOrders] = useState(0);
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(initialEmail ?? '');
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const token = () => localStorage.getItem('accessToken')!;
@@ -232,10 +243,10 @@ export default function OwnerShell({
             <Icon d={ICONS.menu} />
           </button>
           {title && <span className="opagetitle">{title}</span>}
-          {onSearch ? (
+          {searchOn ? (
             <label className="osearch">
               <Icon d="M21 21l-4.35-4.35M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0z" />
-              <input value={searchValue ?? ''} onChange={(e) => onSearch(e.target.value)}
+              <input value={search} onChange={(e) => setSearchStable(e.target.value)}
                 placeholder={t('owner.search')} aria-label={t('owner.search')} />
             </label>
           ) : null}
@@ -284,7 +295,10 @@ export default function OwnerShell({
             </span>
           </span>
         </header>
-        <div className="ocontent" key={pathKey}>{children}</div>
+        {/* The page below the shell reads the header search through this context. */}
+        <OwnerShellCtx.Provider value={ctx}>
+          <div className="ocontent" key={pathKey}>{children}</div>
+        </OwnerShellCtx.Provider>
         {/* Any open dashboard page is the till's printer: it leases and prints due checks. */}
         {restaurantId && <PrintRunner />}
         <Copyright className="ofoot" />
