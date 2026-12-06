@@ -1,20 +1,34 @@
 import { test, expect } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
+import path from 'node:path';
 
 const API = 'http://localhost:3001/api/v1';
+const DB = { ...process.env, DATABASE_URL: 'postgresql://postgres:postgres@localhost:5433/menusaas' };
+const script = (f: string, ...a: string[]) => execFileSync(process.execPath, [path.resolve(__dirname, f), ...a], { env: DB }).toString();
 
 /**
  * Customer order tracking: the customer places an order and watches the
  * status steps move as the owner advances them; once the order is out for
  * delivery, the courier's call/WhatsApp links appear.
+ *
+ * A courier is an account of the restaurant, not a name typed on the order:
+ * the order is assigned to that account and the name and phone shown to the
+ * customer come from it. The seed creates the account and sets its phone, the
+ * way a real courier sets his own on his profile tab.
  */
 test.describe('order tracking (real browser + real API + real DB)', () => {
   const email = `pw-track-${Date.now()}@test.com`;
+  const courierEmail = `pw-track-c-${Date.now()}@test.com`;
+  const COURIER_PHONE = '01005556677';
   let slug = '';
   let restaurantId = '';
+  let courierUserId = '';
   let headers: Record<string, string> = {};
 
   test.beforeAll(async ({ request }) => {
-    await request.post(`${API}/auth/register`, { data: { email, password: 'password123', name: 'PW Track' } });
+    for (const e of [email, courierEmail]) {
+      await request.post(`${API}/auth/register`, { data: { email: e, password: 'password123', name: e === courierEmail ? 'كابتن سيد' : 'PW Track' } });
+    }
     const login = await (await request.post(`${API}/auth/login`, { data: { email, password: 'password123' } })).json();
     headers = { authorization: `Bearer ${login.accessToken}` };
     const rest = await (await request.post(`${API}/restaurants`, { headers, data: { name: `مطعم التتبع ${Date.now()}` } })).json();
@@ -27,6 +41,20 @@ test.describe('order tracking (real browser + real API + real DB)', () => {
     });
     const pub = await request.post(`${API}/restaurants/${restaurantId}/menus/${menu.id}/publish`, { headers });
     expect(pub.ok()).toBe(true);
+    // Staff seats are a paid plan, and the courier is a staff account.
+    script('upgrade-plan.mjs', restaurantId, 'pro');
+    script('add-member.mjs', restaurantId, courierEmail, 'COURIER');
+
+    const courierLogin = await (await request.post(`${API}/auth/login`, { data: { email: courierEmail, password: 'password123' } })).json();
+    const courierHeaders = { authorization: `Bearer ${courierLogin.accessToken}` };
+    // His number lives on his own profile, and he decides to share it.
+    const profile = await request.patch(`${API}/restaurants/${restaurantId}/courier/profile`, {
+      headers: courierHeaders, data: { phone: COURIER_PHONE, sharePhone: true },
+    });
+    expect(profile.ok()).toBe(true);
+    const list = await (await request.get(`${API}/restaurants/${restaurantId}/couriers`, { headers })).json();
+    courierUserId = (list.couriers ?? list)[0]?.userId;
+    expect(courierUserId).toBeTruthy();
   });
 
   test('customer watches the steps move and gets courier links when out for delivery', async ({ page, request }) => {
@@ -46,17 +74,16 @@ test.describe('order tracking (real browser + real API + real DB)', () => {
 
     // find the order and walk it to OUT_FOR_DELIVERY with a courier
     const orders = await (await request.get(`${API}/restaurants/${restaurantId}/orders`, { headers })).json();
-    console.log('ORDERS LIST', JSON.stringify(orders).slice(0, 300));
     const order = orders[0];
     for (const s of ['CONFIRMED', 'PREPARING', 'READY']) {
       const r = await request.patch(`${API}/restaurants/${restaurantId}/orders/${order.id}/status`, { headers, data: { status: s } });
-      if (!r.ok()) console.log('PATCH FAIL', s, r.status(), await r.text(), 'order:', JSON.stringify(order));
-      expect(r.ok()).toBe(true);
+      expect(r.ok(), `status ${s}`).toBe(true);
     }
-    const courier = await request.patch(`${API}/restaurants/${restaurantId}/orders/${order.id}/courier`, {
-      headers, data: { name: 'كابتن سيد', phone: '01005556677' },
+    // the order is handed to a courier account, not to a typed name
+    const courier = await request.patch(`${API}/restaurants/${restaurantId}/orders/${order.id}/courier-assignment`, {
+      headers, data: { courierUserId },
     });
-    expect(courier.ok()).toBe(true);
+    expect(courier.ok(), await courier.text()).toBe(true);
 
     // customer refreshes: preparing step current, no courier card yet
     await page.locator('button:has-text("تحديث الحالة")').click();
@@ -69,12 +96,12 @@ test.describe('order tracking (real browser + real API + real DB)', () => {
     await expect(page.locator('text=طلبك في الطريق إليك')).toBeVisible();
     await expect(page.locator('text=المندوب في الطريق · كابتن سيد')).toBeVisible();
     const call = page.locator('a:has-text("اتصل بالمندوب")');
-    await expect(call).toHaveAttribute('href', 'tel:01005556677');
+    await expect(call).toHaveAttribute('href', `tel:${COURIER_PHONE}`);
     const wa = page.locator('a:has-text("واتساب")');
-    await expect(wa).toHaveAttribute('href', 'https://wa.me/01005556677');
+    await expect(wa).toHaveAttribute('href', `https://wa.me/${COURIER_PHONE}`);
   });
 
-  test('owner sets the courier on the orders page and the status action exists', async ({ page }) => {
+  test('owner sees the assigned courier on the orders page and can deliver the order', async ({ page }) => {
     await page.goto('/login');
     await page.fill('input[type=email]', email);
     await page.fill('input[type=password]', 'password123');
@@ -82,13 +109,11 @@ test.describe('order tracking (real browser + real API + real DB)', () => {
     await page.waitForURL(/dashboard/, { timeout: 15000 });
     await page.goto(`/dashboard/restaurants/${restaurantId}/orders`);
 
-    // the out-for-delivery order card shows the courier editor with saved values
+    // the out-for-delivery card carries the courier picker, the account chosen,
+    // and the number that account chose to share
     const card = page.locator('article').first();
-    await expect(card.locator('input[dir="ltr"]')).toHaveValue('01005556677');
-    // edit the courier name and save
-    await card.locator('input[placeholder="اسم المندوب (اختياري)"]').fill('كابتن سيد محمود');
-    await card.locator('button:has-text("حفظ المندوب")').click();
-    await expect(page.locator('text=اتحفظ المندوب.')).toBeVisible();
+    await expect(card.getByLabel('حساب المندوب')).toHaveValue(courierUserId, { timeout: 15000 });
+    await expect(card.locator(`a[href="tel:${COURIER_PHONE}"]`)).toBeVisible();
     // the "تم التسليم" action is available for the out-for-delivery order
     await expect(card.locator('button:has-text("تم التسليم")')).toBeVisible();
   });
