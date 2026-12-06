@@ -4,6 +4,7 @@ import { createHash, randomBytes, randomInt } from 'crypto';
 import { AdminPrismaService } from '../prisma/admin-prisma.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { errors } from '../common/errors';
+import { RateLimitService } from '../common/rate-limit/rate-limit.service';
 import { PrintEvents } from './print-events';
 import { composeReceipt, composeTestPage } from './receipt';
 
@@ -11,6 +12,14 @@ export const ONLINE_WINDOW_MS = 60_000;
 export const CLAIM_TIMEOUT_MS = 60_000;
 export const MAX_ATTEMPTS = 6;
 const PAIRING_TTL_MS = 10 * 60_000;
+/** Pairing attempts are throttled on the shared store, over this window. */
+const PAIR_WINDOW_MS = 10 * 60_000;
+const PAIR_IP_LIMIT = 10; // per IP: a till behind one address pairs in a minute
+const PAIR_CODE_LIMIT = 10; // per attempted code
+const PAIR_RESTAURANT_LIMIT = 20; // per restaurant, once a code identifies one
+/** 8 chars from 32 is 2^40, and no 0/O/1/I: the code gets read off a screen. */
+const PAIR_CODE_LENGTH = 8;
+const PAIR_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 /** 30s, 1m, 2m, 4m, 8m, 10m: a real print error backs off; an offline printer is not an error. */
 export const backoffMs = (attempts: number) => Math.min(30_000 * 2 ** Math.max(0, attempts - 1), 10 * 60_000);
@@ -21,12 +30,12 @@ export interface AgentDevice { id: string; restaurantId: string }
 export class PrintingService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(PrintingService.name);
   private sweep?: NodeJS.Timeout;
-  private readonly pairFails = new Map<string, { n: number; until: number }>();
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly admin: AdminPrismaService,
     private readonly events: PrintEvents,
+    private readonly rateLimit: RateLimitService,
   ) {}
 
   onModuleInit() {
@@ -85,7 +94,7 @@ export class PrintingService implements OnModuleInit, OnModuleDestroy {
 
   async createPairing(restaurantId: string, userId: string) {
     for (let i = 0; i < 8; i++) {
-      const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
+      const code = Array.from({ length: PAIR_CODE_LENGTH }, () => PAIR_ALPHABET[randomInt(0, PAIR_ALPHABET.length)]).join('');
       const codeHash = sha(code);
       const clash = await this.admin.client.printPairing.findUnique({ where: { codeHash } });
       if (clash && !clash.usedAt && clash.expiresAt > new Date()) continue;
@@ -239,14 +248,24 @@ export class PrintingService implements OnModuleInit, OnModuleDestroy {
     await this.admin.client.printDevice.update({ where: { id: deviceId }, data: { lastSeenAt: new Date() } }).catch(() => undefined);
   }
 
-  async pair(code: string, name: string, ip: string) {
-    const f = this.pairFails.get(ip);
-    if (f && f.until > Date.now() && f.n >= 10) throw errors.tooMany();
+  /**
+   * A pairing code is a bearer credential for a till: whoever sends it first
+   * gets a device token for the restaurant and can read and claim its print
+   * jobs. The throttle therefore lives on RateLimitService, the same store the
+   * login limit uses - Redis when REDIS_URL is set, so the counter survives a
+   * restart and holds across instances, with the documented in-memory fallback
+   * when it is not. Keys: per IP, per attempted code, and per restaurant once a
+   * code identifies one. Every attempt counts, not only the failures, so the
+   * limits leave room for a venue pairing several tills from one address.
+   */
+  async pair(rawCode: string, name: string, ip: string) {
+    const code = rawCode.trim().toUpperCase();
+    if (!(await this.rateLimit.allow(`print-pair:ip:${ip}`, PAIR_IP_LIMIT, PAIR_WINDOW_MS))) throw errors.tooMany();
+    if (!(await this.rateLimit.allow(`print-pair:code:${sha(code)}`, PAIR_CODE_LIMIT, PAIR_WINDOW_MS))) throw errors.tooMany();
     const p = await this.admin.client.printPairing.findUnique({ where: { codeHash: sha(code) } });
-    if (!p || p.usedAt || p.expiresAt <= new Date()) {
-      const cur = f && f.until > Date.now() ? f : { n: 0, until: Date.now() + 10 * 60_000 };
-      this.pairFails.set(ip, { n: cur.n + 1, until: cur.until });
-      throw errors.printPairingInvalid();
+    if (!p || p.usedAt || p.expiresAt <= new Date()) throw errors.printPairingInvalid();
+    if (!(await this.rateLimit.allow(`print-pair:restaurant:${p.restaurantId}`, PAIR_RESTAURANT_LIMIT, PAIR_WINDOW_MS))) {
+      throw errors.tooMany();
     }
     // Single use: the update only wins once, so two agents with one code cannot both pair.
     const used = await this.admin.client.printPairing.updateMany({ where: { id: p.id, usedAt: null }, data: { usedAt: new Date() } });

@@ -10,7 +10,8 @@ import { PrintEvents } from './print-events';
 import { AgentDevice, PrintingService } from './printing.service';
 
 export class PairDto {
-  @IsString() @Matches(/^[0-9]{6}$/) code!: string;
+  // 8 chars, case-insensitive: the service upper-cases before hashing.
+  @IsString() @Matches(/^[A-Za-z0-9]{8}$/) code!: string;
   @IsOptional() @IsString() @MaxLength(60) name?: string;
 }
 export class ClaimDto {
