@@ -23,6 +23,9 @@ export const errors = {
     new ApiException(HttpStatus.UNAUTHORIZED, 'AUTH_REFRESH_REUSED', 'Refresh token reuse detected; session revoked'),
   tokenInvalid: (kind: string) =>
     new ApiException(HttpStatus.BAD_REQUEST, `${kind}_TOKEN_INVALID`, 'The token is invalid or has expired'),
+  /** A menu order is takeaway or delivery; a dine-in order comes from the table's QR token. */
+  orderTypeNotAllowed: () =>
+    new ApiException(HttpStatus.BAD_REQUEST, 'ORDER_TYPE_NOT_ALLOWED', 'This menu takes pickup and delivery orders only. A dine-in order is placed from the table QR.'),
   /** A logo must be a file this restaurant uploaded, or an absolute URL from the cloud driver. */
   logoNotOwned: () =>
     new ApiException(HttpStatus.BAD_REQUEST, 'LOGO_NOT_OWNED', 'That logo is not one of this restaurant\'s uploads. Upload it from this restaurant\'s settings.'),

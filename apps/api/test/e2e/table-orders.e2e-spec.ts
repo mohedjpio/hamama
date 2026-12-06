@@ -50,6 +50,27 @@ describe('Table orders (e2e)', () => {
     expect(res.body.code).toBe('TABLE_NOT_FOUND');
   });
 
+  it('the public menu takes pickup and delivery only: a DINE_IN post is refused, and the table token still makes one', async () => {
+    const { rest, product, order } = await setup();
+    const menuOrder = (type: string) => t.http.post(`/api/v1/public/menus/${rest.slug}/orders`).send({
+      items: [{ productId: product.id, quantity: 1 }],
+      type, customerName: 'أحمد', customerPhone: '01012345678',
+    });
+
+    const refused = await menuOrder('DINE_IN');
+    expect(refused.status).toBe(400);
+    expect(refused.body.code).toBe('ORDER_TYPE_NOT_ALLOWED');
+    expect(await t.prisma.order.count({ where: { restaurantId: rest.id } })).toBe(0);
+
+    // the same route still takes the two types it does own
+    expect((await menuOrder('PICKUP')).status).toBe(201);
+
+    // and a table's own token still creates a DINE_IN order
+    expect((await order('منى')).status).toBe(201);
+    const atTable = await t.prisma.order.findFirst({ where: { restaurantId: rest.id, customerName: 'منى' } });
+    expect(atTable?.type).toBe('DINE_IN');
+  });
+
   it('holds the order while no shift is open: it is written, but the cashier sees nothing', async () => {
     const { owner, rest, order } = await setup();
     const res = await order('أحمد');

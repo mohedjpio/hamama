@@ -338,6 +338,9 @@ export class PublicOrdersService {
   }
 
   async create(slug: string, dto: CreateOrderDto, ip: string) {
+    // Takeaway or delivery only. A DINE_IN order has to come from a table's QR
+    // token, where the table and its session are known; this route has neither.
+    if (dto.type !== 'DELIVERY' && dto.type !== 'PICKUP') throw errors.orderTypeNotAllowed();
     const restaurant = await this.onlineRestaurant(slug);
     // Tracking and payment retry stay available around the clock; only new
     // orders respect the owner's opening hours.
