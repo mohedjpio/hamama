@@ -165,9 +165,25 @@ describe('Media uploads, storage quota, logo & themes (e2e, real PostgreSQL)', (
       .set('Authorization', b.auth).send({ logoUrl: '/uploads/not-a-real-file.png' }).expect(400);
     expect(madeUp.body.code).toBe('LOGO_NOT_OWNED');
 
-    // the cloud driver hands back absolute URLs: those still pass
-    await t.http.patch(`/api/v1/restaurants/${b.rest.id}/settings`)
-      .set('Authorization', b.auth).send({ logoUrl: 'https://res.cloudinary.com/demo/image/upload/logo.png' }).expect(200);
+    // an absolute URL is not a free pass: another tenant's file and an outside
+    // host are both refused, because a logo must be a file this restaurant owns
+    const otherTenant = await t.http.patch(`/api/v1/restaurants/${b.rest.id}/settings`)
+      .set('Authorization', b.auth).send({ logoUrl: upA.body.url }).expect(400);
+    expect(otherTenant.body.code).toBe('LOGO_NOT_OWNED');
+
+    const outside = await t.http.patch(`/api/v1/restaurants/${b.rest.id}/settings`)
+      .set('Authorization', b.auth).send({ logoUrl: 'https://example.com/tracker.png' }).expect(400);
+    expect(outside.body.code).toBe('LOGO_NOT_OWNED');
+
+    // the cloud driver hands back absolute URLs; one of this restaurant's own
+    // assets passes whatever its absolute form is
+    const cloudUrl = 'https://res.cloudinary.com/demo/image/upload/menusaas/own-logo.png';
+    await t.prisma.mediaAsset.create({
+      data: { restaurantId: b.rest.id, kind: 'logo', url: cloudUrl, bytes: 1024, mimeType: 'image/png' },
+    });
+    const ownAbsolute = await t.http.patch(`/api/v1/restaurants/${b.rest.id}/settings`)
+      .set('Authorization', b.auth).send({ logoUrl: cloudUrl }).expect(200);
+    expect(ownAbsolute.body.logoUrl).toBe(cloudUrl);
   });
 
   it('deleting an uploaded asset unreferences it and busts the public menu cache', async () => {

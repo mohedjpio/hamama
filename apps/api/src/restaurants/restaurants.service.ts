@@ -85,10 +85,12 @@ export class RestaurantsService {
       include: { settings: true },
     });
     if (!restaurant) throw errors.restaurantNotFound();
-    // A logo has to be a file this restaurant owns. A bare path is how another
-    // tenant's upload would otherwise reach this restaurant's menu and slips; the
-    // cloud driver's absolute URLs are kept as they come.
-    if (dto.logoUrl !== undefined && dto.logoUrl !== null && !/^https?:\/\//i.test(dto.logoUrl)) {
+    // A logo has to be a file this restaurant owns, in whatever form the driver
+    // returned it: a local /uploads path or an absolute Cloudinary URL. The
+    // ownership check is the same either way, because an absolute URL used to be
+    // accepted on trust - which let one tenant point its menu at another
+    // tenant's file, or at any outside host.
+    if (dto.logoUrl !== undefined && dto.logoUrl !== null && dto.logoUrl !== '') {
       const own = await this.prisma.client.mediaAsset.findFirst({
         where: { restaurantId, url: dto.logoUrl },
         select: { id: true },
