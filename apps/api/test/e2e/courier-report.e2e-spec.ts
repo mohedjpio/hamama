@@ -11,11 +11,18 @@ describe('Courier report (e2e)', () => {
   beforeEach(async () => { await cleanAll(t); });
 
   const bearer = (u: { accessToken: string }) => `Bearer ${u.accessToken}`;
-  // The report windows on one local day, so the fixtures are anchored inside that
-  // day instead of to load time: at 00:30, "300 minutes ago" is yesterday and the
-  // report rightly leaves it out. Midday of the current local day keeps every
-  // offset used here inside the same window.
-  const base = new Date(new Date().setHours(12, 0, 0, 0)).getTime();
+  // The report windows one day in the restaurant's own timezone (UTC+2 unless a
+  // test says otherwise), not the machine's, and this suite runs with
+  // TZ=Pacific/Kiritimati: noon there is midnight of the restaurant's day, so a
+  // fixture anchored to the machine's clock wrote every delivery into the day
+  // before. Anchor to midday of the restaurant's local day instead, and ask the
+  // report for that same date, so the numbers do not depend on the machine's
+  // timezone or on the hour the suite happens to run.
+  const RESTAURANT_OFFSET_MIN = 120;
+  const localNow = new Date(Date.now() + RESTAURANT_OFFSET_MIN * 60000);
+  const localDay = new Date(Date.UTC(localNow.getUTCFullYear(), localNow.getUTCMonth(), localNow.getUTCDate() - 1, 12));
+  const DAY = localDay.toISOString().slice(0, 10);
+  const base = localDay.getTime() - RESTAURANT_OFFSET_MIN * 60000;
   const ago = (min: number) => new Date(base - min * 60000);
 
   async function setup() {
@@ -74,7 +81,7 @@ describe('Courier report (e2e)', () => {
       { status: 'READY', min: 50 }, { status: 'OUT_FOR_DELIVERY', min: 45 }, { status: 'COMPLETED', min: 20 },
     ], { total: 50, collectedMethod: 'CARD', collectedByUserId: c2.userId, collectedAt: ago(20), courierAssignedAt: ago(50) });
 
-    const res = await t.http.get(`/api/v1/restaurants/${rest.id}/couriers/summary`)
+    const res = await t.http.get(`/api/v1/restaurants/${rest.id}/couriers/summary?date=${DAY}`)
       .set('Authorization', bearer(owner)).expect(200);
     const body = res.body;
     expect(body.delayLimitMinutes).toBe(45);
@@ -108,7 +115,7 @@ describe('Courier report (e2e)', () => {
     expect(second.delayed).toBe(0);
 
     // the drill-down lists his own orders with their durations
-    const drill = await t.http.get(`/api/v1/restaurants/${rest.id}/couriers/${c1.userId}/orders`)
+    const drill = await t.http.get(`/api/v1/restaurants/${rest.id}/couriers/${c1.userId}/orders?date=${DAY}`)
       .set('Authorization', bearer(owner)).expect(200);
     expect(drill.body.orders.length).toBe(4);
     const delayed = drill.body.orders.find((o: { orderNumber: number }) => o.orderNumber === 2);
@@ -127,13 +134,48 @@ describe('Courier report (e2e)', () => {
         courierUserId: c1.userId, courierAssignedAt: ago(30), collectedMethod: 'CASH', collectedAt: ago(10),
       } as never,
     });
-    const res = await t.http.get(`/api/v1/restaurants/${rest.id}/couriers/summary`)
+    const res = await t.http.get(`/api/v1/restaurants/${rest.id}/couriers/summary?date=${DAY}`)
       .set('Authorization', bearer(owner)).expect(200);
     const row = res.body.couriers.find((c: { userId: string }) => c.userId === c1.userId);
     expect(row.orders[0].readyToDeliveredMin).toBeNull();
     expect(row.orders[0].delayed).toBeNull();
     expect(row.timings.readyToDelivered).toEqual({ average: null, slowest: null });
     expect(row.delivered).toBe(1);
+  });
+
+  it('windows the day in the restaurant timezone, not the server clock', async () => {
+    const { owner, rest, c1 } = await setup();
+    // Two deliveries sit just inside the edges of the restaurant's local day and
+    // two just outside it; only the inside pair belongs to the report. A report
+    // that windowed on UTC, or on the machine's clock, would pick the wrong pair.
+    const nowLocal = new Date(Date.now() + RESTAURANT_OFFSET_MIN * 60000);
+    const noon = Date.UTC(nowLocal.getUTCFullYear(), nowLocal.getUTCMonth(), nowLocal.getUTCDate(), 12) - RESTAURANT_OFFSET_MIN * 60000;
+    const start = noon - 12 * 60 * 60000;
+    const end = noon + 12 * 60 * 60000;
+    const at = (ms: number) => new Date(ms);
+    const trail = async (n: number, assigned: Date, completed: Date) => {
+      const order = await t.prisma.order.create({
+        data: {
+          restaurantId: rest.id, orderNumber: n, type: 'DELIVERY', status: 'COMPLETED', customerName: 'Mona',
+          customerPhone: '01099887766', customerAddress: `${n} Nasr St`, subtotal: 100, total: 100, currency: 'EGP',
+          courierUserId: c1.userId, courierAssignedAt: assigned,
+        } as never,
+      });
+      await t.prisma.orderStatusLog.create({ data: { orderId: order.id, status: 'COMPLETED' as never, at: completed } });
+    };
+    await trail(1, at(start + 5 * 60000), at(start + 20 * 60000)); // the day's first minutes
+    await trail(2, at(end - 20 * 60000), at(end - 5 * 60000)); // the day's last minutes
+    await trail(3, at(start - 5 * 60000), at(start - 1 * 60000)); // the day before
+    await trail(4, at(end + 5 * 60000), at(end + 10 * 60000)); // the day after
+
+    // no date: the page asks for "today", which is today in the restaurant's zone
+    const res = await t.http.get(`/api/v1/restaurants/${rest.id}/couriers/summary`)
+      .set('Authorization', bearer(owner)).expect(200);
+    expect(res.body.date).toBe(nowLocal.toISOString().slice(0, 10));
+    const mine = res.body.couriers.find((c: { userId: string }) => c.userId === c1.userId);
+    // newest first
+    expect(mine.orders.map((o: { orderNumber: number }) => o.orderNumber)).toEqual([2, 1]);
+    expect(mine.delivered).toBe(2);
   });
 
   it('is manager and up only, and the delay limit follows the restaurant setting', async () => {
@@ -151,7 +193,7 @@ describe('Courier report (e2e)', () => {
       { status: 'READY', min: 40 }, { status: 'OUT_FOR_DELIVERY', min: 38 }, { status: 'COMPLETED', min: 20 },
     ], { total: 10, collectedMethod: 'CASH', collectedAt: ago(20), courierAssignedAt: ago(40) });
     await t.prisma.restaurant.update({ where: { id: rest.id }, data: { courierDelayMinutes: 10 } });
-    const tight = await t.http.get(`/api/v1/restaurants/${rest.id}/couriers/summary`).set('Authorization', bearer(owner)).expect(200);
+    const tight = await t.http.get(`/api/v1/restaurants/${rest.id}/couriers/summary?date=${DAY}`).set('Authorization', bearer(owner)).expect(200);
     expect(tight.body.delayLimitMinutes).toBe(10);
     expect(tight.body.couriers.find((c: { userId: string }) => c.userId === c1.userId).delayed).toBe(1);
 
