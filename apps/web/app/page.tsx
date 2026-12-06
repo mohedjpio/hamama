@@ -4,6 +4,7 @@ import Nav from '../components/Nav';
 import DirectoryLogo from '../components/DirectoryLogo';
 import Footer from '../components/Footer';
 import { API_URL, mediaUrl } from '../lib/api';
+import { serializeJsonLd } from '../lib/json-ld';
 import { dirOf } from '../lib/i18n/core';
 import { translate } from '../lib/i18n';
 import { getServerLocale } from '../lib/i18n/server';
@@ -233,7 +234,7 @@ export default async function HomePage({
         )}
 
       </main>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }} />
       <Footer />
     </>
   );

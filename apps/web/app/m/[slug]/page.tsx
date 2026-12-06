@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 import { headers } from 'next/headers';
 import { API_URL, mediaUrl } from '../../../lib/api';
+import { serializeJsonLd } from '../../../lib/json-ld';
 import { asHex, getTemplate } from '../../../lib/templates';
 import { MenuRenderer, PublicMenuData } from '../../../components/menu-templates/MenuRenderer';
 import type { TableCtx } from '../../../components/menu-templates/ordering';
@@ -170,7 +171,7 @@ export default async function PublicMenuPage({
     <>
       <MenuRenderer data={data} tpl={tpl} colors={colors} lang={lang} preview={isPreview} strings={strings} table={table} />
       {!isPreview && (
-        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }} />
       )}
     </>
   );
