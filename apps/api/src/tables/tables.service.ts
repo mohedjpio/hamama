@@ -137,6 +137,56 @@ export class TablesService {
     };
   }
 
+  /**
+   * Staff clears a table: the party has left, so its session closes. Money first:
+   * a table that still owes anything is refused with the amount, because clearing
+   * it would hide cash the shift is answerable for. Clearing a free table is a
+   * no-op - there is no session to close - and nothing here touches an order,
+   * a collection or the table itself.
+   */
+  async clear(restaurantId: string, tableId: string, userId: string) {
+    const table = await this.prisma.client.diningTable.findFirst({
+      where: { id: tableId, restaurantId },
+      select: { id: true, name: true },
+    });
+    if (!table) throw errors.tableNotFound();
+
+    const session = await this.prisma.client.tableSession.findFirst({
+      where: { tableId, restaurantId, closedAt: null },
+      orderBy: { openedAt: 'desc' },
+      select: { id: true, openedAt: true },
+    });
+    if (!session) return { cleared: false, tableId, tableName: table.name, reason: 'FREE' as const };
+
+    const owing = await this.prisma.client.order.findMany({
+      where: { restaurantId, sessionId: session.id, status: { not: 'CANCELLED' }, NOT: owesNothingWhere },
+      select: { total: true },
+    });
+    if (owing.length > 0) {
+      const amount = owing.reduce((n, o) => n + Number(o.total), 0);
+      const restaurant = await this.prisma.client.restaurant.findUniqueOrThrow({
+        where: { id: restaurantId },
+        select: { currency: true },
+      });
+      throw errors.tableOwesMoney(String(Math.round(amount * 100) / 100), restaurant.currency);
+    }
+
+    const closedAt = new Date();
+    await this.prisma.client.tableSession.update({
+      where: { id: session.id },
+      data: { closedAt, closeReason: 'CLEARED', closedByUserId: userId },
+    });
+    const by = await this.prisma.client.user.findUnique({ where: { id: userId }, select: { id: true, name: true } });
+    return {
+      cleared: true,
+      tableId,
+      tableName: table.name,
+      sessionId: session.id,
+      closedAt,
+      clearedBy: by ? { userId: by.id, name: by.name } : null,
+    };
+  }
+
   async create(restaurantId: string, dto: CreateTableDto) {
     // New tables go to the end of the owner's order.
     const count = await this.prisma.client.diningTable.count({ where: { restaurantId } });

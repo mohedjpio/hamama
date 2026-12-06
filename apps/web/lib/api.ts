@@ -13,6 +13,8 @@ export interface ApiError {
   statusCode: number;
   code: string;
   message: string;
+  /** Structured extras the screen needs, e.g. the amount a table still owes. */
+  details?: unknown;
 }
 
 export async function apiFetch<T>(
@@ -32,6 +34,7 @@ export async function apiFetch<T>(
     throw Object.assign(new Error(body?.message ?? 'Request failed'), {
       code: body?.code ?? 'HTTP_ERROR',
       status: res.status,
+      details: body?.details,
     });
   }
   if (res.status === 204) return undefined as T;

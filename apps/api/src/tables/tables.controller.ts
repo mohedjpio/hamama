@@ -31,6 +31,16 @@ export class TablesController {
     return this.tables.board(m.restaurantId);
   }
 
+  /**
+   * Clear a table: close the party's open session once nothing is owed on it.
+   * Cashier and up, because it is the cashier working the floor who does it.
+   */
+  @Post(':tableId/clear')
+  @RestaurantRoles(RestaurantRole.CASHIER)
+  clear(@CurrentMembership() m: MembershipInfo, @Param('tableId', ParseUUIDPipe) tableId: string) {
+    return this.tables.clear(m.restaurantId, tableId, m.userId);
+  }
+
   @Post()
   @RestaurantRoles(RestaurantRole.OWNER)
   create(@CurrentMembership() m: MembershipInfo, @Body() dto: CreateTableDto) {

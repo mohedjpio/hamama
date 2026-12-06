@@ -84,6 +84,9 @@ export const errors = {
   /** Two tables on the same floor cannot share a label; the QR sheet would be ambiguous. */
   tableNameTaken: () =>
     new ApiException(HttpStatus.CONFLICT, 'TABLE_NAME_TAKEN', 'Another table already has that name'),
+  /** A table cannot be cleared while its party still owes money: that cash is the shift's. */
+  tableOwesMoney: (amount: string, currency: string) =>
+    new ApiException(HttpStatus.CONFLICT, 'TABLE_OWES_MONEY', `This table still owes ${amount} ${currency}. Collect it, then clear the table.`, { amount, currency }),
   printDeviceNotFound: () =>
     new ApiException(HttpStatus.NOT_FOUND, 'PRINT_DEVICE_NOT_FOUND', 'Print device not found'),
   printJobNotFound: () =>

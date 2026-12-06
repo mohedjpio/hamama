@@ -28,6 +28,7 @@ model User {
   createdOrders   Order[]            @relation("OrderCreatedBy")
   shifts          Shift[]            @relation("ShiftCashier")
   shiftsClosed    Shift[]            @relation("ShiftClosedBy")
+  clearedTableSessions TableSession[] @relation("TableSessionClearedBy")
   locale          String             @default("ar") // UI + transactional email language: ar, en, fr
   emailVerifiedAt DateTime?          @db.Timestamptz
   createdAt       DateTime           @default(now()) @db.Timestamptz
@@ -346,10 +347,13 @@ model TableSession {
   closedAt     DateTime? @db.Timestamptz
   /// Why a session was closed by something other than its last collection.
   closeReason  String?
+  /// Set when staff cleared the table: who did it, so the shift log can say.
+  closedByUserId String? @db.Uuid
 
   restaurant Restaurant  @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
   table      DiningTable @relation(fields: [tableId], references: [id], onDelete: Cascade)
   shift      Shift       @relation(fields: [shiftId], references: [id], onDelete: Cascade)
+  closedBy   User?       @relation("TableSessionClearedBy", fields: [closedByUserId], references: [id], onDelete: SetNull)
   orders     Order[]
 
   // One OPEN session per table (partial unique index on tableId WHERE closedAt IS

@@ -24,6 +24,8 @@ export default function TablesBoard({ restaurantId }: { restaurantId: string }) 
   const token = () => localStorage.getItem('accessToken')!;
   const [data, setData] = useState<{ shiftOpen: boolean; currency: string; tables: BoardTable[] } | null>(null);
   const [failed, setFailed] = useState(false);
+  const [clearing, setClearing] = useState('');
+  const [notice, setNotice] = useState<{ tableId: string; text: string; ok: boolean } | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -42,6 +44,34 @@ export default function TablesBoard({ restaurantId }: { restaurantId: string }) 
     document.addEventListener('visibilitychange', onVisible);
     return () => { clearInterval(id); document.removeEventListener('visibilitychange', onVisible); };
   }, [load]);
+
+  /**
+   * The party has left: close the table's open session. The server refuses while
+   * anything on it is still owed, and says how much, so the cashier collects first
+   * instead of quietly wiping the debt off the floor.
+   */
+  async function clearTable(table: BoardTable) {
+    setClearing(table.id);
+    setNotice(null);
+    try {
+      const res = await apiFetch<{ cleared: boolean }>(`/restaurants/${restaurantId}/tables/${table.id}/clear`,
+        { method: 'POST', token: token() });
+      setNotice({ tableId: table.id, text: res.cleared ? t('tablesBoard.cleared') : t('tablesBoard.alreadyFree'), ok: true });
+      await load();
+    } catch (e) {
+      const err = e as { code?: string; details?: { amount?: string; currency?: string } };
+      const amount = err.details?.amount
+        ? formatPrice(String(err.details.amount), String(err.details.currency ?? data?.currency ?? 'EGP'), locale)
+        : '';
+      setNotice({
+        tableId: table.id,
+        text: err.code === 'TABLE_OWES_MONEY' ? t('tablesBoard.owesMoney').replace('{amount}', amount) : t(`errors.${err.code ?? 'GENERIC'}`),
+        ok: false,
+      });
+    } finally {
+      setClearing('');
+    }
+  }
 
   if (!data) {
     return <p className="muted small" style={{ marginTop: '1rem' }}>{failed ? t('tablesBoard.failed') : t('tablesBoard.loading')}</p>;
@@ -112,6 +142,17 @@ export default function TablesBoard({ restaurantId }: { restaurantId: string }) 
                     <p style={{ margin: '0.2rem 0 0', fontSize: '0.85rem', fontWeight: 800, display: 'flex', justifyContent: 'space-between', color: '#c0392b' }}>
                       <span>{t('tablesBoard.owed')}</span>
                       <span>{formatPrice(table.owedTotal, data.currency, locale)}</span>
+                    </p>
+                  )}
+                  <button type="button" className="btn btn-ghost" data-testid={`clear-${table.name}`}
+                    style={{ marginTop: '0.5rem', padding: '0.3rem 0.8rem' }}
+                    disabled={clearing === table.id} onClick={() => void clearTable(table)}>
+                    {clearing === table.id ? t('tablesBoard.clearing') : t('tablesBoard.clear')}
+                  </button>
+                  {notice?.tableId === table.id && (
+                    <p role={notice.ok ? 'status' : 'alert'} data-testid={`clear-note-${table.name}`}
+                      style={{ margin: '0.35rem 0 0', fontSize: '0.82rem', fontWeight: 700, color: notice.ok ? '#15803d' : '#c0392b' }}>
+                      {notice.text}
                     </p>
                   )}
                 </>

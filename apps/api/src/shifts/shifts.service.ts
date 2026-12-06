@@ -605,6 +605,17 @@ export class ShiftsService {
     if (!manager && shift.status === 'CLOSED') throw errors.shiftNotFound();
     const money = await this.money(restaurantId, shift);
     const reports = await this.reports(restaurantId, shift.id, role);
+    // Tables the floor cleared during this shift, with who cleared them: the log
+    // answers "who emptied table 4 and when" without reading the order trail.
+    const cleared = await this.prisma.client.tableSession.findMany({
+      where: {
+        restaurantId,
+        closeReason: 'CLEARED',
+        closedAt: { gte: shift.openedAt, ...(shift.closedAt ? { lte: shift.closedAt } : {}) },
+      },
+      orderBy: { closedAt: 'asc' },
+      select: { closedAt: true, table: { select: { id: true, name: true } }, closedBy: { select: { id: true, name: true } } },
+    });
     const { channels, ...rest } = money;
     return {
       ...this.view(shift),
@@ -612,6 +623,12 @@ export class ShiftsService {
       // money carries the per-type rows but never the channel section.
       money: { ...rest, cashDifference: this.cashDiff(shift, money), ...(manager ? { channels } : {}) },
       reports,
+      clearedTables: cleared.map((c) => ({
+        tableId: c.table.id,
+        tableName: c.table.name,
+        at: c.closedAt,
+        byName: c.closedBy?.name ?? null,
+      })),
     };
   }
 

@@ -346,6 +346,8 @@ export default {
     nothing: 'No open orders', seats: '{n} seats', held: 'held',
     openTotal: 'Open total',
     paid: 'paid', owing: 'Owes money', owed: 'Still owed',
+    clear: 'Clear table', clearing: 'Clearing…', cleared: 'Table cleared', alreadyFree: 'The table is free already',
+    owesMoney: 'This table still owes {amount}. Collect it, then clear the table.', clearedTitle: 'Tables cleared',
   },
   orders: {
     channels: 'By channel (delivery · table · counter)',

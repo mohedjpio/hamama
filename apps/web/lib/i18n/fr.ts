@@ -346,6 +346,8 @@ export default {
     nothing: 'Aucune commande ouverte', seats: '{n} places', held: 'en attente',
     openTotal: 'Total ouvert',
     paid: 'payé', owing: 'Doit payer', owed: 'Reste à payer',
+    clear: 'Libérer la table', clearing: 'Libération…', cleared: 'Table libérée', alreadyFree: 'La table est déjà libre',
+    owesMoney: "Cette table doit encore {amount}. Encaisser d'abord, puis libérer la table.", clearedTitle: 'Tables libérées',
   },
   orders: {
     channels: 'Par canal (livraison · table · comptoir)',

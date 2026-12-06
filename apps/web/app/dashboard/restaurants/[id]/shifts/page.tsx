@@ -21,6 +21,7 @@ interface Shift {
   id: string; userId: string; deviceId: string; cashierName: string | null; cashierEmail: string | null;
   status: 'OPEN' | 'CLOSED'; openedAt: string; closedAt: string | null; day?: string; timezoneOffsetMinutes?: number | null;
   openingCash: number; countedCash: number | null; closeNote: string | null; money?: Money; reports?: Report[];
+  clearedTables?: { tableId: string; tableName: string; at: string; byName: string | null }[];
 }
 
 const PRINT_CSS = `
@@ -215,6 +216,18 @@ export default function ShiftsPage() {
                     <p className="small" style={{ margin: '0.2rem 0 0', color: '#a02116', fontWeight: 700 }}>{t('shift.undelivered')}: {sel.money.undelivered}</p>
                   )}
                 </div>
+              </div>
+            )}
+
+            {!!sel.clearedTables?.length && (
+              <div data-testid="shift-cleared-tables" style={{ marginTop: '0.8rem', borderTop: '1px solid var(--border)', paddingTop: '0.6rem' }}>
+                <p style={{ margin: 0, fontWeight: 800, fontSize: '0.9rem' }}>{t('tablesBoard.clearedTitle')}</p>
+                {sel.clearedTables.map((c) => (
+                  <div key={`${c.tableId}-${c.at}`} style={{ display: 'flex', justifyContent: 'space-between', gap: '0.6rem', fontSize: '0.86rem', padding: '0.15rem 0' }}>
+                    <span>{c.tableName}{c.byName ? ` · ${c.byName}` : ''}</span>
+                    <span className="muted small">{when(c.at)}</span>
+                  </div>
+                ))}
               </div>
             )}
 
