@@ -203,9 +203,14 @@ export class SubscriptionsService {
    * end within grace -> PAST_DUE.
    */
   async sweep(now = new Date()): Promise<{ expired: number; suspended: number; pastDue: number }> {
+    // Cross-tenant by nature: there is no restaurant in the request, so there is
+    // no tenant context to scope these updates to, and the RLS client matches
+    // zero rows. This is the job AdminPrismaService's docstring names: a system
+    // sweep that must see every tenant. Scoping it to one restaurant would
+    // silently stop every trial and paid period from ever expiring.
     const graceCutoff = new Date(now.getTime() - GRACE_DAYS * 24 * 3600 * 1000);
 
-    const expired = await this.prisma.client.subscription.updateMany({
+    const expired = await this.adminDb.client.subscription.updateMany({
       where: {
         OR: [
           { status: 'TRIAL', trialEndsAt: { lt: now } },
@@ -215,11 +220,11 @@ export class SubscriptionsService {
       },
       data: { status: 'EXPIRED' },
     });
-    const pastDue = await this.prisma.client.subscription.updateMany({
+    const pastDue = await this.adminDb.client.subscription.updateMany({
       where: { status: 'ACTIVE', currentPeriodEnd: { lt: now } },
       data: { status: 'PAST_DUE' },
     });
-    const suspended = await this.prisma.client.subscription.updateMany({
+    const suspended = await this.adminDb.client.subscription.updateMany({
       where: { status: 'PAST_DUE', currentPeriodEnd: { lt: graceCutoff } },
       data: { status: 'SUSPENDED' },
     });
