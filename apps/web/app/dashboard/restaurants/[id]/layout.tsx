@@ -7,6 +7,7 @@ import { getServerLocale } from '../../../../lib/i18n/server';
 import { API_URL } from '../../../../lib/api';
 import OwnerShell, { Membership } from '../../../../components/owner/OwnerShell';
 import NotAllowed from '../../../../components/owner/NotAllowed';
+import SessionBootstrap from '../../../../components/owner/SessionBootstrap';
 
 /**
  * One persistent owner shell for every page of a restaurant (builder,
@@ -54,7 +55,9 @@ export default async function RestaurantLayout({
   const pathname = headerStore.get('x-pathname') ?? '';
 
   const token = cookieStore.get('accessToken')?.value;
-  if (!token) redirect('/login');
+  // A session that only has the token in localStorage is moved into the cookie
+  // by the client and comes back as a normal server render.
+  if (!token) return <SessionBootstrap />;
 
   const list = await getJson<MembershipList>('/restaurants', token);
   if (!list.data) redirect(list.status === 401 ? '/login' : '/dashboard');

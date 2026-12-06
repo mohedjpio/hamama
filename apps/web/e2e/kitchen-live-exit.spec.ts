@@ -30,7 +30,7 @@ test('kitchen ticket leaves the screen live when the order goes out for delivery
   })).json();
   const setStatus = (status: string) => request.patch(`${API}/restaurants/${rest.id}/orders/${placed.id}/status`, { headers: H, data: { status } });
 
-  await page.addInitScript(([a, r]) => { localStorage.setItem('accessToken', a); localStorage.setItem('refreshToken', r); }, [kit.accessToken, kit.refreshToken]);
+  await page.addInitScript(([a, r]) => { localStorage.setItem('accessToken', a); document.cookie = 'accessToken=' + a + '; path=/; samesite=lax'; localStorage.setItem('refreshToken', r); }, [kit.accessToken, kit.refreshToken]);
   await page.goto(`/dashboard/restaurants/${rest.id}/kitchen`);
   await expect(page.getByText('مباشر')).toBeVisible({ timeout: 10000 });
 

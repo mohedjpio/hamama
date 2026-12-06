@@ -32,7 +32,7 @@ test('a manager mutes and unmutes one side of the chat', async ({ page, request 
   }
   await request.patch(`${API}/restaurants/${rest.id}/orders/${placed.id}/courier-assignment`, { headers: H, data: { courierUserId: courier[0].userId } });
 
-  await page.addInitScript(([a, r]) => { localStorage.setItem('accessToken', a); localStorage.setItem('refreshToken', r); }, [owner.accessToken, owner.refreshToken]);
+  await page.addInitScript(([a, r]) => { localStorage.setItem('accessToken', a); document.cookie = 'accessToken=' + a + '; path=/; samesite=lax'; localStorage.setItem('refreshToken', r); }, [owner.accessToken, owner.refreshToken]);
   await page.goto(`/dashboard/restaurants/${rest.id}/orders`);
   await expect(page.locator(`text=#${placed.orderNumber}`).first()).toBeVisible({ timeout: 20000 });
 

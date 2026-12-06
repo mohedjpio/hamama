@@ -33,7 +33,7 @@ test('visual pass', async ({ request }) => {
   for (const [vp, size] of Object.entries(sizes)) {
     const ctx = await browser.newContext({ viewport: size, isMobile: vp === 'mobile', hasTouch: vp === 'mobile',
       ...(process.env.VIDEO ? { recordVideo: { dir: `${OUT}/video-${vp}`, size } } : {}) });
-    await ctx.addInitScript(([a, r]) => { try { localStorage.setItem('accessToken', a); localStorage.setItem('refreshToken', r); } catch { /* storage unavailable */ } }, [login.accessToken, login.refreshToken]);
+    await ctx.addInitScript(([a, r]) => { try { localStorage.setItem('accessToken', a); document.cookie = 'accessToken=' + a + '; path=/; samesite=lax'; localStorage.setItem('refreshToken', r); } catch { /* storage unavailable */ } }, [login.accessToken, login.refreshToken]);
     const page = await ctx.newPage();
     const pages: [string, string][] = [['landing', '/'], ['login', '/login'], ['menu', `/m/${rest.slug}`], ['dashboard', `/dashboard/restaurants/${rest.id}/overview`]];
     for (const [name, path] of pages) {
