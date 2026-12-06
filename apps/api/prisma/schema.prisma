@@ -147,6 +147,11 @@ model Restaurant {
   timezoneSource      String?  @db.VarChar(10)
   /// An order counts as delayed when READY -> delivered takes longer than this.
   courierDelayMinutes Int      @default(45)
+  /// What the restaurant cooks ("مشويات", "كافيه"), shown as a chip in the public
+  /// directory and used as a filter. Null until an owner sets one.
+  cuisine             String?
+  /// The neighbourhood it serves ("سموحة", "المعادي"), same job as cuisine.
+  area                String?
   /// One password for the whole restaurant, set by the manager or the owner.
   /// It gates editing an order and cancelling one; taking the money and marking
   /// an order delivered never need it.

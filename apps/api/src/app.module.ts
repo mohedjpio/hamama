@@ -11,6 +11,7 @@ import { HealthModule } from './health/health.module';
 import { CacheModule } from './cache/cache.module';
 import { MenusModule } from './menus/menus.module';
 import { PublicMenuModule } from './public-menu/public-menu.module';
+import { DirectoryModule } from './directory/directory.module';
 import { MediaModule } from './media/media.module';
 import { QrModule } from './qr/qr.module';
 import { BillingModule } from './billing/billing.module';
@@ -40,6 +41,7 @@ import { NotificationsModule } from './notifications/notifications.module';
     CacheModule,
     MenusModule,
     PublicMenuModule,
+    DirectoryModule,
     MediaModule,
     QrModule,
     BillingModule,
