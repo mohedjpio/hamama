@@ -19,6 +19,7 @@ interface Product { id: string; name: string; nameEn?: string | null; nameFr?: s
 interface Restaurant {
   id: string; name: string; nameEn?: string | null; nameFr?: string | null;
   description?: string | null; descriptionEn?: string | null; descriptionFr?: string | null;
+  cuisine?: string | null; area?: string | null;
   slug: string; currency?: string; timezoneOffsetMinutes?: number; timezoneSource?: 'pin' | 'manual' | null;
   latitude?: string | number | null; longitude?: string | number | null; courierDelayMinutes?: number; settings: { logoUrl: string | null; prepMinutes: number | null; openingHours?: Record<string, [string, string][]> | null } | null;
 }
@@ -53,7 +54,7 @@ export default function MenuBuilderPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [optionsFor, setOptionsFor] = useState<string | null>(null);
   const [newMenu, setNewMenu] = useState('');
-  const [info, setInfo] = useState({ name: '', nameEn: '', nameFr: '', description: '', descriptionEn: '', descriptionFr: '', timezoneOffsetMinutes: 120, courierDelayMinutes: 45 });
+  const [info, setInfo] = useState({ name: '', nameEn: '', nameFr: '', description: '', descriptionEn: '', descriptionFr: '', cuisine: '', area: '', timezoneOffsetMinutes: 120, courierDelayMinutes: 45 });
   // The pin and where the offset came from: 'pin' when the owner accepted the
   // map's suggestion, 'manual' when he set it by hand.
   const [pin, setPin] = useState<{ lat: number | null; lng: number | null }>({ lat: null, lng: null });
@@ -83,6 +84,7 @@ export default function MenuBuilderPage() {
     setInfo({
       name: r.name ?? '', nameEn: r.nameEn ?? '', nameFr: r.nameFr ?? '',
       description: r.description ?? '', descriptionEn: r.descriptionEn ?? '', descriptionFr: r.descriptionFr ?? '',
+      cuisine: r.cuisine ?? '', area: r.area ?? '',
       timezoneOffsetMinutes: r.timezoneOffsetMinutes ?? 120,
       courierDelayMinutes: r.courierDelayMinutes ?? 45,
     });
@@ -329,6 +331,8 @@ export default function MenuBuilderPage() {
           description: info.description || undefined,
           descriptionEn: info.descriptionEn || undefined,
           descriptionFr: info.descriptionFr || undefined,
+          cuisine: info.cuisine.trim(),
+          area: info.area.trim(),
           timezoneOffsetMinutes: info.timezoneOffsetMinutes,
           courierDelayMinutes: Number(info.courierDelayMinutes) || undefined,
         }),
@@ -418,6 +422,11 @@ export default function MenuBuilderPage() {
               placeholder={`${t('builder.description')} · EN`} dir="ltr" />
             <input value={info.descriptionFr} onChange={(e) => setInfo({ ...info, descriptionFr: e.target.value })}
               placeholder={`${t('builder.description')} · FR`} dir="ltr" />
+            {/* The two fields the public directory prints on the card. */}
+            <input value={info.cuisine} onChange={(e) => setInfo({ ...info, cuisine: e.target.value })}
+              placeholder={t('builder.cuisine')} maxLength={60} data-testid="restaurant-cuisine" aria-label={t('builder.cuisine')} />
+            <input value={info.area} onChange={(e) => setInfo({ ...info, area: e.target.value })}
+              placeholder={t('builder.area')} maxLength={60} data-testid="restaurant-area" aria-label={t('builder.area')} />
             <div style={{ display: 'grid', gap: '0.5rem', gridColumn: '1 / -1' }} data-testid="location-settings">
               <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
                 <label className="small muted" htmlFor="tz-offset">{t('builder.timezone')}</label>

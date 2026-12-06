@@ -4,7 +4,6 @@ export default {
     login: 'Log in', startFree: 'Start free', brand: 'Hamama', tagline: 'Bring the menu, Hamama delivers it', language: 'Language', menu: 'Menu',
   },
   directory: {
-    about: 'Discover Hamama',
     kicker: 'The directory',
     title: 'Every Hamama restaurant in one place',
     lead: 'Search a restaurant by name or by the dish you crave, and see its logo, menu and area before you go.',
@@ -258,6 +257,7 @@ export default {
     infoSaved: 'Info saved.', menuName: 'Menu name',
     menuNameTranslations: 'Translate current menu name', menuNamesSaved: 'Translation saved.',
     description: 'Description', translations: 'Translations',
+    cuisine: 'Cuisine (e.g. grills, pizza)', area: 'Area (e.g. Smouha)',
     emptyProducts: 'No products in this category yet. Add the first one with the form below.',
     options: 'Sizes & extras', variants: 'Sizes', noVariants: 'No sizes - base price only.',
     variantName: 'Size name', addVariant: 'Add size', modifierGroups: 'Extra groups',

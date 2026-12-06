@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import Nav from '../components/Nav';
+import DirectoryLogo from '../components/DirectoryLogo';
 import Footer from '../components/Footer';
 import { API_URL, mediaUrl } from '../lib/api';
 import { dirOf } from '../lib/i18n/core';
@@ -108,7 +109,12 @@ export default async function HomePage({
   const items = data?.items ?? [];
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
   const searching = Boolean(q || area || cuisine);
-  const suggestions = locale === 'ar' ? ['كبسة', 'شاورما', 'بيتزا', 'قهوة'] : ['kabsa', 'shawarma', 'pizza', 'coffee'];
+  // The chips carry the dish a guest would type. Menus are Arabic, so the query
+  // stays Arabic in every locale; only the label follows the page language.
+  const suggestions = (locale === 'ar'
+    ? [['كبسة', 'كبسة'], ['شاورما', 'شاورما'], ['بيتزا', 'بيتزا'], ['قهوة', 'قهوة']]
+    : [['Kabsa', 'كبسة'], ['Shawarma', 'شاورما'], ['Pizza', 'بيتزا'], ['Coffee', 'قهوة']]
+  ).map(([label, q]) => ({ label, q }));
 
   // Absolute URLs for the structured data: a crawler has no base to resolve against.
   const h = await headers();
@@ -187,7 +193,7 @@ export default async function HomePage({
             <p className="dir-try">
               {t('directory.tryLabel')}{' '}
               {suggestions.map((s) => (
-                <a key={s} href={href({ q: s })} className="dir-chip">{s}</a>
+                <a key={s.q} href={href({ q: s.q })} className="dir-chip">{s.label}</a>
               ))}
             </p>
           </div>
@@ -197,20 +203,8 @@ export default async function HomePage({
               <li key={item.id} className="dir-card" style={{ ['--i' as string]: String(Math.min(i, 11)) }}>
                 <a href={item.menuPath} className="dir-card-link">
                   <span className="dir-logo">
-                    {item.logoUrl ? (
-                      // Below-the-fold logos wait; the first row does not.
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={mediaUrl(item.logoUrl) ?? ''}
-                        alt={item.name}
-                        loading={i < 3 ? 'eager' : 'lazy'}
-                        decoding="async"
-                        width={72}
-                        height={72}
-                      />
-                    ) : (
-                      <span className="dir-logo-fallback" aria-hidden="true">{item.name.trim().charAt(0)}</span>
-                    )}
+                    {/* Below-the-fold logos wait; the first row does not. */}
+                    <DirectoryLogo src={mediaUrl(item.logoUrl)} name={item.name} eager={i < 3} />
                   </span>
                   <span className="dir-card-body">
                     <strong className="dir-name">{item.name}</strong>
@@ -238,14 +232,6 @@ export default async function HomePage({
           </nav>
         )}
 
-        <section className="dir-foot">
-          <span>{t('directory.kicker')}</span>
-          <a href="/welcome">{t('directory.about')}</a>
-          <a href="/features">{t('nav.features')}</a>
-          <a href="/pricing">{t('nav.pricing')}</a>
-          <a href="/faq">{t('nav.faq')}</a>
-          <a href="/contact">{t('nav.contact')}</a>
-        </section>
       </main>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       <Footer />

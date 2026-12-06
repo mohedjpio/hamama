@@ -4,7 +4,6 @@ export default {
     login: 'دخول', startFree: 'ابدأ مجانًا', brand: 'Hamama', tagline: 'هات المنيو حمامه نوصله', language: 'اللغة', menu: 'القايمة',
   },
   directory: {
-    about: 'اكتشف حمامة',
     kicker: 'دليل المطاعم',
     title: 'كل مطاعم حمامة في مكان واحد',
     lead: 'ابحث باسم المطعم أو بصنف بتحبه، وشوف اللوجو والمنيو والمنطقة قبل ما تروح.',
@@ -258,6 +257,7 @@ export default {
     infoSaved: 'اتحفظت البيانات.', menuName: 'اسم المنيو',
     menuNameTranslations: 'ترجمة اسم المنيو الحالي', menuNamesSaved: 'اتحفظت الترجمة.',
     description: 'الوصف', translations: 'الترجمات',
+    cuisine: 'النوع (زي: مشويات، بيتزا)', area: 'المنطقة (زي: سموحة)',
     emptyProducts: 'مفيش منتجات في القسم ده بعد. أضف أول منتج من الفورم تحت.',
     options: 'الأحجام والإضافات', variants: 'الأحجام', noVariants: 'مفيش أحجام — السعر الأساسي بس.',
     variantName: 'اسم الحجم', addVariant: 'أضف حجم', modifierGroups: 'مجموعات الإضافات',

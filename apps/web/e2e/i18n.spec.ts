@@ -69,4 +69,26 @@ test.describe('i18n (real browser + real API)', () => {
     await page.goto(`/m/${rest.slug}?lang=en`);
     await expect(page.getByRole('heading', { name: 'Drinks' })).toBeVisible();
   });
+
+  test('the public directory speaks all three languages: title, direction and empty state', async ({ browser }) => {
+    const cases = [
+      { locale: 'ar', dir: 'rtl', title: 'كل مطاعم حمامة في مكان واحد', empty: 'مفيش حاجة بالاسم ده' },
+      { locale: 'en', dir: 'ltr', title: 'Every Hamama restaurant in one place', empty: 'Nothing matches that' },
+      { locale: 'fr', dir: 'ltr', title: 'Tous les restaurants Hamama au même endroit', empty: 'Aucun résultat' },
+    ];
+    for (const c of cases) {
+      const ctx = await browser.newContext();
+      await ctx.addCookies([{ name: 'menusaas_locale', value: c.locale, url: 'http://localhost:3100' }]);
+      const page = await ctx.newPage();
+      await page.goto('/');
+      await expect(page.locator('html')).toHaveAttribute('dir', c.dir);
+      await expect(page.locator('html')).toHaveAttribute('lang', c.locale);
+      await expect(page.locator('h1')).toHaveText(c.title);
+      // A query nothing can match must land on the localized empty state, not
+      // on an Arabic leftover.
+      await page.goto('/?q=zzzz-no-such-dish');
+      await expect(page.locator('.dir-empty h2')).toHaveText(c.empty);
+      await ctx.close();
+    }
+  });
 });

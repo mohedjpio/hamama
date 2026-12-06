@@ -4,7 +4,6 @@ export default {
     login: 'Connexion', startFree: 'Commencer', brand: 'Hamama', tagline: 'Apportez le menu, Hamama le livre', language: 'Langue', menu: 'Menu',
   },
   directory: {
-    about: 'Découvrir Hamama',
     kicker: "L'annuaire",
     title: 'Tous les restaurants Hamama au même endroit',
     lead: 'Cherchez un restaurant par son nom ou par le plat qui vous tente, et voyez son logo, son menu et son quartier.',
@@ -258,6 +257,7 @@ export default {
     infoSaved: 'Infos enregistrées.', menuName: 'Nom du menu',
     menuNameTranslations: 'Traduire le nom du menu actuel', menuNamesSaved: 'Traduction enregistrée.',
     description: 'Description', translations: 'Traductions',
+    cuisine: 'Cuisine (ex. grillades, pizza)', area: 'Quartier (ex. Smouha)',
     emptyProducts: 'Aucun produit dans cette catégorie. Ajoutez le premier avec le formulaire ci-dessous.',
     options: 'Tailles et extras', variants: 'Tailles', noVariants: 'Pas de tailles - prix de base seul.',
     variantName: 'Nom de la taille', addVariant: 'Ajouter une taille', modifierGroups: "Groupes d'extras",
