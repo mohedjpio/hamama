@@ -55,7 +55,18 @@ test.describe('public menu header', () => {
     await page.waitForSelector('.menu-hero');
     const bar = page.locator('.menu-topbar');
     await expect(bar).not.toHaveClass(/visible/);
-    await page.mouse.wheel(0, 900);
+    // Playwright's wheel is fire-and-forget: it does not confirm the event was
+    // delivered or that the page moved. Re-issue it until the hero has actually
+    // scrolled out of view - the condition the bar reacts to (MenuRenderer: a
+    // 1px sentinel above the hero, IntersectionObserver) - so the assertion
+    // below tests the bar and not whether a single wheel event landed.
+    await expect.poll(async () => {
+      await page.mouse.wheel(0, 900);
+      return page.evaluate(() => {
+        const hero = document.querySelector('.menu-hero');
+        return hero ? Math.round(hero.getBoundingClientRect().top) : 0;
+      });
+    }, { timeout: 5000, message: 'the page never scrolled the hero out of view' }).toBeLessThan(0);
     await expect(bar).toHaveClass(/visible/);
     await expect(bar).toContainText('مطعم هيدر');
     // add to cart, then the badge counts it
