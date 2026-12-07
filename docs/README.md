@@ -18,6 +18,7 @@ the project.
 | `RESTORE_DRILL.md` | How the restore was drilled, with the numbers. | Current, a dated record. |
 | `KEYS.md` | Which keys and secrets exist and where they come from. No values. | Current. |
 | `TESTING_STRATEGY.md` | The test pyramid and which suite proves what. | Current. |
+| `CI.md` | What a CI run needs: commands, database, memory, expected suite counts, and what neither suite covers. | Current. |
 | `PERFORMANCE.md` | Performance budgets and the measurements behind them. | Current; the JSON files here are the raw runs. |
 | `BUGS_AND_RISKS.md` | Known open risks, honestly listed. | Current. |
 | `CHANGELOG.md` | What changed in each batch. | Current, append only. |
