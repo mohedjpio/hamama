@@ -55,6 +55,19 @@ interface PlatformAdminRow {
   role: { id: string; name: string; permissions: string[] } | null;
 }
 interface RoleRow { id: string; name: string; permissions: string[]; admins: number; }
+interface AdminMe { userId: string; email: string; role: { id: string; name: string } | null; permissions: string[]; knownPermissions: string[]; }
+interface LogEntry {
+  id: string;
+  source: 'admin' | 'system';
+  adminId: string | null;
+  adminEmail: string | null;
+  action: string;
+  targetId: string | null;
+  metadata: { before?: Record<string, unknown>; after?: Record<string, unknown>; reason?: string | null } | null;
+  count: number;
+  createdAt: string;
+  updatedAt: string;
+}
 interface PlanRow { id: string; code: string; name: string; monthlyPrice: string; }
 interface AnalyticsData {
   days: number;
@@ -98,6 +111,10 @@ export default function AdminPage() {
   const [totp, setTotp] = useState<{ secret: string; uri: string } | null>(null);
   const [totpCodeInput, setTotpCodeInput] = useState('');
   const [planPick, setPlanPick] = useState<Record<string, string>>({});
+  const [me, setMe] = useState<AdminMe | null>(null);
+  const [log, setLog] = useState<LogEntry[]>([]);
+  const [logRestaurant, setLogRestaurant] = useState('');
+  const [rolePerms, setRolePerms] = useState<Record<string, string[]>>({});
 
   const token = () => localStorage.getItem('accessToken')!;
 
@@ -117,6 +134,7 @@ export default function AdminPage() {
       ]);
       setOverview(o); setRestaurants(r); setUsers(u); setAudit(a); setCoupons(c);
       setAnalytics(an); setAdmins(ad); setRoles(ro); setPlans(pl); setPlatform(ps);
+      setRolePerms((prev) => Object.fromEntries(ro.map((x) => [x.id, prev[x.id] ?? x.permissions])));
       const me = u.find((x) => ad.some((y) => y.email === x.email) && x.email);
       const stored = localStorage.getItem('userEmail');
       if (stored) setMyUserId(ad.find((y) => y.email === stored)?.userId ?? '');
@@ -129,10 +147,40 @@ export default function AdminPage() {
     }
   }, [router, t]);
 
+  // The console's own permissions come from the same PlatformPermission rows the
+  // API's guard checks, so a tab cannot appear for an admin the endpoint would
+  // refuse. /admin/me is fetched on its own: the batch below is all-or-nothing,
+  // and one 403 in it must not take the permission answer down with it.
   useEffect(() => {
     if (!localStorage.getItem('accessToken')) { router.push('/login'); return; }
     void load();
+    void (async () => {
+      try {
+        const who = await apiFetch<AdminMe>('/admin/me', { token: token() });
+        setMe(who);
+      } catch { /* not an admin: the batch below reports it */ }
+    })();
   }, [load, router]);
+
+  const canViewLog = !!me?.permissions.includes('restaurants.log.view');
+  const canManageRoles = !!me?.permissions.includes('admins.manage');
+
+  const loadLog = useCallback(async (restaurantId: string) => {
+    if (!me?.permissions.includes('restaurants.log.view')) return;
+    try {
+      const rows = await apiFetch<LogEntry[]>(`/admin/restaurant-log${restaurantId ? `?restaurantId=${restaurantId}` : ''}`, { token: token() });
+      setLog(rows);
+    } catch { setLog([]); }
+  }, [me]);
+
+  useEffect(() => { if (canViewLog) void loadLog(logRestaurant); }, [canViewLog, logRestaurant, loadLog]);
+
+  async function saveRole(roleId: string) {
+    await apiFetch(`/admin/roles/${roleId}/permissions`, { method: 'PATCH', token: token(), body: JSON.stringify({ permissions: rolePerms[roleId] ?? [] }) });
+    const who = await apiFetch<AdminMe>('/admin/me', { token: token() });
+    setMe(who);
+    void load(query);
+  }
 
   async function suspend(id: string) {
     await apiFetch(`/admin/restaurants/${id}/suspend`, { method: 'POST', token: token(), body: JSON.stringify({}) });
@@ -241,6 +289,7 @@ export default function AdminPage() {
     { href: '#analytics', label: t('admin.analytics') },
     { href: '#admins', label: t('admin.admins') },
     { href: '#audit', label: t('admin.auditLog') },
+    ...(canViewLog ? [{ href: '#restaurant-log', label: t('admin.restaurantLog') }] : []),
   ];
 
   return (
@@ -439,6 +488,33 @@ export default function AdminPage() {
               ))}
             </tbody>
           </table></div>
+          {canManageRoles && me && (
+            <div style={{ marginTop: '1.2rem' }}>
+              <h3 style={{ margin: '0 0 0.5rem', fontSize: '1rem' }}>{t('admin.roles')}</h3>
+              {roles.map((r) => (
+                <div key={r.id} style={{ borderTop: '1px solid var(--border)', padding: '0.5rem 0' }}>
+                  <strong>{r.name}</strong> <span className="muted small">({r.admins})</span>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem', margin: '0.4rem 0' }}>
+                    {me.knownPermissions.map((action) => (
+                      <label key={action} style={{ display: 'flex', gap: '0.3rem', alignItems: 'center', fontSize: '0.85rem' }}>
+                        <input type="checkbox" data-perm={`${r.name}:${action}`}
+                          checked={(rolePerms[r.id] ?? []).includes(action)}
+                          onChange={(e) => setRolePerms((prev) => ({
+                            ...prev,
+                            [r.id]: e.target.checked
+                              ? [...(prev[r.id] ?? []), action]
+                              : (prev[r.id] ?? []).filter((a) => a !== action),
+                          }))} />
+                        {action}
+                      </label>
+                    ))}
+                  </div>
+                  <button onClick={() => void saveRole(r.id)} className="btn btn-ghost" style={{ padding: '0.3rem 0.8rem', fontSize: '0.85rem' }}>{t('admin.saveRoles')}</button>
+                </div>
+              ))}
+            </div>
+          )}
+
           <h3 style={{ margin: '1.2rem 0 0.5rem', fontSize: '1rem' }}>{t('admin.myTwoFactor')}</h3>
           {admins.find((a) => a.userId === myUserId)?.totpEnabled ? (
             <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'center' }}>
@@ -459,6 +535,38 @@ export default function AdminPage() {
             <button onClick={() => void totpSetup()} className="btn btn-ghost" style={{ padding: '0.4rem 1rem' }}>{t('admin.totpStartSetup')}</button>
           )}
         </section>
+
+        {canViewLog && (
+          <section id="restaurant-log" className="card" data-testid="restaurant-log">
+            <h2 style={{ marginBottom: '1rem' }}>{t('admin.restaurantLog')}</h2>
+            <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'center', marginBottom: '0.8rem', flexWrap: 'wrap' }}>
+              <select aria-label={t('admin.restaurantLog')} value={logRestaurant} onChange={(e) => setLogRestaurant(e.target.value)} style={{ padding: '0.4rem' }}>
+                <option value="">{t('admin.logAll')}</option>
+                {restaurants.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+              </select>
+              <span className="muted small">{t('admin.logViewHint')}</span>
+            </div>
+            <ul style={{ listStyle: 'none', display: 'grid', gap: '0.5rem', fontSize: '0.92rem' }}>
+              {log.map((e) => (
+                <li key={e.id} data-source={e.source} style={{ borderBottom: '1px solid var(--border)', paddingBottom: '0.45rem' }}>
+                  <span className="muted small">{new Date(e.createdAt).toLocaleString(intlLocale(locale))}</span>{' '}
+                  <span className="muted small">[{e.source === 'system' ? t('admin.logSourceSystem') : t('admin.logSourceTeam')}]</span>{' '}
+                  <strong>{e.action}</strong>
+                  {e.adminEmail ? <> {t('admin.logBy')} {e.adminEmail}</> : null}
+                  {e.count > 1 ? <span className="muted small"> ×{e.count}</span> : null}
+                  {e.metadata?.before && e.metadata?.after ? (
+                    <div className="muted small" style={{ fontFamily: 'monospace', direction: 'ltr', textAlign: 'start' }}>
+                      {t('admin.logBefore')}: {String((e.metadata.before as Record<string, unknown>).status ?? '-')}
+                      {' -> '}
+                      {t('admin.logAfter')}: {String((e.metadata.after as Record<string, unknown>).status ?? '-')}
+                    </div>
+                  ) : null}
+                </li>
+              ))}
+              {log.length === 0 && <li className="muted small">{t('admin.logEmpty')}</li>}
+            </ul>
+          </section>
+        )}
 
         <section id="audit" className="card">
           <h2 style={{ marginBottom: '1rem' }}>{t('admin.auditLog')}</h2>
