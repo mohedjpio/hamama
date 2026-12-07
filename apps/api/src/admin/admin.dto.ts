@@ -1,8 +1,8 @@
 import { Allow, ArrayMaxSize, IsArray, IsEmail, IsIn, IsInt, IsISO8601, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
 
-export const ADMIN_PERMISSIONS = [
-  'admins.manage', 'audit.read', 'coupons.manage', 'plans.manage', 'restaurants.read', 'restaurants.suspend', 'users.read',
-] as const;
+import { ADMIN_PERMISSIONS } from './permissions';
+
+export { ADMIN_PERMISSIONS };
 
 export class SuspendDto {
   @IsOptional() @IsString() @MaxLength(500)

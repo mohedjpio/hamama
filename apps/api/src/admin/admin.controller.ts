@@ -77,6 +77,32 @@ export class AdminController {
     return this.admin.auditLog(Math.min(take, 200));
   }
 
+  // ---------- Restaurant log ----------
+
+  /** The caller's own role and permissions: the console's source of truth for
+   *  which tabs to show, the same rows the API's guard checks. */
+  @Get('me')
+  me(@Req() req: AdminRequest) {
+    return this.admin.me(req.platformAdmin.userId);
+  }
+
+  /**
+   * The per-restaurant timeline: platform actions and system events, newest
+   * first. Reading a single restaurant through this endpoint is itself a read
+   * of that restaurant, so it is recorded (coalesced to one row per minute).
+   */
+  @Get('restaurant-log')
+  @AdminPermission('restaurants.log.view')
+  async restaurantLog(
+    @Req() req: AdminRequest,
+    @Query('restaurantId') restaurantId?: string,
+    @Query('take', new DefaultValuePipe(100), ParseIntPipe) take = 100,
+  ) {
+    // Recorded first, so the read that just happened is in the list it returns.
+    if (restaurantId) await this.admin.recordView(req.platformAdmin.userId, restaurantId);
+    return this.admin.restaurantLog({ restaurantId, take });
+  }
+
   // ---------- Platform admins & roles ----------
 
   @Get('admins')
@@ -107,6 +133,13 @@ export class AdminController {
   @AdminPermission('admins.manage')
   createRole(@Req() req: AdminRequest, @Body() body: CreateRoleDto) {
     return this.admin.createRole(req.platformAdmin.userId, body.name, body.permissions ?? []);
+  }
+
+  /** Replace a role's permissions - how restaurants.log.view reaches a role. */
+  @Patch('roles/:id/permissions')
+  @AdminPermission('admins.manage')
+  setRolePermissions(@Req() req: AdminRequest, @Param('id', ParseUUIDPipe) id: string, @Body() body: { permissions?: string[] }) {
+    return this.admin.setRolePermissions(req.platformAdmin.userId, id, body?.permissions ?? []);
   }
 
   // ---------- Admin 2FA (self-service for the signed-in admin) ----------

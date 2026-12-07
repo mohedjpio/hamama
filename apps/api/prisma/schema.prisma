@@ -729,14 +729,25 @@ model PlatformPermission {
 
 model AdminAuditLog {
   id         String   @id @default(uuid()) @db.Uuid
-  adminId    String   @db.Uuid
+  /// Who raised the entry: "admin" for a platform-console action, "system" for
+  /// an event that happened inside a tenant (failed payment, lifecycle change).
+  source     String   @default("admin")
+  /// The platform admin's user id when source = "admin"; null for system events.
+  adminId    String?  @db.Uuid
   action     String
   targetType String
   targetId   String?
   metadata   Json?
+  /// Set on coalesced read rows: one row per admin + restaurant + minute. The
+  /// upsert on this key is what keeps the table small; null on every other row.
+  dedupeKey  String?  @unique
+  /// How many times the coalesced row was hit inside its minute.
+  count      Int      @default(1)
   createdAt  DateTime @default(now()) @db.Timestamptz
+  updatedAt  DateTime @updatedAt @db.Timestamptz
 
   @@index([adminId, createdAt])
+  @@index([targetType, targetId, createdAt])
 }
 
 // ---------------- Analytics ----------------

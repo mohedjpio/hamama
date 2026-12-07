@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 import { AdminPrismaService } from '../prisma/admin-prisma.service';
+import { writeSystemEvent } from '../admin/restaurant-log';
 import { PrismaService } from '../prisma/prisma.service';
 import { errors } from '../common/errors';
 import { PaymobService } from './paymob.service';
@@ -260,6 +261,19 @@ export class BillingService {
         where: { provider_eventKey: { provider: 'paymob', eventKey } },
         data: { processedAt: new Date() },
       }),
+      // A failed subscription payment is exactly the kind of thing the owner
+      // would otherwise discover as a suspension, so it goes in the restaurant
+      // timeline in the same transaction as the status change it caused.
+      ...(success ? [] : [this.adminDb.adminAuditLog.create({
+        data: {
+          source: 'system',
+          adminId: null,
+          action: 'subscriptions.payment_failed',
+          targetType: 'restaurant',
+          targetId: invoice.restaurantId,
+          metadata: { invoiceId: invoice.id, amount: String(invoice.amount), interval } as Prisma.InputJsonValue,
+        },
+      })]),
     ]);
 
     if (success && invoice.couponId) await this.recountCoupon(invoice.couponId, invoice.restaurantId, invoice.id);
@@ -349,6 +363,15 @@ export class BillingService {
             status: success ? 'PAID' : 'FAILED',
           },
         });
+        if (!success) {
+          // The customer sees "payment failed"; the restaurant's timeline gets
+          // the same fact, in the transaction that recorded it.
+          await writeSystemEvent(tx, 'orders.payment_failed', order.restaurantId, {
+            orderId: order.id,
+            amount: String(order.total),
+            currency: order.currency,
+          });
+        }
         await tx.paymentWebhookEvent.update({
           where: { provider_eventKey: { provider: 'paymob', eventKey } },
           data: { processedAt: new Date() },

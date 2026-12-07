@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Plan, Prisma, RestaurantRole, Subscription, SubscriptionStatus } from '@prisma/client';
 import { AdminPrismaService } from '../prisma/admin-prisma.service';
+import { writeSystemEvent } from '../admin/restaurant-log';
 import { PrismaService } from '../prisma/prisma.service';
 import { errors } from '../common/errors';
 
@@ -215,23 +216,37 @@ export class SubscriptionsService {
     // silently stop every trial and paid period from ever expiring.
     const graceCutoff = new Date(now.getTime() - GRACE_DAYS * 24 * 3600 * 1000);
 
-    const expired = await this.adminDb.client.subscription.updateMany({
-      where: {
-        OR: [
-          { status: 'TRIAL', trialEndsAt: { lt: now } },
-          { status: 'CANCELLED', currentPeriodEnd: { lt: now } },
-        ],
-      },
-      data: { status: 'EXPIRED' },
-    });
-    const pastDue = await this.adminDb.client.subscription.updateMany({
-      where: { status: 'ACTIVE', currentPeriodEnd: { lt: now } },
-      data: { status: 'PAST_DUE' },
-    });
-    const suspended = await this.adminDb.client.subscription.updateMany({
-      where: { status: 'PAST_DUE', currentPeriodEnd: { lt: graceCutoff } },
-      data: { status: 'SUSPENDED' },
-    });
+    const expiredWhere = {
+      OR: [
+        { status: 'TRIAL' as const, trialEndsAt: { lt: now } },
+        { status: 'CANCELLED' as const, currentPeriodEnd: { lt: now } },
+      ],
+    };
+    const pastDueWhere = { status: 'ACTIVE' as const, currentPeriodEnd: { lt: now } };
+    const suspendedWhere = { status: 'PAST_DUE' as const, currentPeriodEnd: { lt: graceCutoff } };
+
+    // The ids are read before the update so the restaurant timeline can say
+    // which tenants moved. The update itself is unchanged: same where, same
+    // one statement. A row that changes between the read and the update would
+    // only cost a missing timeline entry, never a wrong status.
+    const expiring = await this.adminDb.client.subscription.findMany({ where: expiredWhere, select: { restaurantId: true } });
+    const lapsing = await this.adminDb.client.subscription.findMany({ where: pastDueWhere, select: { restaurantId: true } });
+    const suspending = await this.adminDb.client.subscription.findMany({ where: suspendedWhere, select: { restaurantId: true } });
+
+    const expired = await this.adminDb.client.subscription.updateMany({ where: expiredWhere, data: { status: 'EXPIRED' } });
+    const pastDue = await this.adminDb.client.subscription.updateMany({ where: pastDueWhere, data: { status: 'PAST_DUE' } });
+    const suspended = await this.adminDb.client.subscription.updateMany({ where: suspendedWhere, data: { status: 'SUSPENDED' } });
+
+    for (const { restaurantId } of expiring) {
+      await writeSystemEvent(this.adminDb.client, 'subscriptions.expired', restaurantId, { at: now });
+    }
+    for (const { restaurantId } of lapsing) {
+      await writeSystemEvent(this.adminDb.client, 'subscriptions.past_due', restaurantId, { at: now });
+    }
+    for (const { restaurantId } of suspending) {
+      await writeSystemEvent(this.adminDb.client, 'subscriptions.suspended', restaurantId, { at: now });
+    }
+
     return {
       expired: expired.count,
       suspended: suspended.count,
