@@ -27,6 +27,11 @@ jobs:
           --health-timeout 5s --health-retries 10
     env:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/menusaas
+      # The API under test connects as the RLS-constrained app role. The RLS
+      # migration creates menusaas_app with this password; without the variable
+      # the test env falls back to the dev database on 5433 and every suite
+      # fails with "Can't reach database server at localhost:5433".
+      APP_DATABASE_URL: postgresql://menusaas_app:menusaas_app@localhost:5432/menusaas
       REDIS_URL: redis://localhost:6379
     steps:
       - uses: actions/checkout@v4
@@ -86,4 +91,5 @@ jobs:
         with:
           name: playwright-results
           path: apps/web/test-results
+
 
