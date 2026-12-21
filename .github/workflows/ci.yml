@@ -85,6 +85,10 @@ jobs:
       - run: npm ci
       - run: npx prisma migrate deploy
         working-directory: apps/api
+      - name: Generate Prisma client
+        # migrate deploy does not generate; the seed imports @prisma/client.
+        run: npx prisma generate
+        working-directory: apps/api
       - name: Seed plans
         run: npm run db:seed --workspace apps/api
       - run: npm run build
@@ -98,6 +102,7 @@ jobs:
         with:
           name: playwright-results
           path: apps/web/test-results
+
 
 
 
