@@ -38,8 +38,15 @@ jobs:
       - name: Apply migrations
         run: npx prisma migrate deploy
         working-directory: apps/api
+      - name: Generate Prisma client
+        run: npx prisma generate
+        working-directory: apps/api
       - name: API + e2e tests (real Postgres + real Redis)
-        run: npx jest --runInBand
+        # npm test, not `npx jest`: the package script sets
+        # NODE_OPTIONS=--experimental-vm-modules, which the ESM test config in
+        # jest.config.js requires. Without it every suite that reaches
+        # src/cache/cache.service.ts (ioredis, import.meta) fails to parse.
+        run: npm test
         working-directory: apps/api
       - name: Build API + web
         run: npm run build
@@ -79,3 +86,4 @@ jobs:
         with:
           name: playwright-results
           path: apps/web/test-results
+
