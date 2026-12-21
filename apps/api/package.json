@@ -7,9 +7,9 @@
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/main.js",
     "start:dev": "ts-node -r tsconfig-paths/register src/main.ts",
-    "test": "NODE_OPTIONS=--experimental-vm-modules jest --runInBand",
-    "test:unit": "NODE_OPTIONS=--experimental-vm-modules jest --runInBand test/unit",
-    "test:e2e": "NODE_OPTIONS=--experimental-vm-modules jest --runInBand test/e2e",
+    "test": "NODE_OPTIONS=\"--experimental-vm-modules --max-old-space-size=6144\" jest --runInBand",
+    "test:unit": "NODE_OPTIONS=\"--experimental-vm-modules --max-old-space-size=6144\" jest --runInBand test/unit",
+    "test:e2e": "NODE_OPTIONS=\"--experimental-vm-modules --max-old-space-size=6144\" jest --runInBand test/e2e",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:generate": "prisma generate",
@@ -57,3 +57,4 @@
     "typescript": "^5.6.3"
   }
 }
+
