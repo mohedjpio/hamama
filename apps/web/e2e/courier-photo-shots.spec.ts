@@ -29,7 +29,7 @@ test('customer sees the courier photo (screenshots)', async ({ browser, request 
   const c = await (await request.post(`${API}/auth/login`, { data: { email: ce, password: 'password123' } })).json();
   const CH = { authorization: `Bearer ${c.accessToken}` };
 
-  const up = await request.post(`${API}/restaurants/${rest.id}/courier/photo`, { headers: CH, multipart: { file: { name: 'p.jpg', mimeType: 'image/jpeg', buffer: readFileSync('/tmp/p1.jpg') } } });
+  const up = await request.post(`${API}/restaurants/${rest.id}/courier/photo`, { headers: CH, multipart: { file: { name: 'p.jpg', mimeType: 'image/jpeg', buffer: readFileSync(path.resolve(__dirname, 'fixtures/courier.jpg')) } } });
   expect(up.status()).toBe(201);
   await request.patch(`${API}/restaurants/${rest.id}/courier/profile`, { headers: CH, data: { phone: '01005556677', sharePhone: true } });
 
