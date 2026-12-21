@@ -84,7 +84,7 @@ test.describe('online payment flow (real browser + real API + mock Paymob)', () 
     // Payment method toggle exists and ONLINE is selectable
     const online = drawer.getByRole('radio', { name: 'دفع أونلاين بالبطاقة' });
     await expect(online).toBeVisible();
-    await page.screenshot({ path: '/downloads/pay-1-checkout-selector.png' });
+    await page.screenshot({ path: 'test-results/pay-1-checkout-selector.png' });
     await online.click();
     await expect(online).toHaveAttribute('aria-checked', 'true');
 
@@ -93,7 +93,7 @@ test.describe('online payment flow (real browser + real API + mock Paymob)', () 
     // Browser lands on the (mock) hosted checkout
     await page.waitForURL(/127\.0\.0\.1:4199\/unifiedcheckout/);
     await expect(page.getByText('Mock Paymob Checkout')).toBeVisible();
-    await page.screenshot({ path: '/downloads/pay-2-mock-checkout.png' });
+    await page.screenshot({ path: 'test-results/pay-2-mock-checkout.png' });
     await page.getByRole('link', { name: 'Complete payment' }).click();
 
     // Return page: still pending until the webhook lands
@@ -105,12 +105,12 @@ test.describe('online payment flow (real browser + real API + mock Paymob)', () 
     await sendWebhook(request, id, 10000, true);
     await expect(page.getByText('تم الدفع', { exact: true })).toBeVisible({ timeout: 15000 });
     await page.waitForTimeout(1300); // let the check-draw celebration finish
-    await page.screenshot({ path: '/downloads/pay-3-paid.png' });
+    await page.screenshot({ path: 'test-results/pay-3-paid.png' });
 
     // mobile viewport: same page must read well on a phone
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForTimeout(300);
-    await page.screenshot({ path: '/downloads/pay-3b-paid-mobile.png', fullPage: true });
+    await page.screenshot({ path: 'test-results/pay-3b-paid-mobile.png', fullPage: true });
     await page.setViewportSize({ width: 1280, height: 720 });
   });
 
@@ -119,7 +119,7 @@ test.describe('online payment flow (real browser + real API + mock Paymob)', () 
     // a guest who scans a dead code gets the menu-specific page, not the raw 404
     await expect(page.getByText('المنيو ده مش متاح دلوقتي')).toBeVisible();
     await page.waitForTimeout(800);
-    await page.screenshot({ path: '/downloads/pay-6-notfound.png' });
+    await page.screenshot({ path: 'test-results/pay-6-notfound.png' });
   });
 
   test('failed payment shows retry, retry issues a fresh checkout', async ({ page, request }) => {
@@ -137,7 +137,7 @@ test.describe('online payment flow (real browser + real API + mock Paymob)', () 
     await expect(retryBtn).toBeVisible({ timeout: 15000 });
     await expect(page.getByText('فشل الدفع', { exact: true }).first()).toBeVisible();
     await page.waitForTimeout(900); // let the entrance animation settle for the shot
-    await page.screenshot({ path: '/downloads/pay-4-failed-retry.png' });
+    await page.screenshot({ path: 'test-results/pay-4-failed-retry.png' });
 
     // Retry -> fresh intention -> browser back at the checkout
     await retryBtn.click();
@@ -147,6 +147,6 @@ test.describe('online payment flow (real browser + real API + mock Paymob)', () 
     await sendWebhook(request, id, 10000, true);
     await expect(page.getByText('تم الدفع', { exact: true })).toBeVisible({ timeout: 15000 });
     await page.waitForTimeout(1200); // check-draw + pop settle
-    await page.screenshot({ path: '/downloads/pay-5-retry-paid.png' });
+    await page.screenshot({ path: 'test-results/pay-5-retry-paid.png' });
   });
 });
