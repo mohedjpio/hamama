@@ -62,9 +62,9 @@ function LoginForm({ onSwitch }: { onSwitch: () => void }) {
     | { accessToken: string; refreshToken: string; user: { id: string; email: string; name: string } }
     | { requiresTwoFactor: true; twoFactorToken: string };
 
-  function finish(res: { accessToken: string; refreshToken: string; user?: { email: string } }) {
+  async function finish(res: { accessToken: string; refreshToken: string; user?: { email: string } }) {
     localStorage.setItem('accessToken', res.accessToken);
-    mirrorTokenCookie(res.accessToken);
+    await mirrorTokenCookie(res.accessToken);
     localStorage.setItem('refreshToken', res.refreshToken);
     if (res.user?.email) localStorage.setItem('userEmail', res.user.email);
     router.push('/dashboard');
@@ -76,7 +76,7 @@ function LoginForm({ onSwitch }: { onSwitch: () => void }) {
     setError('');
     try {
       const res = await apiFetch<LoginResponse>('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) });
-      if ('requiresTwoFactor' in res) { setTwoFactorToken(res.twoFactorToken); setCode(''); } else finish(res);
+      if ('requiresTwoFactor' in res) { setTwoFactorToken(res.twoFactorToken); setCode(''); } else await finish(res);
     } catch (err) {
       setError(t(`errors.${(err as { code?: string }).code ?? 'GENERIC'}`));
     } finally { setBusy(false); }
@@ -90,7 +90,7 @@ function LoginForm({ onSwitch }: { onSwitch: () => void }) {
       const res = await apiFetch<{ accessToken: string; refreshToken: string; user: { email: string } }>('/auth/login/2fa', {
         method: 'POST', body: JSON.stringify({ twoFactorToken, code }),
       });
-      finish(res);
+      await finish(res);
     } catch (err) {
       const c = (err as { code?: string }).code;
       setError(c === 'INVALID_CREDENTIALS' ? t('auth.badTwoFactor') : t(`errors.${c ?? 'GENERIC'}`));
@@ -147,7 +147,7 @@ function RegisterForm({ onSwitch }: { onSwitch: () => void }) {
       await apiFetch('/auth/register', { method: 'POST', body: JSON.stringify({ name, email, password, locale }) });
       const res = await apiFetch<{ accessToken: string; refreshToken: string }>('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) });
       localStorage.setItem('accessToken', res.accessToken);
-    mirrorTokenCookie(res.accessToken);
+      await mirrorTokenCookie(res.accessToken);
       localStorage.setItem('refreshToken', res.refreshToken);
       router.push('/dashboard');
     } catch (err) {
@@ -252,3 +252,4 @@ export default function AuthStage({ initial }: { initial: Mode }) {
     </div>
   );
 }
+
