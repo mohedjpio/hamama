@@ -75,7 +75,7 @@ test.describe.serial('currency tab (real browser + API + DB)', () => {
     // The dashboard plays a 1.7s opening splash; the shot is of the page, not the splash.
     await page.waitForSelector('.dsplash', { state: 'detached', timeout: 15000 }).catch(() => {});
     await page.waitForTimeout(600);
-    await page.screenshot({ path: '/downloads/currency-tab-owner.png' });
+    await page.screenshot({ path: 'test-results/currency-tab-owner.png' });
   });
 
   test('the overview page no longer carries the section', async ({ page }) => {
