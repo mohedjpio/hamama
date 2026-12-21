@@ -6,6 +6,11 @@ const securityHeaders = [
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+  // HSTS: once a browser has seen this, it refuses plain HTTP to this host for
+  // 180 days. includeSubDomains is deliberately left off: the apex domain may
+  // serve other hostnames that are not HTTPS yet, and the flag would make them
+  // unreachable.
+  { key: 'Strict-Transport-Security', value: 'max-age=15552000' },
   // geolocation is allowed for our own origin only: "استخدم موقعي" on the
   // restaurant settings screen asks the browser for it. Camera and microphone
   // stay closed - nothing in the app records.
@@ -28,3 +33,4 @@ const nextConfig = {
 };
 
 export default nextConfig;
+
