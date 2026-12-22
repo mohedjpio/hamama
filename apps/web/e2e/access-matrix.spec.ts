@@ -222,7 +222,7 @@ test('who sees what: roles x data, executed', async ({ request, browser }) => {
     record('courier numbers', 'timeline', 'board readyAt = status log READY', 'same minute', logRow && boardReady ? (new Date(logRow.at).toISOString().slice(0, 16) === new Date(boardReady).toISOString().slice(0, 16) ? 'same minute' : `${logRow.at} vs ${boardReady}`) : 'missing');
 
     const profile = await (await request.get(`${API}/restaurants/${A.id}/courier/profile`, { headers: H('courier') })).json();
-    const [todayAgg] = await q(`SELECT COUNT(*)::int AS delivered, COALESCE(SUM(total),0) AS cash FROM "Order" WHERE "restaurantId" = $1 AND "courierUserId" = $2 AND status = 'COMPLETED' AND "collectedMethod" = 'CASH' AND "collectedAt"::date = (now() AT TIME ZONE 'Africa/Cairo')::date`, [A.id, courierRow.userId]);
+    const [todayAgg] = await q(`SELECT COUNT(*)::int AS delivered, COALESCE(SUM(total),0) AS cash FROM "Order" WHERE "restaurantId" = $1 AND "courierUserId" = $2 AND status = 'COMPLETED' AND "collectedMethod" = 'CASH' AND ("collectedAt" AT TIME ZONE 'Africa/Cairo')::date = (now() AT TIME ZONE 'Africa/Cairo')::date`, [A.id, courierRow.userId]);
     record('courier numbers', 'today card', 'delivered count = DB', String(todayAgg.delivered), String(profile?.today?.delivered ?? -1));
     record('courier numbers', 'today card', 'cash in hand = DB', String(Number(todayAgg.cash)), String(Number(profile?.today?.cashCollected ?? -1)));
 
