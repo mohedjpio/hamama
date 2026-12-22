@@ -17,4 +17,9 @@ module.exports = {
   globalTeardown: '<rootDir>/test/jest-global-teardown.ts',
   testTimeout: 30000,
   maxWorkers: 1,
+  // TEMPORARY stopgap: the suite finishes green but Jest never exits, because
+  // something the test setup opens (redis client / prisma pool) is not closed.
+  // Without this the CI job sits until the 6h timeout.
+  // TODO: find the real open handle with --detectOpenHandles and delete forceExit.
+  forceExit: true,
 };
