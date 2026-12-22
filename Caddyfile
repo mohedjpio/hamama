@@ -9,6 +9,9 @@
 
 {$WEB_HOST} {
 	encode zstd gzip
+	# HSTS for the app itself. The API host gets the same header from helmet
+	# (apps/api/src/app.module.ts); repeating it here would send it twice.
+	header Strict-Transport-Security "max-age=15552000"
 	reverse_proxy web:3000
 }
 
@@ -17,3 +20,4 @@
 	# The API answers on /api/v1; uploads are served from the same origin.
 	reverse_proxy api:3001
 }
+

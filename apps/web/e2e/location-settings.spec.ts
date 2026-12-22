@@ -62,7 +62,7 @@ test.describe.serial('location settings (real browser + API + DB)', () => {
     // The screenshot is taken here: the point came from the browser, so the
     // source line reads "from the location" and the pin sits on the map.
     await expect(page.locator('[data-testid="location-map"] .leaflet-tile')).not.toHaveCount(0);
-    await page.locator('[data-testid="location-settings"]').screenshot({ path: '/downloads/settings-location-prod.png' });
+    await page.locator('[data-testid="location-settings"]').screenshot({ path: 'test-results/settings-location-prod.png' });
 
     // What the browser did, read back from the API.
     const saved = await (await request.get(`${API}/restaurants/${restaurantId}`, { headers: { authorization: `Bearer ${token}` } })).json();
@@ -78,6 +78,6 @@ test.describe.serial('location settings (real browser + API + DB)', () => {
     expect(after.timezoneOffsetMinutes).toBe(180);
     expect(after.timezoneSource).toBe('manual');
 
-    await page.screenshot({ path: '/downloads/settings-location-prod-full.png', fullPage: true });
+    await page.screenshot({ path: 'test-results/settings-location-prod-full.png', fullPage: true });
   });
 });

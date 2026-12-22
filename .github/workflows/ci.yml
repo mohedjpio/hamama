@@ -2,7 +2,7 @@ name: ci
 
 on:
   push:
-    branches: [main]
+    branches: [main, master]
   pull_request:
 
 jobs:
@@ -27,6 +27,11 @@ jobs:
           --health-timeout 5s --health-retries 10
     env:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/menusaas
+      # The API under test connects as the RLS-constrained app role. The RLS
+      # migration creates menusaas_app with this password; without the variable
+      # the test env falls back to the dev database on 5433 and every suite
+      # fails with "Can't reach database server at localhost:5433".
+      APP_DATABASE_URL: postgresql://menusaas_app:menusaas_app@localhost:5432/menusaas
       REDIS_URL: redis://localhost:6379
     steps:
       - uses: actions/checkout@v4
@@ -38,8 +43,20 @@ jobs:
       - name: Apply migrations
         run: npx prisma migrate deploy
         working-directory: apps/api
+      - name: Generate Prisma client
+        run: npx prisma generate
+        working-directory: apps/api
+      - name: Seed plans
+        # upgradeToPro() and the web e2e helper both look a plan up by code
+        # (plan.findUniqueOrThrow({ code: 'pro' })), so the rows have to exist.
+        # The seed upserts, so running it on every job is safe.
+        run: npm run db:seed --workspace apps/api
       - name: API + e2e tests (real Postgres + real Redis)
-        run: npx jest --runInBand
+        # npm test, not `npx jest`: the package script sets
+        # NODE_OPTIONS=--experimental-vm-modules, which the ESM test config in
+        # jest.config.js requires. Without it every suite that reaches
+        # src/cache/cache.service.ts (ioredis, import.meta) fails to parse.
+        run: npm test
         working-directory: apps/api
       - name: Build API + web
         run: npm run build
@@ -68,6 +85,12 @@ jobs:
       - run: npm ci
       - run: npx prisma migrate deploy
         working-directory: apps/api
+      - name: Generate Prisma client
+        # migrate deploy does not generate; the seed imports @prisma/client.
+        run: npx prisma generate
+        working-directory: apps/api
+      - name: Seed plans
+        run: npm run db:seed --workspace apps/api
       - run: npm run build
       - run: npx playwright install --with-deps chromium
         working-directory: apps/web
@@ -79,3 +102,7 @@ jobs:
         with:
           name: playwright-results
           path: apps/web/test-results
+
+
+
+

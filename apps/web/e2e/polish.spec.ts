@@ -106,28 +106,28 @@ test.describe('auth card pages, sidebar search, orders motion (real browser + AP
     let c = await mk({ width: 1280, height: 720 }, 'ar', true);
     let page = await c.newPage();
     await page.goto('/forgot-password'); await page.waitForTimeout(1500);
-    await page.screenshot({ path: '/downloads/p-forgot-ar.png' });
+    await page.screenshot({ path: 'test-results/p-forgot-ar.png' });
     await page.fill('input[type=email]', 'someone@example.com'); await page.click('.af-submit'); await page.waitForTimeout(1500);
-    await page.screenshot({ path: '/downloads/p-forgot-sent.png' });
+    await page.screenshot({ path: 'test-results/p-forgot-sent.png' });
     await page.goto('/reset-password?token=abc'); await page.waitForTimeout(1500);
-    await page.screenshot({ path: '/downloads/p-reset-ar.png' });
+    await page.screenshot({ path: 'test-results/p-reset-ar.png' });
     await page.goto('/verify-email'); await page.waitForTimeout(1200);
     await login(page);
     await page.goto(`/dashboard/restaurants/${restaurantId}/overview`); await page.waitForTimeout(3600);
     await page.locator('.oside-search-input').click(); await page.keyboard.type('الط', { delay: 120 }); await page.waitForTimeout(700);
-    await page.screenshot({ path: '/downloads/p-sidesearch.png' });
+    await page.screenshot({ path: 'test-results/p-sidesearch.png' });
     await page.keyboard.press('Enter'); await page.waitForTimeout(1800);
     await request.post(`${API}/public/menus/${slug}/orders`, {
       data: { type: 'PICKUP', customerName: 'زبون جديد', customerPhone: '01097780009', items: [{ productId, quantity: 3 }] },
     });
     await page.waitForSelector('.o-order-new', { timeout: 30000 }); await page.waitForTimeout(350);
-    await page.screenshot({ path: '/downloads/p-order-slide.png' });
+    await page.screenshot({ path: 'test-results/p-order-slide.png' });
     await page.waitForTimeout(2500);
     await page.locator('.oside-toggle').click(); await page.waitForTimeout(900);
     await page.locator('.oside-search-btn').click(); await page.waitForTimeout(1500);
     await c.close();
     c = await mk({ width: 390, height: 844 }, 'ar', false);
     page = await c.newPage(); await page.goto('/forgot-password'); await page.waitForTimeout(1500);
-    await page.screenshot({ path: '/downloads/p-forgot-mob.png' }); await c.close();
+    await page.screenshot({ path: 'test-results/p-forgot-mob.png' }); await c.close();
   });
 });

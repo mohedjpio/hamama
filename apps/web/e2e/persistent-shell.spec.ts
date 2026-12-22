@@ -135,8 +135,8 @@ test.describe('persistent owner shell + analytics motion (real browser + API + D
     await page.goto(`${base}/overview`);
     await page.waitForTimeout(3600);
     await page.click(`.oside-link[href="${base}/analytics"]`);
-    await page.waitForTimeout(450); await page.screenshot({ path: '/downloads/an-mid.png' });
-    await page.waitForTimeout(2200); await page.screenshot({ path: '/downloads/an-desk-ar.png' });
+    await page.waitForTimeout(450); await page.screenshot({ path: 'test-results/an-mid.png' });
+    await page.waitForTimeout(2200); await page.screenshot({ path: 'test-results/an-desk-ar.png' });
     await page.hover('.a-card >> nth=1'); await page.waitForTimeout(500);
     await page.click(`.oside-link[href="${base}/orders"]`); await page.waitForTimeout(1600);
     await page.click(`.oside-link[href="${base}"]`); await page.waitForTimeout(1600);
@@ -148,10 +148,10 @@ test.describe('persistent owner shell + analytics motion (real browser + API + D
     c = await mk({ width: 1440, height: 900 }, 'en', false);
     page = await c.newPage(); await login(page);
     await page.goto(`${base}/analytics`); await page.waitForTimeout(3500);
-    await page.screenshot({ path: '/downloads/an-desk-en.png', fullPage: true }); await c.close();
+    await page.screenshot({ path: 'test-results/an-desk-en.png', fullPage: true }); await c.close();
     c = await mk({ width: 390, height: 844 }, 'ar', false);
     page = await c.newPage(); await login(page);
     await page.goto(`${base}/analytics`); await page.waitForTimeout(3500);
-    await page.screenshot({ path: '/downloads/an-mob-ar.png', fullPage: true }); await c.close();
+    await page.screenshot({ path: 'test-results/an-mob-ar.png', fullPage: true }); await c.close();
   });
 });

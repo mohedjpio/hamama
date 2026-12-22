@@ -70,12 +70,12 @@ test.describe('owner overview dashboard (real browser + real API + real DB)', ()
     // alpha channel is what proves the header is translucent, not a flat slab
     expect(headerBg.bg).toMatch(/\/ 0\.82\)$/);
     expect(headerBg.blur.length).toBeGreaterThan(0);
-    await page.screenshot({ path: '/downloads/glow-7-dashboard-header.png' });
+    await page.screenshot({ path: 'test-results/glow-7-dashboard-header.png' });
     await page.setViewportSize({ width: 390, height: 844 });
     await page.reload();
     await expect(page.getByText('طلبات النهاردة')).toBeVisible();
     await page.waitForTimeout(500);
-    await page.screenshot({ path: '/downloads/glow-8-dashboard-header-mobile.png' });
+    await page.screenshot({ path: 'test-results/glow-8-dashboard-header-mobile.png' });
 
     // customers block: 2 unique, 1 returning
     await expect(page.getByText('عملاؤك')).toBeVisible();
