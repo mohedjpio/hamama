@@ -172,11 +172,11 @@ test('who sees what: roles x data, executed', async ({ request, browser }) => {
 
   /* ---------- plan limits ---------- */
   record('plans', 'free owner', 'invite a courier (limit 0)', '403', await code(request.post(`${API}/restaurants/${C.id}/staff/invites`, { headers: H('freeOwner'), data: { email: `pw-cl-${stamp}@test.com`, role: 'COURIER' } })));
-  // Pro carries two courier seats, and A already has both filled, so the third is
-  // refused; B is pro with no couriers yet and takes the invitation.
+  // Pro carries five courier seats. A has two of them filled, so a third courier is
+  // still allowed; B is pro with no couriers yet and takes the invitation.
   script('upgrade-plan.mjs', B.id, 'pro');
   record('plans', 'pro owner', 'invite a courier (seats free)', '201', await code(request.post(`${API}/restaurants/${B.id}/staff/invites`, { headers: H('other'), data: { email: `pw-cl2-${stamp}@test.com`, role: 'COURIER' } })));
-  record('plans', 'pro owner', 'invite a third courier (2 of 2 seats used)', '403', await code(request.post(`${API}/restaurants/${A.id}/staff/invites`, { headers: H('owner'), data: { email: `pw-cl3-${stamp}@test.com`, role: 'COURIER' } })));
+  record('plans', 'pro owner', 'invite a third courier (2 of 5 seats used)', '201', await code(request.post(`${API}/restaurants/${A.id}/staff/invites`, { headers: H('owner'), data: { email: `pw-cl3-${stamp}@test.com`, role: 'COURIER' } })));
 
   /* ---------- customer side ---------- */
   const lookup = (orderNumber: number, phone?: string) =>
